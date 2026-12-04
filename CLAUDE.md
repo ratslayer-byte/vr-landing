@@ -106,3 +106,15 @@ Phones / tablets (the blocks at the end of template.html):
 - Work backdrop now matches the footer: CSS blur(40px) over the small pre-blurred PNG (cheap, silky), and each new picture fades in over 1.6s on top of the old one (old held at ~1 opacity via exit 0.999 so AnimatePresence keeps it; rising z-index via `bgLayer`). The footer itself is unchanged (cycles 10 photos every 2.6s).
 - Phones: the Work caption subtitle (`.title em`) sits on its own smaller line.
 - Phone landing matches the user's reference: `HERO_S` is 0.69 on phones (window ~50% of the screen wide; 0.42 elsewhere, read at load), name idle scale 0.96 (Ravichandran ~60% wide), 20px name-to-window margin; tagline is 12px uppercase, two lines, 28px from the bottom; no scroll arrow on phones.
+
+## Phone smoothness (startup)
+- Big photos are sized to the screen (`BIG_W`): 1200px on phones, 1800 on tablets, 2400 on desktop. The 2400px copies decoded ~15MB each on phones.
+- Background preloading uses `whenQuiet` (waits 250ms after any scroll/touch, then idle). iPhone Safari has no requestIdleCallback, so the old 300ms timer decoded photos mid-scroll.
+- Touch screens: `.stage` is `100svh` (stable) with `overflow: clip visible`, and `.work-bg` reaches down by `100lvh - 100svh`. With 100dvh the whole landing re-centred when Safari's toolbar shrank on the first scroll.
+- Phones: the Work exit dissolve blur is capped at 14px (30px on desktop).
+
+## Intro (first visit to the home page)
+- The name is the loader: small (`INTRO_S` 0.62), lines together. It shows dim and unfilled for 0.5s (`HOLD`), then a crisp white edge sweeps left → right through the letters (`fill`, a CSS mask on `.name-wrap`) at one even pace (`PASS_S` 1s), with no staged pauses (the user rejected those).
+- The sweep never runs ahead of real loading: fonts 15%, first cover decoded 45%, other covers 40% (6s give-up), smoothed and capped at `MAX_V`. A slow connection just slows it.
+- The reveal (`iv`, `INTRO_REVEAL_S` 2s, `INTRO_EASE` ease-out) starts the same frame the sweep ends and slows into place: the name grows and the lines part, the window opens from a sliver with the photo settling 112% → 100%, and the nav, ink copies and tagline fade up (CSS 1.4s, same curve).
+- `html[data-intro]` (load / reveal) hides the nav plus `.menu-ink`/`.tt-echo` and locks scrolling. Plays once per page load (`introPlayed`), and never on project pages, returns from a project, or with reduced motion. Trail, hold-to-morph and cover cycling wait until it ends.

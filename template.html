@@ -439,6 +439,19 @@
     .proj-body { gap: 28px; margin-bottom: 10vh; }
     .proj-hero { margin-bottom: 28px; }
   }
+  /* touch screens: the landing stage keeps one height, the screen as it is on arrival (toolbar showing). 100dvh changed
+     size the moment Safari's toolbar shrank on the first scroll, re-centring the whole landing mid-swipe: the jolt when
+     starting on a phone. The Work backdrop reaches down under the space the toolbar frees, so no band shows there */
+  @media (pointer: coarse) {
+    .stage { height: 100svh; overflow: clip visible; }
+    .work-bg { bottom: calc(-60px - (100lvh - 100svh)); }
+  }
+  /* the intro (app.jsx, INTRO_S): the corners wait while the name loads, then fade up with the reveal; no scrolling till it's done */
+  html[data-intro] { overflow: hidden; }
+  html[data-intro] body { overflow: hidden; touch-action: none; }
+  html[data-intro="load"] :is(.nav, .menu-ink, .tt-echo) { opacity: 0; }   /* the ink copies of RV and the theme icon live outside the nav */
+  html[data-intro="reveal"] .nav { opacity: 1; transition: opacity 1.4s cubic-bezier(.25, .9, .3, 1); }
+  html[data-intro="reveal"] :is(.menu-ink, .tt-echo) { opacity: var(--nav-echo); transition: opacity 1.4s cubic-bezier(.25, .9, .3, 1); }
 </style>
 </head>
 <body>

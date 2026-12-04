@@ -63,6 +63,13 @@ const TILES = [t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10];
 // user gave), read once at load
 const HERO_S = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches ? 0.69 : 0.42;
 const HERO_ZOOM = 1.15;  // photo starts at 115% inside the frame
+// the intro, played once on a fresh visit to the home page: the name, small and dim with its lines together, is the
+// loader (a white fill sweeps across it as the fonts and first photo arrive); then one eased reveal carries the rest
+// in together: the lines part and grow, the window opens between them, the corners and tagline fade up
+const INTRO_S = 0.62;              // the name's size while loading, as a share of its resting size
+const INTRO_REVEAL_S = 2;
+const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
+let introPlayed = false;
 function HeroFrame({ scale, opacity, inner, clip, frozen, onShow }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. The next cover is decoded
   // before it's shown, and the old one stays opaque underneath while it fades in on top, so it's always a crossfade
@@ -226,7 +233,7 @@ function lineLayout(li) {
 const NAME = [lineLayout(0), lineLayout(1)];
 const NAME_W = 9300; // shared viewBox width so both lines use one scale
 
-function MorphName({ hand, topY, botY, scale, opacity, filter }) {
+function MorphName({ hand, topY, botY, scale, opacity, filter, mask }) {
   const t = useMotionValue(0);
   const els = useRef({});
   const boil = useRef(0);
@@ -282,7 +289,7 @@ function MorphName({ hand, topY, botY, scale, opacity, filter }) {
   }, []);
 
   return (
-    <motion.div className="name-wrap" style={{ scale, opacity, filter }}>
+    <motion.div className="name-wrap" style={{ scale, opacity, filter, maskImage: mask, WebkitMaskImage: mask }}>
       <h1 className="name" aria-label={LINES.join(" ")}>
         {NAME.map((line, li) => (
           <motion.span key={li} className="name-line" style={{ y: li ? botY : topY }} aria-hidden="true">
@@ -335,7 +342,10 @@ const PROJECTS = [
 ];
 // from Sanity: images come from its CDN, sized for each use (full photo / 900px tile); their real sizes come along
 // so photo tiles reserve their exact shape before loading
-const sImg = (m, w) => `${m.asset.url}?w=${w}&fit=max&auto=format&q=82`;
+// big photos sized to the screen: a phone shows a cover ~72vw wide, so 1200px is already past retina sharpness; loading
+// (and decoding) the 2400px desktop copy there cost ~15MB of memory a photo and made the opening scroll stutter
+const BIG_W = typeof innerWidth === "number" ? (innerWidth <= 700 ? 1200 : innerWidth <= 1100 ? 1800 : 2400) : 2400;
+const sImg = (m, w) => `${m.asset.url}?w=${w === 2400 ? BIG_W : w}&fit=max&auto=format&q=82`;
 const fromSanity = (q) => {
   const photo = q.layout === "photography";
   const name = photo ? q.title : q.client || q.title, roles = (q.disciplines || []).filter(Boolean);
@@ -410,9 +420,19 @@ function softOf(src) {
     im.src = src;
   });
 }
+// background work (preloading photos) waits until the page is still: not within 250ms of a scroll or touch, then in
+// the browser's idle time. iPhone Safari has no requestIdleCallback, and the old 300ms-timer stand-in decoded photos
+// in the middle of the first scroll — the stutter when starting on a phone
+let lastMove = 0;
+if (typeof window !== "undefined") ["scroll", "touchmove", "wheel"].forEach((t) => addEventListener(t, () => { lastMove = performance.now(); }, { passive: true }));
+function whenQuiet(f) {
+  const ric = window.requestIdleCallback;
+  const tryRun = () => { const wait = 250 - (performance.now() - lastMove); if (wait > 0) return setTimeout(tryRun, wait + 30); ric ? ric(f, { timeout: 2000 }) : setTimeout(f, 60); };
+  setTimeout(tryRun, 120);
+}
 // after load, in idle time: each Work cover decoded (so cards don't stall as the row opens) and its backdrop built
 if (typeof window !== "undefined") addEventListener("load", () => {
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+  const idle = whenQuiet;
   let k = 0;
   const step = () => { if (k >= WORK.length) return; const src = WORK[k++].src; Promise.all([softOf(src), decodeImg(src)]).finally(() => idle(step)); };
   idle(step);
@@ -973,7 +993,7 @@ function MiniFooter() {
   const prev = (n + 9) % 10;
   const bgRef = useRef(null);
   useEffect(() => {   // decode the photos in idle time so the crossfades never stall
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    const idle = whenQuiet;
     let k = 0, stop = false;
     const step = () => { const imgs = bgRef.current?.querySelectorAll("img"); if (stop || !imgs || k >= imgs.length) return; imgs[k++].decode().catch(() => {}).finally(() => idle(step)); };
     idle(step); return () => { stop = true; };
@@ -1283,7 +1303,7 @@ function Footer({ toTop }) {
   // (and each crossfade after) doesn't stall a frame preparing them
   const bgRef = useRef(null);
   useEffect(() => {
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    const idle = whenQuiet;
     let k = 0, stop = false;
     const step = () => { const imgs = bgRef.current?.querySelectorAll("img"); if (stop || !imgs || k >= imgs.length) return; imgs[k++].decode().catch(() => {}).finally(() => idle(step)); };
     idle(step);
@@ -1354,6 +1374,52 @@ function App() {
   const origin = useRef({ x: innerWidth / 2, y: innerHeight / 2 });
   const idle = useRef(null);
   const activeRef = useRef(false);
+  // the intro (see INTRO_S): fill = the loader's sweep 0 → 1, iv = the reveal 0 → 1
+  const [intro, setIntro] = useState(() => !introPlayed && pendingTarget == null && currentRoute() === "/" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const introRef = useRef(intro); introRef.current = intro;
+  const fill = useMotionValue(intro ? 0 : 1), iv = useMotionValue(intro ? 0 : 1);
+  useLayoutEffect(() => {   // before the first paint, so the corners never flash
+    introPlayed = true;
+    if (!intro) return;
+    const root = document.documentElement;
+    let stop = false, raf = 0; const ctl = [];
+    root.dataset.intro = "load"; lenis?.stop();
+    // the sweep follows the real loading: the fonts (15%), the first cover, decoded (45%), the other covers (40%),
+    // each counted the moment it arrives. Nothing is faked; after 6s whatever is missing is let go.
+    let target = 0;
+    const part = (w) => () => { target = Math.min(1, target + w); };
+    const rest = WORK.slice(1), each = rest.length ? 0.4 / rest.length : 0;
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(part(0.15), part(0.15));
+    decodeImg(WORK[0].src).then(part(rest.length ? 0.45 : 0.85));
+    rest.forEach((w) => { const im = new Image(); im.onload = im.onerror = part(each); im.src = w.src; });
+    const giveUp = setTimeout(() => { target = 1; }, 6000);
+    // what shows: first the name, dim and unfilled, for a beat; then the fill moves at one smooth, even pace (a full pass
+    // in ~1s) — but never ahead of what has really arrived, so a slow connection simply slows it. Once all is in it runs
+    // on and hands straight over to the reveal, which slows down into place.
+    const HOLD = 0.5, PASS_S = 1;
+    const rhythm = (t) => clamp01(t / PASS_S);
+    const MAX_V = 1.25, t0 = performance.now();
+    let last = t0, real = 0;
+    const tick = (now) => {
+      if (stop) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      real = target >= 1 ? Math.min(1, real + MAX_V * dt) : real + Math.max(0, Math.min(MAX_V, (target - real) * 5)) * dt;   // the real progress, smoothed
+      const nf = Math.min(rhythm((now - t0) / 1000 - HOLD), real);
+      if (nf > fill.get()) fill.set(nf);
+      if (nf < 1) { raf = requestAnimationFrame(tick); return; }
+      root.dataset.intro = "reveal";
+      const b = animate(iv, 1, { duration: INTRO_REVEAL_S, ease: INTRO_EASE }); ctl.push(b);
+      b.then(() => { if (stop) return; delete root.dataset.intro; lenis?.start(); setIntro(false); });
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { stop = true; cancelAnimationFrame(raf); clearTimeout(giveUp); ctl.forEach((c) => c.stop()); delete root.dataset.intro; lenis?.start(); fill.set(1); iv.set(1); };
+  }, []);
+  const introUI = useTransform(iv, (v) => clamp01(v / 0.55));   // corners and tagline fade up over the first half of the reveal
+  const nameMask = useTransform([fill, iv], ([f, v]) => {
+    if (f >= 1 || v > 0) return "none";
+    const x = lerp(-1, 101, f);   // a crisp edge sweeping left to right across both lines, through the letters
+    return `linear-gradient(90deg, #000 ${(x - 0.4).toFixed(2)}%, rgba(0,0,0,.16) ${(x + 0.4).toFixed(2)}%)`;
+  });
   const topRef = useRef(pendingTarget == null);   // arriving back from a project mid-page: not "at the top", so the landing window can't reset the Work row
   const track = useRef(null);
 
@@ -1382,7 +1448,7 @@ function App() {
   const exitFade = useTransform(q, (e) => 1 - seg2(e, EXIT_OVERLAP - 0.08, EXIT_GONE));
   const exitBlur = useMotionValue(0);   // cards no longer blur themselves (their mask kept the edges sharp)
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = useTransform(q, (e) => { const b = seg2(e, EXIT_OVERLAP - 0.12, EXIT_GONE) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+  const stripBlur = useTransform(q, (e) => { const b = seg2(e, EXIT_OVERLAP - 0.12, EXIT_GONE) * (PHONE ? 14 : 30); return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
   const uiOut = useTransform(q, (e) => seg(e, 0, 0.18));
   const [dims, setDims] = useState(() => calcDims());
   const dimsRef = useRef(dims); dimsRef.current = dims;
@@ -1411,39 +1477,40 @@ function App() {
   // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail (mouse / pen only: on
   // phones and tablets the name stays as it is, no paper morph)
   useEffect(() => {
-    const down = (e) => { if (e.pointerType === "touch" || !topRef.current || e.button > 0 || e.target.closest("a, button") || heroHitRef.current(e.clientX, e.clientY)) return; setHolding(true); };
+    const down = (e) => { if (e.pointerType === "touch" || introRef.current || !topRef.current || e.button > 0 || e.target.closest("a, button") || heroHitRef.current(e.clientX, e.clientY)) return; setHolding(true); };
     const up = () => setHolding(false);
     addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up);
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); };
   }, []);
-  const nameScale = useTransform(k, (kk) => lerp(1, dimsRef.current.nameIdle, kk));   // scroll never moves or resizes the name
+  const nameScale = useTransform([k, iv], ([kk, v]) => lerp(1, dimsRef.current.nameIdle, kk) * lerp(INTRO_S, 1, v));   // scroll never moves or resizes the name
   const cardScaleRaw = useTransform(p, [0, 0.86], [HERO_S, 1]);
   // push each line clear of the frame; divided by the name's own scale because the lines live inside it
-  const lineShift = useTransform([nameScale, k], ([ns, kk]) => (kk * (HERO_S * dimsRef.current.ch / 2 + dimsRef.current.margin)) / ns);
+  const lineShift = useTransform([nameScale, k, iv], ([ns, kk, v]) => (kk * v * (HERO_S * dimsRef.current.ch / 2 + dimsRef.current.margin)) / ns);
   const topY = useTransform(lineShift, (v) => -v);
   const botY = lineShift;
   // one scroll value drives both: the window opens (0–65%) while the photo settles 115% → 100% (45–100%)
   const ss = (t) => t * t * (3 - 2 * t);
   const open = useTransform(p, (v) => clamp01(v / 0.86));
   const heroScale = useTransform([k, fm], ([kk, f]) => (f ? 1 : 0.86 + 0.14 * kk));   // only the cursor morph shrinks it; scrolling never scales the frame
-  const heroClip = useTransform([open, k, fm], ([o, kk, f]) => {
+  const heroClip = useTransform([open, k, fm, iv], ([o, kk, f, v]) => {
     const s = ss(clamp01(o / 0.65));
-    const w = lerp(HERO_S, 1, s);                                // visible window as a share of the full card
+    // visible window as a share of the full card; in the intro it grows with the name and opens from a slit
+    const w = lerp(HERO_S, 1, s) * (f ? 1 : lerp(INTRO_S, 1, v));
     // from the morph the window starts as a closed slit between the lines and opens up: same reveal, no fade-in
-    const h = f ? lerp(0, 1, s) : w;
+    const h = f ? lerp(0, 1, s) : w * v;
     const ix = ((1 - w) / 2) * 100, iy = ((1 - h) / 2) * 100;
     return `inset(${iy.toFixed(3)}% ${ix.toFixed(3)}% ${iy.toFixed(3)}% ${ix.toFixed(3)}% round ${(f ? 10 : 10 / (0.86 + 0.14 * kk)).toFixed(1)}px)`;
   });
-  const heroOp = useTransform([p, k, fm], ([pp, kk, f]) => (pp >= 0.87 ? 0 : f ? 1 : kk));            // the frame carries the reveal, then hands over
+  const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= 0.87 ? 0 : (f ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
   // mask opening: photo starts zoomed in and settles to 1:1 as the frame reaches full size
-  const heroInner = useTransform(open, (o) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))));
+  const heroInner = useTransform([open, iv], ([o, v]) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))) * lerp(1.12, 1, v));   // in the intro the photo settles as the window opens
   const stripOp = useTransform(p, (v) => (v >= 0.87 ? 1 : 0));   // swaps in exactly under the full-size frame, same photo
   // name clears quickly as the frame starts to grow: eased fade with a light blur
   const nameFade = useTransform(p, (v) => { const t = clamp01((v - 0.06) / 0.2); return t * t * (3 - 2 * t); });
   const nameOp = useTransform(nameFade, (f) => 1 - f);
   const nameBlurV = useTransform(nameFade, (f) => f * 10);
   const nameBlur = useTransform(nameBlurV, (v) => (v < 0.05 ? "none" : `blur(${v.toFixed(2)}px)`)); // no filter at rest keeps text crisp
-  const tagOp = useTransform(p, [0, 0.12], [1, 0]);
+  const tagOp = useTransform([p, introUI], ([v, u]) => clamp01(1 - v / 0.12) * u);
   const cuePE = useTransform(tagOp, (v) => (v > 0.2 ? "auto" : "none"));
   const cardScale = cardScaleRaw;
   const cardRadius = useTransform(p, [0, 0.88], [10, 14]);
@@ -1525,7 +1592,7 @@ function App() {
   const heroHitRef = useRef(heroHit); heroHitRef.current = heroHit;
   useEffect(() => {
     const move = (e) => {
-      if (!topRef.current || e.pointerType === "touch") return;   // no trail on touch screens
+      if (!topRef.current || introRef.current || e.pointerType === "touch") return;   // no trail on touch screens (nor during the intro)
       // over the calm photo: it stays put (no trail, no morph) so it can be clicked into Work
       const onHero = heroHitRef.current(e.clientX, e.clientY);
       document.documentElement.toggleAttribute("data-hero-hover", onHero);
@@ -1667,15 +1734,15 @@ function App() {
             </AnimatePresence>
           </motion.div>
 
-          {atTop && <Trail images={PHOTOS} />}
+          {atTop && !intro && <Trail images={PHOTOS} />}
 
-          <HeroFrame scale={heroScale} opacity={heroOp} inner={heroInner} clip={heroClip} frozen={!atTop} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
+          <HeroFrame scale={heroScale} opacity={heroOp} inner={heroInner} clip={heroClip} frozen={!atTop || intro} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
           <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
             {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clip={exitClip} inner={exitInner} fade={exitFade} blur={exitBlur} />)}
           </motion.div>
 
-          <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} />
+          <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} mask={nameMask} />
           {/* scroll cue: a small arrow bouncing at the foot of the landing; fades with the tagline, a click glides into Work */}
           <motion.button className="scroll-cue" aria-label="Scroll to Work" style={{ opacity: tagOp, pointerEvents: cuePE }}
             onClick={(e) => { e.stopPropagation(); scrollToVh(LAND_VH); }}>
