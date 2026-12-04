@@ -18,6 +18,21 @@ import G3 from "./glyphs3.json";
 import SIZES from "./photo-sizes.json";   // [width, height] of img/00–10.jpg, so photo tiles reserve their exact shape before loading
 import Lenis from "lenis";
 
+// touch screens: Safari grows and shrinks its toolbar as you scroll (and brings it back at the foot of the page),
+// firing a resize each time. Everything that re-measured on it (the Work row, the footer layout, the scroll-linked
+// animations) jumped mid-scroll. Registered before anything else, this swallows resizes that change only the height,
+// so the page keeps the layout it arrived with; turning the phone still changes the width and goes through, and so
+// do the app's own synthetic resizes (re-measuring after Read more).
+const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+if (typeof window !== "undefined" && TOUCH) {
+  let w = innerWidth;
+  addEventListener("resize", (e) => { if (!e.isTrusted) return; if (innerWidth === w) e.stopImmediatePropagation(); else w = innerWidth; }, true);
+}
+// on touch, scroll-linked progress rides a quick spring, so any step in the native scroll (Safari's toolbar settling)
+// eases through instead of jumping; desktop scrolling is already smoothed by lenis
+const SOFT = { stiffness: 260, damping: 38, mass: 0.5 };
+function useTouchSoft(mv) { const s = useSpring(mv, SOFT); return TOUCH ? s : mv; }
+
 // smooth scrolling for the whole page. Sideways swipes are left alone so the Work row keeps them.
 // Touch keeps native scrolling; reduced-motion users get plain scrolling (lenis respects the setting).
 const lenis = typeof window !== "undefined" ? new Lenis({
@@ -1260,7 +1275,8 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
 }
 function Footer({ toTop }) {
   const ref = useRef(null);
-  const { scrollYProgress: f } = useScroll({ target: ref, offset: ["start 0.5", "end end"] });
+  const { scrollYProgress: fRaw } = useScroll({ target: ref, offset: ["start 0.5", "end end"] });
+  const f = useTouchSoft(fRaw);
   const [vp, setVp] = useState(() => ({ w: innerWidth, h: innerHeight }));
   useEffect(() => { const r = () => setVp({ w: innerWidth, h: innerHeight }); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   const lay = FOOT_LAY;
@@ -1558,16 +1574,19 @@ function App() {
     ro.observe(document.body);
     return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
-  const { scrollYProgress: aboutIn } = useScroll({ target: aboutInner, offset: ["start end", "start 0.35"] });
+  const { scrollYProgress: aboutInRaw } = useScroll({ target: aboutInner, offset: ["start end", "start 0.35"] });
+  const aboutIn = useTouchSoft(aboutInRaw);
   // About rises on the same smootherstep curve as Work dissolves, so the two read as one motion
   const ab = (v) => { const t = clamp01((v - 0.02) / 0.93); return t * t * t * (t * (6 * t - 15) + 10); };
   const aboutOp = useTransform(aboutIn, (v) => ab(v));
   const aboutY = useTransform(aboutIn, (v) => (1 - ab(v)) * 24);
-  const aboutBlur = useTransform(aboutIn, (v) => { const b = (1 - ab(v)) * 8; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+  // touch: no blur (re-drawn every frame over the whole section, it stuttered in Safari); the fade and rise stay
+  const aboutBlur = useTransform(aboutIn, (v) => { const b = TOUCH ? 0 : (1 - ab(v)) * 8; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
   // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),
   // picking up right as the Work window closes and dissolves
   const split = useRef(null);
-  const { scrollYProgress: pIn } = useScroll({ target: split, offset: ["start end", "start 0.25"] });
+  const { scrollYProgress: pInRaw } = useScroll({ target: split, offset: ["start end", "start 0.25"] });
+  const pIn = useTouchSoft(pInRaw);
   const portraitClip = useTransform(pIn, (v) => {
     if (v >= 0.65) return "inset(0% round 10px)";
     const inset = ((1 - lerp(HERO_S, 1, ss(clamp01(v / 0.65)))) / 2) * 100;
