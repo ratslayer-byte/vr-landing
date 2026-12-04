@@ -983,6 +983,11 @@ function ProjectPage({ p }) {
   );
 }
 
+// the footers' blurred backdrop: the 900px copies (under a 70px blur they look the same as the full photos, at a fifth
+// of the memory), and only three on the page at once — showing (on), the one under it, and the next, ready so its fade
+// starts cleanly. All ten full-size photos as blurred GPU layers came to ~250MB on a phone: the lag everywhere.
+const FOOT_BG = TILES.slice(0, 10);
+const footCls = (i, n, prev) => (i === n ? "on" : i === prev ? "under" : i === (n + 1) % 10 ? "next" : "off");
 /* ---------- minimal footer for every page except home (home keeps the big falling-VIGNESH footer): services + contact ---------- */
 const SERVICES = ["Art direction", "Creative strategy", "UI/UX design", "Motion", "Digital experiences"];
 function MiniFooter() {
@@ -1001,7 +1006,7 @@ function MiniFooter() {
   return (
     <footer id="contact" className="mini-foot">
       <div className="foot-bg" aria-hidden="true" ref={bgRef}>
-        {PHOTOS.slice(0, 10).map((src, i) => <img key={i} src={src} alt="" decoding="async" className={i === n ? "on" : i === prev ? "under" : ""} />)}
+        {FOOT_BG.map((src, i) => <img key={i} src={src} alt="" decoding="async" className={footCls(i, n, prev)} />)}
       </div>
       <div className="mini-wash" aria-hidden="true" />
       <motion.div className="mini-body" {...show}>
@@ -1315,9 +1320,7 @@ function Footer({ toTop }) {
     <footer ref={ref} id="contact" className="foot-track">
       <div className="foot-stage">
         <div className="foot-bg" aria-hidden="true" ref={bgRef}>
-          {PHOTOS.slice(0, 10).map((src, i) => (
-            <img key={i} src={src} alt="" decoding="async" className={i === n ? "on" : i === prev ? "under" : ""} />
-          ))}
+          {FOOT_BG.map((src, i) => <img key={i} src={src} alt="" decoding="async" className={footCls(i, n, prev)} />)}
         </div>
         {/* the wash: a grey gradient blended over the photos (multiply in dark, screen in light), so it darkens / lightens
             everything except the letters, which are pure white / black and leave the photo colour showing through */}
@@ -1384,28 +1387,18 @@ function App() {
     const root = document.documentElement;
     let stop = false, raf = 0; const ctl = [];
     root.dataset.intro = "load"; lenis?.stop();
-    // the sweep follows the real loading: the fonts (15%), the first cover, decoded (45%), the other covers (40%),
-    // each counted the moment it arrives. Nothing is faked; after 6s whatever is missing is let go.
-    let target = 0;
-    const part = (w) => () => { target = Math.min(1, target + w); };
-    const rest = WORK.slice(1), each = rest.length ? 0.4 / rest.length : 0;
-    (document.fonts ? document.fonts.ready : Promise.resolve()).then(part(0.15), part(0.15));
-    decodeImg(WORK[0].src).then(part(rest.length ? 0.45 : 0.85));
-    rest.forEach((w) => { const im = new Image(); im.onload = im.onerror = part(each); im.src = w.src; });
-    const giveUp = setTimeout(() => { target = 1; }, 6000);
-    // what shows: first the name, dim and unfilled, for a beat; then the fill moves at one smooth, even pace (a full pass
-    // in ~1s) — but never ahead of what has really arrived, so a slow connection simply slows it. Once all is in it runs
-    // on and hands straight over to the reveal, which slows down into place.
-    const HOLD = 0.5, PASS_S = 1;
-    const rhythm = (t) => clamp01(t / PASS_S);
-    const MAX_V = 1.25, t0 = performance.now();
-    let last = t0, real = 0;
+    // the name waits, dim and unfilled, until what the reveal needs has arrived (the fonts and the first cover, decoded;
+    // at least 0.5s, at most 6s). Then the fill sweeps straight through at one even pace (~1s) with no stops, and
+    // hands over to the reveal, which slows down into place. All the waiting happens before the fill, never during it.
+    const HOLD = 0.5, PASS_S = 1, t0 = performance.now();
+    let go = null;
+    const giveUp = setTimeout(() => { go ??= performance.now(); }, 6000);
+    Promise.all([document.fonts ? document.fonts.ready.catch(() => {}) : null, decodeImg(WORK[0].src)])
+      .then(() => { go ??= Math.max(performance.now(), t0 + HOLD * 1000); });
     const tick = (now) => {
       if (stop) return;
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      real = target >= 1 ? Math.min(1, real + MAX_V * dt) : real + Math.max(0, Math.min(MAX_V, (target - real) * 5)) * dt;   // the real progress, smoothed
-      const nf = Math.min(rhythm((now - t0) / 1000 - HOLD), real);
-      if (nf > fill.get()) fill.set(nf);
+      const nf = go == null || now < go ? 0 : clamp01((now - go) / 1000 / PASS_S);
+      fill.set(nf);
       if (nf < 1) { raf = requestAnimationFrame(tick); return; }
       root.dataset.intro = "reveal";
       const b = animate(iv, 1, { duration: INTRO_REVEAL_S, ease: INTRO_EASE }); ctl.push(b);

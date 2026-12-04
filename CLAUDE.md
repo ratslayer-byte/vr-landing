@@ -114,7 +114,8 @@ Phones / tablets (the blocks at the end of template.html):
 - Phones: the Work exit dissolve blur is capped at 14px (30px on desktop).
 
 ## Intro (first visit to the home page)
-- The name is the loader: small (`INTRO_S` 0.62), lines together. It shows dim and unfilled for 0.5s (`HOLD`), then a crisp white edge sweeps left → right through the letters (`fill`, a CSS mask on `.name-wrap`) at one even pace (`PASS_S` 1s), with no staged pauses (the user rejected those).
-- The sweep never runs ahead of real loading: fonts 15%, first cover decoded 45%, other covers 40% (6s give-up), smoothed and capped at `MAX_V`. A slow connection just slows it.
+- The name is the loader: small (`INTRO_S` 0.62), lines together. It waits dim and unfilled until the fonts and the first cover are decoded (at least `HOLD` 0.5s, at most 6s). Then a crisp white edge sweeps left → right through the letters (`fill`, a CSS mask on `.name-wrap`) in one unbroken pass (`PASS_S` 1s). All waiting happens before the fill, never during it: the user rejected pauses mid-fill and staged rhythms.
 - The reveal (`iv`, `INTRO_REVEAL_S` 2s, `INTRO_EASE` ease-out) starts the same frame the sweep ends and slows into place: the name grows and the lines part, the window opens from a sliver with the photo settling 112% → 100%, and the nav, ink copies and tagline fade up (CSS 1.4s, same curve).
 - `html[data-intro]` (load / reveal) hides the nav plus `.menu-ink`/`.tt-echo` and locks scrolling. Plays once per page load (`introPlayed`), and never on project pages, returns from a project, or with reduced motion. Trail, hold-to-morph and cover cycling wait until it ends.
+- Footer backdrops (home + mini footer): use the 900px tiles (`FOOT_BG`), and only 3 imgs are displayed at once (`footCls`: on / under / next; the rest `.off` = display:none). Before this, 10 full-size photos as 70px-blurred GPU layers (~250MB on a 3× phone) were the main cause of lag everywhere.
+- Mini footer: `.foot-bg { top: 8vh }`, so no photo reaches its top edge (that showed a sub-pixel hairline across the pager on phones).
