@@ -1579,7 +1579,9 @@ function App() {
   // About rises on the same smootherstep curve as Work dissolves, so the two read as one motion
   const ab = (v) => { const t = clamp01((v - 0.02) / 0.93); return t * t * t * (t * (6 * t - 15) + 10); };
   const aboutOp = useTransform(aboutIn, (v) => ab(v));
-  const aboutY = useTransform(aboutIn, (v) => (1 - ab(v)) * 24);
+  // touch: no rise. Safari scrolls the page on its own thread and a scroll-linked offset lands a frame behind it, so
+  // the text visibly shook against the page when scrolling up and down here; the fade alone carries the entrance
+  const aboutY = useTransform(aboutIn, (v) => (TOUCH ? 0 : (1 - ab(v)) * 24));
   // touch: no blur (re-drawn every frame over the whole section, it stuttered in Safari); the fade and rise stay
   const aboutBlur = useTransform(aboutIn, (v) => { const b = TOUCH ? 0 : (1 - ab(v)) * 8; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
   // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),

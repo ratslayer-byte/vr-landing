@@ -446,6 +446,7 @@
      starting on a phone. The Work backdrop reaches down under the space the toolbar frees, so no band shows there */
   @media (pointer: coarse) {
     .stage { height: 100svh; overflow: clip visible; }
+    .foot-stage { height: 100svh; }   /* same for the footer: 100dvh resized it when Safari re-showed its toolbar at the page foot, jolting the final state */
     .work-bg { bottom: calc(-60px - (100lvh - 100svh)); }
   }
   /* the intro (app.jsx, INTRO_S): the corners wait while the name loads, then fade up with the reveal; no scrolling till it's done */
