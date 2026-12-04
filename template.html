@@ -337,10 +337,13 @@
   @media (max-width: 700px) {
     :root { --T: 15vw; --rx: 41vw; --ry: 40vh; }
     .name-wrap { width: 96vw; margin-left: -48vw; }
-    .card, .work-ui, .hero-frame { --cw: 80vw; }
+    .card, .work-ui, .hero-frame { --cw: 72vw; }   /* matches calcDims(): room around the centre card on phones */
     .tagline {  bottom: 10vh; }
     .tagline br { display: none; }   /* let it wrap naturally on phones */
     .tagline { padding: 0 24px; text-wrap: balance; }
+    /* phones (the user's reference): a quiet two-line caption in small caps-style uppercase near the bottom, no arrow */
+    .tagline { bottom: max(28px, env(safe-area-inset-bottom)); max-width: none; width: 100%; box-sizing: border-box; padding: 0 18px; font-size: 12px; line-height: 1.4; font-weight: 500; letter-spacing: .01em; text-transform: uppercase; color: var(--fg-90); text-wrap: pretty; }
+    .scroll-cue { display: none; }
     .nav { grid-template-columns: auto 1fr; }
     .nav nav { justify-self: end; }
     .nav { grid-template-columns: auto 1fr auto; gap: 12px; }

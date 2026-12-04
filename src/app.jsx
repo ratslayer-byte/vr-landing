@@ -59,7 +59,9 @@ import SANITY from "./sanity.json";   // Work projects from Sanity, fetched at b
 const TILES = [t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10];
 
 /* ---------- start state: one framed photo between the two lines, cycling ---------- */
-const HERO_S = 0.42;          // frame size relative to the full work card
+// frame size relative to the full work card. Phones: a bigger window (half the screen wide, like the reference the
+// user gave), read once at load
+const HERO_S = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches ? 0.69 : 0.42;
 const HERO_ZOOM = 1.15;  // photo starts at 115% inside the frame
 function HeroFrame({ scale, opacity, inner, clip, frozen, onShow }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. The next cover is decoded
@@ -91,10 +93,10 @@ function HeroFrame({ scale, opacity, inner, clip, frozen, onShow }) {
 }
 
 /* ---------- image trail ---------- */
-// the same trail as ravichandhran.in (measured there): a 245×170 box (photo fitted inside, not cropped), one every
-// ~120px of cursor travel, centred on the cursor. Each grows 80% → 100% while fading in (0.5s), then shrinks to 90%
-// while fading out (0.5s), in place. Scales down on screens narrower than 1343px.
-const TRAIL_W = 245, TRAIL_H = 170, TRAIL_STEP = 120, TRAIL_LIFE = 1000, TRAIL_EASE = [0.16, 1, 0.3, 1];   // fast-out, like theirs
+// the trail's first design (its smoothness was the point): each image springs in from a little behind the cursor,
+// drifting forward as it grows from 40%, holds briefly, then fades out softly. Kept from later rounds: every image the
+// same 245×170 box (photo fitted inside, not cropped), one every ~120px of travel, smaller on narrow screens.
+const TRAIL_W = 245, TRAIL_H = 170, TRAIL_STEP = 120, TRAIL_LIFE = 900;
 function Trail({ images }) {
   const [items, setItems] = useState([]);
   const last = useRef({ x: null, y: null });
@@ -106,24 +108,28 @@ function Trail({ images }) {
     if (x < -999) { l.x = null; return; }   // paused: the trail picks up fresh (no jump) when the cursor comes back
     const k = Math.min(1, Math.max(0.55, innerWidth / 1343));   // phones/tablets keep a readable image (~135px wide), not a thumbnail
     if (l.x !== null && Math.hypot(x - l.x, y - l.y) < TRAIL_STEP * k) return;   // the first move drops one at once
+    const dx = l.x === null ? 0 : x - l.x, dy = l.y === null ? 0 : y - l.y;
     l.x = x; l.y = y;
     const src = images[idx.current++ % images.length];
     const id = Math.random().toString(36).slice(2);
-    setItems((s) => [...s.slice(-14), { id, x, y, src, w: TRAIL_W * k, h: TRAIL_H * k }]);
-    setTimeout(() => setItems((s) => s.filter((it) => it.id !== id)), TRAIL_LIFE + 50);
+    setItems((s) => [...s.slice(-14), { id, x, y, src, w: TRAIL_W * k, h: TRAIL_H * k, fx: -dx * 0.25, fy: -dy * 0.25 }]);
+    setTimeout(() => setItems((s) => s.filter((it) => it.id !== id)), TRAIL_LIFE);
   }, [images]);
 
   return (
     <div className="trail" aria-hidden="true">
-      {items.map((it) => (
-        <motion.img
-          key={it.id} src={it.src} alt=""
-          style={{ left: it.x - it.w / 2, top: it.y - it.h / 2, width: it.w, height: it.h }}
-          initial={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
-          animate={{ opacity: [0, 1, 0], scale: reduce ? 1 : [0.8, 1, 0.9] }}
-          transition={{ duration: TRAIL_LIFE / 1000, times: [0, 0.5, 1], ease: [TRAIL_EASE, TRAIL_EASE] }}
-        />
-      ))}
+      <AnimatePresence>
+        {items.map((it) => (
+          <motion.img
+            key={it.id} src={it.src} alt=""
+            style={{ left: it.x, top: it.y, width: it.w, height: it.h }}
+            initial={reduce ? { opacity: 0, x: "-50%", y: "-50%" } : { opacity: 0, scale: 0.4, x: `calc(-50% + ${it.fx}px)`, y: `calc(-50% + ${it.fy}px)` }}
+            animate={{ opacity: 1, scale: 1, x: "-50%", y: "-50%" }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] } }}
+            transition={{ type: "spring", stiffness: 260, damping: 24, mass: 0.6 }}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   );
 }
@@ -583,7 +589,10 @@ function MenuLink({ word, label, className = "", href, onClick, on }) {
   const t = useMotionValue(on ? 1 : 0);   // mounted on its own section (a new page): already lit, no flash from plain text
   const morphs = useMemo(() => M.letters.map((L) => makeMorph(L.g.r, L.b.r)), [word]);
   useLayoutEffect(() => {   // before paint, so a page change's snapshot already has the ink layer
-    const m = () => { const r = a.current?.querySelector("svg")?.getBoundingClientRect(); if (r) setRect({ left: r.left, top: r.top, width: r.width, height: r.height }); };
+    const m = () => { const r = a.current?.querySelector("svg")?.getBoundingClientRect();
+      // a hidden link (phones: the links live in the full-screen menu) measures 0×0, and its ink layer drew the paper
+      // letters huge just above the screen, showing under the iPhone status bar: no ink layer until it has a size
+      setRect(r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null); };
     m(); addEventListener("resize", m); document.fonts?.ready.then(m);
     return () => removeEventListener("resize", m);
   }, []);
@@ -1329,8 +1338,9 @@ const MAX_W = 1728;
 const capW = () => Math.min(innerWidth, MAX_W);
 function calcDims() {
   const m = innerWidth < 700, W = capW();
-  const cw = m ? innerWidth * 0.8 : Math.min(W * 0.56, innerHeight * 0.9);
-  return { cw, ch: cw * (2 / 3), gap: m ? innerWidth * 0.05 : W * 0.035, margin: m ? 14 : 26, nameIdle: m ? 0.8 : 0.55 };
+  // phones: 72% wide (was 80%) with 6% gaps, so the side cards show as real previews, not slivers crushed to the edges
+  const cw = m ? innerWidth * 0.72 : Math.min(W * 0.56, innerHeight * 0.9);
+  return { cw, ch: cw * (2 / 3), gap: m ? innerWidth * 0.06 : W * 0.035, margin: m ? 20 : 26, nameIdle: m ? 0.96 : 0.55 };   // phones: name ~60% of the screen wide (Ravichandran), ~27px from the window
 }
 function App() {
   const [active, setActive] = useState(false);
@@ -1398,9 +1408,10 @@ function App() {
     if (fromMorph) return;   // the name stays as it was while it scrolls away; the window opens on its own (below)
     const c = animate(k, morphOn ? 0 : 1, { duration: morphOn ? 0.5 : 0.38, ease: [0.65, 0, 0.35, 1] }); return () => c.stop();
   }, [morphOn, fromMorph]);
-  // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail
+  // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail (mouse / pen only: on
+  // phones and tablets the name stays as it is, no paper morph)
   useEffect(() => {
-    const down = (e) => { if (!topRef.current || e.button > 0 || e.target.closest("a, button") || heroHitRef.current(e.clientX, e.clientY)) return; setHolding(true); };
+    const down = (e) => { if (e.pointerType === "touch" || !topRef.current || e.button > 0 || e.target.closest("a, button") || heroHitRef.current(e.clientX, e.clientY)) return; setHolding(true); };
     const up = () => setHolding(false);
     addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up);
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); };
@@ -1514,7 +1525,7 @@ function App() {
   const heroHitRef = useRef(heroHit); heroHitRef.current = heroHit;
   useEffect(() => {
     const move = (e) => {
-      if (!topRef.current || e.pointerType === "touch") return;   // touch runs through the touch listeners below
+      if (!topRef.current || e.pointerType === "touch") return;   // no trail on touch screens
       // over the calm photo: it stays put (no trail, no morph) so it can be clicked into Work
       const onHero = heroHitRef.current(e.clientX, e.clientY);
       document.documentElement.toggleAttribute("data-hero-hover", onHero);
@@ -1527,18 +1538,10 @@ function App() {
       emit(e.clientX, e.clientY);
     };
     const leave = () => { clearTimeout(idle.current); activeRef.current = false; setActive(false); emit(-9999, -9999); };
-    // phones and tablets: touch the screen and move the finger, and the trail follows it. Touch events keep coming while
-    // the page scrolls (pointer events are cancelled as soon as scrolling starts), and they're passive, so scrolling is untouched
-    const touch = (e) => { const t = e.touches[0]; if (t) move({ clientX: t.clientX, clientY: t.clientY, target: e.target }); };
-    const lift = (e) => { if (!e.touches.length) { leave(); document.documentElement.removeAttribute("data-hero-hover"); } };
-    addEventListener("pointermove", move);
-    addEventListener("touchstart", touch, { passive: true });
-    addEventListener("touchmove", touch, { passive: true });
-    addEventListener("touchend", lift); addEventListener("touchcancel", lift);
+    addEventListener("pointermove", move);   // mouse / pen only: phones and tablets have no trail (and no paper morph)
     document.addEventListener("pointerleave", leave);
     addEventListener("blur", leave);
-    return () => { removeEventListener("pointermove", move); removeEventListener("touchstart", touch); removeEventListener("touchmove", touch); removeEventListener("touchend", lift); removeEventListener("touchcancel", lift);
-      document.removeEventListener("pointerleave", leave); removeEventListener("blur", leave); };
+    return () => { removeEventListener("pointermove", move); document.removeEventListener("pointerleave", leave); removeEventListener("blur", leave); };
   }, []);
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
@@ -1678,7 +1681,7 @@ function App() {
             onClick={(e) => { e.stopPropagation(); scrollToVh(LAND_VH); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
           </motion.button>
-          <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision,<br />purpose, and a whole lot of heart.</motion.p>
+          <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision, <br />purpose, and a whole lot of heart.</motion.p>
 
           <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
             <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
