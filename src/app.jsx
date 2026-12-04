@@ -1,0 +1,1743 @@
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { createPortal, flushSync } from "react-dom";
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useMotionTemplate,
+  useReducedMotion,
+  animate,
+  useScroll,
+  useMotionValueEvent,
+} from "framer-motion";
+import { interpolate as flubberInterp } from "flubber";
+import G3 from "./glyphs3.json";
+import SIZES from "./photo-sizes.json";   // [width, height] of img/00–10.jpg, so photo tiles reserve their exact shape before loading
+import Lenis from "lenis";
+
+// smooth scrolling for the whole page. Sideways swipes are left alone so the Work row keeps them.
+// Touch keeps native scrolling; reduced-motion users get plain scrolling (lenis respects the setting).
+const lenis = typeof window !== "undefined" ? new Lenis({
+  autoRaf: true, lerp: 0.09,
+  virtualScroll: ({ deltaX, deltaY, event }) => !(event.shiftKey || Math.abs(deltaX) > Math.abs(deltaY)),
+}) : null;
+if (typeof history !== "undefined") history.scrollRestoration = "manual";   // the app places the scroll itself on every page change
+// one timing for every click-driven trip (the up / down arrows, clicking the photo into Work, the scroll cue): a fixed
+// 1.8s on a soft sine in-out, the same unhurried glide as the page and card openings and closings, so opening Work
+// neither crawls (it was ~3s) nor rushes; longer trips move a little quicker rather than taking longer
+const GLIDE_S = 1.8;
+const glideEase = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+const glideTo = (y) => {
+  if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
+  lenis.scrollTo(y, { duration: GLIDE_S, easing: glideEase });
+};
+// the nav links (WORK / ABOUT / CONTACT) and the footer's back-to-top ride the same 1.8s glide as the clicks
+const smoothTo = (target) => (lenis ? lenis.scrollTo(target, { duration: GLIDE_S, easing: glideEase }) : scrollTo({ top: typeof target === "number" ? target : 0, behavior: "smooth" }));
+
+/* ---------- shared pointer bus (no re-renders) ---------- */
+const listeners = new Set();
+function emit(x, y) { listeners.forEach((fn) => fn(x, y)); }
+function useBus(fn, deps) {
+  useEffect(() => { listeners.add(fn); return () => listeners.delete(fn); }, deps);
+}
+
+/* ---------- photos ---------- */
+import i0 from "../img/00.jpg"; import i1 from "../img/01.jpg"; import i2 from "../img/02.jpg";
+import i3 from "../img/03.jpg"; import i4 from "../img/04.jpg"; import i5 from "../img/05.jpg";
+import i6 from "../img/06.jpg"; import i7 from "../img/07.jpg"; import i8 from "../img/08.jpg";
+import i9 from "../img/09.jpg"; import i10 from "../img/10.jpg";
+import portrait from "../img/portrait.jpg";
+const PHOTOS = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10];
+// 900px copies for the photography tiles (the full-size photo loads only in the lightbox)
+import t0 from "../img/tile/00.jpg"; import t1 from "../img/tile/01.jpg"; import t2 from "../img/tile/02.jpg"; import t3 from "../img/tile/03.jpg";
+import t4 from "../img/tile/04.jpg"; import t5 from "../img/tile/05.jpg"; import t6 from "../img/tile/06.jpg"; import t7 from "../img/tile/07.jpg";
+import t8 from "../img/tile/08.jpg"; import t9 from "../img/tile/09.jpg"; import t10 from "../img/tile/10.jpg";
+import SANITY from "./sanity.json";   // Work projects from Sanity, fetched at build time (sanity-fetch.js); null until something is published
+const TILES = [t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10];
+
+/* ---------- start state: one framed photo between the two lines, cycling ---------- */
+const HERO_S = 0.42;          // frame size relative to the full work card
+const HERO_ZOOM = 1.15;  // photo starts at 115% inside the frame
+function HeroFrame({ scale, opacity, inner, clip, frozen, onShow }) {
+  // cycle the Work covers (same order as the work row) until the visitor starts scrolling. The next cover is decoded
+  // before it's shown, and the old one stays opaque underneath while it fades in on top, so it's always a crossfade
+  // (switching to a photo that hadn't loaded yet played the fade over nothing and then popped in, like a cut)
+  const [[n, prev], setPair] = useState([0, null]);
+  useEffect(() => {
+    if (frozen) return;
+    let stop = false, t;
+    const tick = () => {
+      const next = (n + 1) % WORK.length;
+      const wait = new Promise((r) => (t = setTimeout(r, 2200)));
+      Promise.all([wait, decodeImg(WORK[next].src)]).then(() => { if (!stop) setPair([next, n]); });
+    };
+    tick();
+    return () => { stop = true; clearTimeout(t); };
+  }, [frozen, n]);
+  useEffect(() => { onShow(n); }, [n]);
+  return (
+    <motion.div className="hero-frame" style={{ scale, opacity, clipPath: clip }} aria-hidden="true">
+      <motion.div className="hero-inner" style={{ scale: inner }}>
+        {prev != null && <img key={`p${prev}`} src={WORK[prev].src} alt="" draggable="false" />}
+        <motion.img key={n} src={WORK[n].src} alt="" draggable="false"
+          initial={prev == null ? false : { opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }} />
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/* ---------- image trail ---------- */
+// the same trail as ravichandhran.in (measured there): a 245×170 box (photo fitted inside, not cropped), one every
+// ~120px of cursor travel, centred on the cursor. Each grows 80% → 100% while fading in (0.5s), then shrinks to 90%
+// while fading out (0.5s), in place. Scales down on screens narrower than 1343px.
+const TRAIL_W = 245, TRAIL_H = 170, TRAIL_STEP = 120, TRAIL_LIFE = 1000, TRAIL_EASE = [0.16, 1, 0.3, 1];   // fast-out, like theirs
+function Trail({ images }) {
+  const [items, setItems] = useState([]);
+  const last = useRef({ x: null, y: null });
+  const idx = useRef(0);
+  const reduce = useReducedMotion();
+
+  useBus((x, y) => {
+    const l = last.current;
+    if (x < -999) { l.x = null; return; }   // paused: the trail picks up fresh (no jump) when the cursor comes back
+    const k = Math.min(1, Math.max(0.55, innerWidth / 1343));   // phones/tablets keep a readable image (~135px wide), not a thumbnail
+    if (l.x !== null && Math.hypot(x - l.x, y - l.y) < TRAIL_STEP * k) return;   // the first move drops one at once
+    l.x = x; l.y = y;
+    const src = images[idx.current++ % images.length];
+    const id = Math.random().toString(36).slice(2);
+    setItems((s) => [...s.slice(-14), { id, x, y, src, w: TRAIL_W * k, h: TRAIL_H * k }]);
+    setTimeout(() => setItems((s) => s.filter((it) => it.id !== id)), TRAIL_LIFE + 50);
+  }, [images]);
+
+  return (
+    <div className="trail" aria-hidden="true">
+      {items.map((it) => (
+        <motion.img
+          key={it.id} src={it.src} alt=""
+          style={{ left: it.x - it.w / 2, top: it.y - it.h / 2, width: it.w, height: it.h }}
+          initial={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
+          animate={{ opacity: [0, 1, 0], scale: reduce ? 1 : [0.8, 1, 0.9] }}
+          transition={{ duration: TRAIL_LIFE / 1000, times: [0, 0.5, 1], ease: [TRAIL_EASE, TRAIL_EASE] }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* ---------- name: sans → mixed typefaces, all white ---------- */
+const bboxOf = (d) => {
+  const n = d.match(/-?\d+(\.\d+)?/g).map(Number);
+  let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  for (let i = 0; i + 1 < n.length; i += 2) { x1 = Math.min(x1, n[i]); x2 = Math.max(x2, n[i]); y1 = Math.min(y1, n[i + 1]); y2 = Math.max(y2, n[i + 1]); }
+  return { x1, y1, x2, y2, area: (x2 - x1) * (y2 - y1), cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+};
+const dot = (b) => `M${b.cx - 0.5} ${b.cy - 0.5}L${b.cx + 0.5} ${b.cy - 0.5}L${b.cx + 0.5} ${b.cy + 0.5}L${b.cx - 0.5} ${b.cy + 0.5}Z`;
+// biggest contour ↔ biggest; holes paired by nearest centre; leftovers grow from / shrink to a point
+function makeMorph(aRings, bRings) {
+  const prep = (rs) => rs.map((d) => ({ d, b: bboxOf(d) })).sort((p, q) => q.b.area - p.b.area);
+  const A = prep(aRings), B = prep(bRings), pairs = [];
+  if (A.length && B.length) pairs.push([A.shift(), B.shift()]);
+  while (A.length && B.length) {
+    const a = A.shift(); let bi = 0, best = 1e12;
+    B.forEach((b, i) => { const d = (a.b.cx - b.b.cx) ** 2 + (a.b.cy - b.b.cy) ** 2; if (d < best) { best = d; bi = i; } });
+    pairs.push([a, B.splice(bi, 1)[0]]);
+  }
+  A.forEach((a) => pairs.push([a, { d: dot(a.b) }]));
+  B.forEach((b) => pairs.push([{ d: dot(b.b) }, b]));
+  // performance: outlines are resampled at ~20 units (≈3px on screen, invisible) and written with 1 decimal. The old
+  // 4-unit / full-precision version made ~45 KB of path data per letter per frame (850 KB for the name) — the lag.
+  const fns = pairs.map(([a, b]) => flubberInterp(a.d, b.d, { maxSegmentLength: 20, string: false }));
+  // flubber winds every ring the same way, which fills letter counters (the hole in O, A, e…). Keep each ring's
+  // original direction so holes stay holes under the nonzero fill rule.
+  const area = (pts) => { let s = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) s += (pts[j][0] - pts[i][0]) * (pts[j][1] + pts[i][1]); return s; };
+  const ringArea = (d) => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number), p = []; for (let i = 0; i + 1 < n.length; i += 2) p.push([n[i], n[i + 1]]); return area(p); };
+  const signs = pairs.map(([a, b]) => Math.sign(a.b ? ringArea(a.d) : ringArea(b.d)) || 1);   // the real ring decides (not a placeholder dot)
+  const ring = (pts, sign) => {
+    const rev = Math.sign(area(pts)) !== sign;
+    let d = "M";
+    for (let k = 0; k < pts.length; k++) { const p = pts[rev ? pts.length - 1 - k : k]; d += (k ? "L" : "") + p[0].toFixed(1) + " " + p[1].toFixed(1); }
+    return d + "Z";
+  };
+  return (t) => { let d = ""; for (let k = 0; k < fns.length; k++) d += ring(fns[k](t), signs[k]); return d; };
+}
+
+/* small hand-drawn tick marks beside the scribbled letters (letter-box units, -1..1) */
+const TICKS = {
+  g: [{ p: [[0.5, -0.95], [0.56, -1.12], [0.6, -1.28]], w: 0.55 }, { p: [[0.68, -0.92], [0.74, -1.08], [0.78, -1.24]], w: 0.55 }],
+  d: [{ p: [[0.42, -0.98], [0.47, -1.14], [0.5, -1.3]], w: 0.55 }, { p: [[0.6, -0.96], [0.65, -1.12], [0.68, -1.27]], w: 0.55 }],
+  R: [{ p: [[-0.98, -0.72], [-0.86, -0.82], [-0.7, -0.9]], w: 0.5 }, { p: [[-1.06, 0.98], [-0.9, 1.0], [-0.72, 0.99]], w: 0.55 }, { p: [[-0.94, 0.9], [-0.92, 1.0], [-0.9, 1.1]], w: 0.45 }],
+};
+function centreline(P) {
+  const out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || P[i + 1];
+    for (let k = 0; k < 14; k++) {
+      const t = k / 14, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map((d) => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
+    }
+  }
+  out.push(P[P.length - 1]); return out;
+}
+function brushPath(P, wk) {
+  const c = centreline(P), N = c.length, W = 10 * wk, L = [], R = [];
+  for (let i = 0; i < N; i++) {
+    const a = c[Math.max(0, i - 1)], b = c[Math.min(N - 1, i + 1)];
+    let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const len = Math.hypot(nx, ny) || 1; nx /= len; ny /= len;
+    const w = W * Math.pow(Math.sin(Math.PI * (i / (N - 1))), 0.6) + 1.5;
+    L.push(`${(c[i][0] + nx * w).toFixed(1)} ${(c[i][1] + ny * w).toFixed(1)}`);
+    R.push(`${(c[i][0] - nx * w).toFixed(1)} ${(c[i][1] - ny * w).toFixed(1)}`);
+  }
+  return `M${L.join("L")}L${R.reverse().join("L")}Z`;
+}
+function tickVariants(ch, rings) {
+  const gb = bboxOf(rings.join("")), hw = (gb.x2 - gb.x1) / 2, hh = (gb.y2 - gb.y1) / 2;
+  return [0, 1, 2].map((v) => TICKS[ch].map((sc, k) => {
+    const j = (n) => (((Math.sin((v * 7 + k) * 91.7 + n * 37.3) * 43758.5453) % 1) * 0.03);
+    return brushPath(sc.p.map(([u, w], i) => [gb.cx + (u + j(i * 2)) * hw, gb.cy + (w + j(i * 2 + 1)) * hh]), sc.w);
+  }));
+}
+
+const LINES = ["Vignesh", "Ravichandran"];
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+function lineLayout(li) {
+  const word = LINES[li], tgt = G3.lines[li];
+  const xa = [], xb = []; let a = 0, b = 0;
+  [...word].forEach((ch, i) => { xa.push(a); xb.push(b); a += G3.sans[ch].adv - 28; b += tgt[i].adv + 18; });
+  const wa = a + 28, wb = b - 18;
+  return [...word].map((ch, i) => ({
+    ch, outline: tgt[i].outline, seed: li * 10 + i,
+    ax: xa[i] - wa / 2, bx: xb[i] - wb / 2,
+    morph: makeMorph(G3.sans[ch].r, tgt[i].r),
+    ticks: TICKS[tgt[i].ch] && tgt[i].outline ? tickVariants(tgt[i].ch, tgt[i].r) : null,
+  }));
+}
+const NAME = [lineLayout(0), lineLayout(1)];
+const NAME_W = 9300; // shared viewBox width so both lines use one scale
+
+function MorphName({ hand, topY, botY, scale, opacity, filter }) {
+  const t = useMotionValue(0);
+  const els = useRef({});
+  const boil = useRef(0);
+  const gooTooBig = useRef(false);
+  useEffect(() => {
+    const m = () => { const s = els.current.goo0?.ownerSVGElement; gooTooBig.current = !!s && s.getBoundingClientRect().width * devicePixelRatio > 2400; };
+    m(); addEventListener("resize", m); return () => removeEventListener("resize", m);
+  }, []);
+  useEffect(() => {
+    const ctl = animate(t, hand ? 1 : 0, { duration: hand ? 0.6 : 0.38, ease: "linear" });
+    return () => ctl.stop();
+  }, [hand]);
+  useEffect(() => {
+    const draw = (v) => {
+      NAME.forEach((line, li) => line.forEach((L, i) => {
+        const el = els.current[`${li}-${i}`]; if (!el) return;
+        const lt = ease(clamp01(v * (1 + (line.length - 1) * 0.012) - i * 0.012));   // cascade; the last letter still lands at 100%
+        const d = L.morph(lt), tr = `translate(${lerp(L.ax, L.bx, lt).toFixed(1)} 0)`;
+        el.setAttribute("d", d); el.setAttribute("transform", tr);
+        if (L.outline) {
+          // outline arrives first, then the white drains to black; a second loose stroke makes it read hand-scribbled
+          el.setAttribute("fill-opacity", (1 - clamp01((lt - 0.08) / 0.18)).toFixed(3));   // hollow: letters behind stay visible
+          el.setAttribute("stroke-width", (clamp01((lt - 0.04) / 0.3) * 17).toFixed(2));
+          const sk = els.current[`k${li}-${i}`];
+          if (sk) { sk.setAttribute("d", d); sk.setAttribute("transform", `${tr} translate(14 -10)`); sk.setAttribute("opacity", clamp01((lt - 0.45) / 0.4).toFixed(3)); }
+          const g = els.current[`s${li}-${i}`];
+          if (g) {
+            g.setAttribute("transform", `translate(${L.bx.toFixed(1)} 0)`);
+            [...g.children].forEach((p, k) => p.setAttribute("opacity", ease(clamp01((v - 0.6 - k * 0.04) / 0.25)).toFixed(3)));
+          }
+        }
+      }));
+      [0, 1].forEach((li) => {
+        const g = els.current[`goo${li}`], blur = els.current[`blur${li}`]; if (!g || !blur) return;
+        const k = Math.sin(Math.PI * clamp01(v)) ** 1.5;
+        // the goo blur is re-rasterised every frame across the whole line: on big / high-density screens that's millions
+        // of pixels a frame, so there the morph runs without it (the shapes still flow; the blur is barely visible that large)
+        if (k < 0.02 || gooTooBig.current) g.removeAttribute("filter");
+        else { g.setAttribute("filter", `url(#goo${li})`); blur.setAttribute("stdDeviation", (k * 10).toFixed(1)); }   // lighter than before: the blur is re-rasterised every frame
+      });
+    };
+    const wobble = () => {
+      boil.current = (boil.current + 1) % 3;
+      NAME.forEach((line, li) => line.forEach((L, i) => {
+        const g = L.ticks && els.current[`s${li}-${i}`];
+        if (g) [...g.children].forEach((p, k) => p.setAttribute("d", L.ticks[boil.current][k]));
+      }));
+    };
+    draw(t.get()); wobble();
+    const id = setInterval(() => { if (t.get() > 0.55) wobble(); }, 125);
+    const un = t.on("change", draw);
+    return () => { un(); clearInterval(id); };
+  }, []);
+
+  return (
+    <motion.div className="name-wrap" style={{ scale, opacity, filter }}>
+      <h1 className="name" aria-label={LINES.join(" ")}>
+        {NAME.map((line, li) => (
+          <motion.span key={li} className="name-line" style={{ y: li ? botY : topY }} aria-hidden="true">
+            <svg viewBox={`${-NAME_W / 2} -1050 ${NAME_W} 1400`}>
+              <defs>
+                <filter id={`goo${li}`} x="-5%" y="-30%" width="110%" height="160%" colorInterpolationFilters="sRGB">
+                  <feGaussianBlur ref={(e) => (els.current[`blur${li}`] = e)} in="SourceGraphic" stdDeviation="0" result="b" />
+                  <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" />
+                </filter>
+              </defs>
+              <g ref={(e) => (els.current[`goo${li}`] = e)}>
+                {line.map((L, i) => L.outline ? null : <path key={i} ref={(e) => (els.current[`${li}-${i}`] = e)} fill="currentColor" />)}
+              </g>
+              {line.map((L, i) => L.outline ? (
+                <g key={`a${i}`}>
+                  <path ref={(e) => (els.current[`${li}-${i}`] = e)} fill="currentColor" stroke="currentColor" strokeWidth="0" strokeLinejoin="round" />
+                  <path ref={(e) => (els.current[`k${li}-${i}`] = e)} fill="none" stroke="currentColor" strokeWidth="8" strokeLinejoin="round" opacity="0" />
+                </g>
+              ) : null)}
+              {line.map((L, i) => L.ticks ? (
+                <g key={`s${i}`} ref={(e) => (els.current[`s${li}-${i}`] = e)} fill="currentColor">
+                  {L.ticks[0].map((d, k) => <path key={k} d={d} opacity="0" />)}
+                </g>
+              ) : null)}
+            </svg>
+            {/* no photo texture: the cut-paper letters are clean solid shapes in both modes, like the footer VIGNESH */}
+          </motion.span>
+        ))}
+      </h1>
+    </motion.div>
+  );
+}
+
+/* ---------- work ---------- */
+// photography projects use the tile layout; their photos keep their own shapes (placeholders until Sanity is wired in)
+const photo = (i) => ({ src: PHOTOS[i], tile: TILES[i], w: SIZES[String(i).padStart(2, "0")][0], h: SIZES[String(i).padStart(2, "0")][1] });
+// the Work row, in order; `img` picks the placeholder cover photo (until these come from Sanity)
+const PROJECTS = [
+  { title: "Photography", slug: "photography", img: 9, layout: "photography", client: "Personal work", meta: "Personal work — Photography",
+    headline: "[A line about the work.]", roles: ["Photography"],
+    description: "[A few sentences about your photography.]", photos: [9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10].map(photo) },
+  { title: "NYC & Back", slug: "nyc-and-back", img: 5, layout: "photography", client: "Personal work", meta: "Personal work — Photography",
+    headline: "[A line about the series.]", roles: ["Photography"],
+    description: "[A few sentences about the series: where, when and what you were looking for.]", photos: [5, 6, 0, 1, 2, 3, 4, 7, 8, 9, 10].map(photo) },
+  { title: "Tara", slug: "tara", img: 0 },
+  { title: "DoubleWoo", slug: "doublewoo", img: 1 },
+  { title: "Award School", slug: "award-school", img: 2 },
+  { title: "Spotify", slug: "spotify", img: 3 },
+  { title: "Gen AI", slug: "gen-ai", img: 4 },
+];
+// from Sanity: images come from its CDN, sized for each use (full photo / 900px tile); their real sizes come along
+// so photo tiles reserve their exact shape before loading
+const sImg = (m, w) => `${m.asset.url}?w=${w}&fit=max&auto=format&q=82`;
+const fromSanity = (q) => {
+  const photo = q.layout === "photography";
+  const name = photo ? q.title : q.client || q.title, roles = (q.disciplines || []).filter(Boolean);
+  return {
+    src: sImg(q.cover, 2400), title: q.title, slug: q.slug, layout: photo ? "photography" : "case",
+    client: name, headline: q.headline || "", year: q.year ? String(q.year) : "", roles, services: (q.services || []).filter(Boolean),
+    description: q.summary || "",
+    meta: photo ? "Personal work — Photography" : [q.client, roles[0]].filter(Boolean).join(" — "),
+    ...(photo ? { photos: (q.photos || []).filter((m) => m && m.asset).map((m) => ({ src: sImg(m, 2400), tile: sImg(m, 900), w: m.asset.w, h: m.asset.h })) } : {}),
+    // a case study's page shows only what was put in its Page section (the cover is the Work card, not repeated here)
+    body: photo ? [] : (q.body || []).filter(Boolean),
+  };
+};
+// the picture a Work card flies into: the page's first block when that's an image, else the cover hero
+const leadOf = (b) => { const m = b && (b._type === "imageBlock" ? b.image : (b._type === "imagePair" || b._type === "imageGrid") && b.images && b.images[0]); return m && m.asset ? sImg(m, 2400) : null; };
+const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({ img, ...p }) => ({
+  src: PHOTOS[img], meta: "[Client — Discipline]",
+  // project page (placeholders until these come from Sanity)
+  client: p.title, headline: "[A one-line headline for the project.]", year: "2026",
+  roles: ["Art direction", "Creative strategy", "Motion"],
+  description: "[A short paragraph about the brief, the idea and what was made. Two or three sentences is plenty.]",
+  ...p,
+}));
+const N = WORK.length;
+// landing → Work: the first 69% of the scroll opens the photo to full size (207vh, the pace it always had); the rest is
+// the side cards sliding out, given its own long stretch so they open at the same gentle pace as the photo did (they
+// used to have the last 29vh and shot out). p keeps its old meaning: 0–0.88 the photo, 0.88–1 the cards.
+// phones get shorter stretches between sections (Work's hold and close, About's pull-up), same proportions, so a thumb
+// doesn't scroll through screens of near-empty space; read once at load
+const PHONE = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
+const LAND_VH = 300, FRAME_PART = 0.69, HOLD_VH = PHONE ? 35 : 90, EXIT_VH = PHONE ? 110 : 170, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // Work holds, then closes back in before About
+const landP = (u) => { const r = Math.min(1, Math.max(0, u) / LAND_VH); return r < FRAME_PART ? (r / FRAME_PART) * 0.88 : 0.88 + ((r - FRAME_PART) / (1 - FRAME_PART)) * 0.12; };
+const EXIT_OVERLAP = 0.48;   // share of the exit where the window reaches its small size and starts blurring out
+const EXIT_GONE = 0.7;       // the window has fully dissolved by here (eased), well before About's text and portrait reach it
+const ABOUT_PULL_VH = PHONE ? 68 : 105;   // About is pulled up under the pinned stage so its text rises in as the window dissolves and lands just as the stage lets go
+const wrapD = (d) => ((((d + N / 2) % N) + N) % N) - N / 2;              // shortest way round the loop
+const mod = (v) => (((Math.round(v)) % N) + N) % N;
+
+const SIDE = 0.58; // side cards' size relative to the centre card
+const smooth = (d) => { const t = Math.min(Math.abs(d), 1); return t * t * (3 - 2 * t); };
+function offsetFor(d, dims) {
+  const cs = dims.cw * SIDE, first = dims.cw / 2 + dims.gap + cs / 2, a = Math.abs(d);
+  // ease the first step so the card glides out of (and into) the centre
+  const o = a <= 1 ? first * (a * 0.4 + smooth(a) * 0.6) : first + (a - 1) * (cs + dims.gap);
+  return Math.sign(d) * o;
+}
+// Work's backdrop: each cover blurred ONCE into a tiny picture (shrunk to 20px wide, then smoothed back up to 96px),
+// which the page simply stretches to fill the screen. A live CSS blur(46px) on the 2400px photo made the browser
+// re-blur the whole screen while the backdrop faded in — the lag on first entering Work. Built in idle time after load.
+const softBg = new Map();   // src → data URL (or null when the picture can't be read, e.g. no CORS: then the live blur is used)
+function softOf(src) {
+  if (softBg.has(src)) return Promise.resolve(softBg.get(src));
+  // Sanity's CDN only lets listed origins read pixels, so for its photos it does the blur itself: a 64px blurred copy
+  if (/cdn\.sanity\.io/.test(src)) {
+    // PNG, not JPEG/WebP: stretched ~20× across a phone, a lossy file's 8px compression blocks become visible squares
+    const url = src.replace(/([?&])w=\d+/, "$1w=64").replace(/([?&])auto=format/, "$1fm=png").replace(/&q=\d+/, "") + "&blur=14";
+    return decodeImg(url).then(() => { softBg.set(src, url); return url; });
+  }
+  return new Promise((done) => {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => {
+      try {
+        const ar = im.naturalHeight / im.naturalWidth, a = document.createElement("canvas"), b = document.createElement("canvas");
+        a.width = 20; a.height = Math.max(1, Math.round(20 * ar)); b.width = 96; b.height = Math.max(1, Math.round(96 * ar));
+        const ca = a.getContext("2d"), cb = b.getContext("2d");
+        ca.imageSmoothingQuality = cb.imageSmoothingQuality = "high";
+        ca.drawImage(im, 0, 0, a.width, a.height); cb.drawImage(a, 0, 0, b.width, b.height);
+        const url = b.toDataURL("image/png");   // lossless: no compression blocks when stretched softBg.set(src, url); done(url);
+      } catch { softBg.set(src, null); done(null); }
+    };
+    im.onerror = () => { softBg.set(src, null); done(null); };
+    im.src = src;
+  });
+}
+// after load, in idle time: each Work cover decoded (so cards don't stall as the row opens) and its backdrop built
+if (typeof window !== "undefined") addEventListener("load", () => {
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+  let k = 0;
+  const step = () => { if (k >= WORK.length) return; const src = WORK[k++].src; Promise.all([softOf(src), decodeImg(src)]).finally(() => idle(step)); };
+  idle(step);
+});
+function WorkBgImg({ src }) {
+  const [soft, setSoft] = useState(() => softBg.get(src));
+  useEffect(() => { let live = true; if (soft === undefined) softOf(src).then((u) => live && setSoft(u)); return () => { live = false; }; }, [src]);
+  return soft ? <img className="soft" src={soft} alt="" /> : <img src={src} alt="" />;
+}
+
+function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clip, inner, fade, blur }) {
+  // fan out from behind the centre over the whole stretch the scroll gives it (nearest pair first, the next pairs a
+  // beat later, all landing together), so they open at the same unhurried pace as the photo before them
+  const fan = (sp, d) => { const o = (Math.min(Math.abs(d), 3) - 1) * 0.1, t = clamp01((sp - o) / (1 - o)); return t * t * (3 - 2 * t); };
+  const x = useTransform([pos, spread], ([po, sp]) => { const d = wrapD(i - po); return offsetFor(d, dims) * fan(sp, d); });
+  const sc = useTransform([base, pos, spread], ([b, po, sp]) => b * (1 - smooth(wrapD(i - po)) * (1 - SIDE) * fan(sp, wrapD(i - po))));
+  // solid cards: further ones stay hidden until they've slid clear; side cards dim with darkness, not transparency
+  const op = useTransform([pos, spread, fade], ([po, sp, f]) => { const d = wrapD(i - po); return (Math.abs(d) < 1.5 || fan(sp, d) > 0.85 ? 1 : 0) * f; });   // never translucent while browsing: fully on or fully off (hidden behind its neighbour); fades only on the way out
+  const dim = useTransform([pos, blur], ([po, bl]) => `brightness(${(1 - smooth(wrapD(i - po)) * 0.45).toFixed(3)})${bl > 0.05 ? ` blur(${bl.toFixed(2)}px)` : ""}`);
+  const z = useTransform(pos, (po) => 100 - Math.round(Math.abs(wrapD(i - po)) * 10));
+  // mark the centre card (no re-render) so only it gets the hover zoom that says "open me"
+  const ref = useRef(null);
+  useEffect(() => { const set = (po) => { const el = ref.current, c = String(Math.abs(wrapD(i - po)) < 0.5); if (el && el.dataset.centre !== c) el.dataset.centre = c; }; set(pos.get()); return pos.on("change", set); }, [pos]);
+  return (
+    <motion.button ref={ref} className="card" data-i={i} style={{ x, scale: sc, opacity: op, filter: dim, zIndex: z, borderRadius: radius, clipPath: clip }}
+      onClick={() => onPick(i)} aria-label={`Open ${w.title}`} tabIndex={-1}>
+      <motion.img src={w.src} alt="" draggable="false" style={{ scale: inner }} />
+    </motion.button>
+  );
+}
+
+// over a Work card (mouse only) the cursor becomes a word in RV's cut-paper letters, at the menu's size and with the
+// menu's morph: VIEW on the centre card (opens its page), PREV / NEXT on a side card (brings it to the centre).
+// It appears by morphing Inter Tight into paper, like a menu item lighting up, and changes word scrap by scrap.
+const CC_WORDS = ["VIEW", "NEXT", "PREV"];
+function CardCursor() {
+  const ref = useRef(null), paths = useRef([]);
+  const [mode, setMode] = useState(null);   // null | "VIEW" | "PREV" | "NEXT"
+  // Work's empty space: an arrow in the same circle, up in the screen's top half (a click glides back to the landing),
+  // down in the bottom half (a click glides on to About)
+  const [arrow, setArrow] = useState(null);   // null | "up" | "down"
+  const W = useMemo(() => Math.max(...CC_WORDS.map((w) => MENU[w].w)) + INK_PAD_X * 2, []);   // roomy box: the paper letters reach past the word's own width, and a clipped box would crop them
+  const morphs = useRef({});
+  const shape = (word, i, paper) => { const M = MENU[word], L = M.letters[i];
+    return paper ? { key: `${word}${i}p`, r: L.b.r, x: L.x1 - (L.b.adv * M.k) / 2, k: M.k, col: L }
+                 : { key: `${word}${i}b`, r: L.g.r, x: L.x0 - L.g.adv / 2, k: 1, col: null }; };
+  const from = useRef(null), to = useRef(null), t = useMotionValue(1);
+  const lastArrow = useRef(null); lastArrow.current = arrow;
+  useEffect(() => {
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let last = null, lastA = null;
+    const setA = (a) => { if (a !== lastA) { lastA = a; setArrow(a); } };
+    const set = (m) => { if (m !== last) { last = m; setMode(m); } };
+    let px = null, py = 0, raf = 0, lock = null;
+    // pressing PREV / NEXT slides the row, so a different card (or empty space, mid-slide) passes under a still pointer;
+    // the word stays put until the pointer itself moves away, so it can be pressed again and again
+    const LOCK_PX = 10;
+    // what's under the pointer decides the icon; checked on every move, and again the moment the page changes beneath a
+    // still pointer (Work arriving / leaving, a new centre card), so the icon morphs in step. Only those moments: a check
+    // on every scroll frame forced the browser to re-hit-test mid-animation and made scrolling stutter.
+    const check = (target, x, y) => {
+      if (lock) {
+        if (Math.hypot(x - lock.x, y - lock.y) < LOCK_PX) { setA(null); return set(lock.m); }
+        lock = null;
+      }
+      const card = target?.closest?.('.stage[data-home="true"] .card');
+      const empty = !card && target?.closest?.('.stage[data-home="true"]') && !target.closest("button, a, .work-ui");
+      setA(empty ? (y < innerHeight / 2 ? "up" : "down") : null);
+      if (!card) return set(null);
+      if (card.dataset.centre === "true") return set("VIEW");
+      const r = card.getBoundingClientRect();
+      set(r.left + r.width / 2 < innerWidth / 2 ? "PREV" : "NEXT");
+    };
+    const move = (e) => {
+      px = e.clientX; py = e.clientY;
+      const el = ref.current; if (el) el.style.transform = `translate3d(${Math.round(px)}px, ${Math.round(py)}px, 0)`;
+      check(e.target, px, py);
+    };
+    const recheck = () => { if (px == null || raf) return; raf = requestAnimationFrame(() => { raf = 0; check(document.elementFromPoint(px, py), px, py); }); };
+    const mo = new MutationObserver(recheck);
+    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-home", "data-centre"] });
+    const out = () => { px = null; lock = null; set(null); setA(null); };
+    const down = (e) => {
+      ref.current?.toggleAttribute("data-press", true);
+      if (last === "PREV" || last === "NEXT") lock = { m: last, x: e.clientX, y: e.clientY };
+    };
+    const up = () => ref.current?.removeAttribute("data-press");
+    addEventListener("pointermove", move); addEventListener("pointerdown", down); addEventListener("pointerup", up);
+    document.addEventListener("pointerleave", out); addEventListener("blur", out);
+    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", down); removeEventListener("pointerup", up); document.removeEventListener("pointerleave", out); removeEventListener("blur", out);
+      mo.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-arrow-cursor", !!arrow);
+    if (arrow) ref.current?.setAttribute("data-arrow", arrow); else ref.current?.removeAttribute("data-arrow");
+    ref.current?.toggleAttribute("data-on", !!(mode || arrow));
+  }, [arrow]);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-card-cursor", !!mode);
+    ref.current?.toggleAttribute("data-on", !!(mode || lastArrow.current));
+    if (!mode) return;   // leaving: it just fades; the next word starts from Inter Tight again
+    const wasOn = to.current && to.current.word;
+    from.current = { word: mode, s: [0, 1, 2, 3].map((i) => wasOn ? shape(to.current.word, i, true) : shape(mode, i, false)) };
+    to.current = { word: mode, s: [0, 1, 2, 3].map((i) => shape(mode, i, true)) };
+    t.jump(0);
+    const c = animate(t, 1, { duration: 0.34, ease: "linear" });
+    return () => c.stop();
+  }, [mode]);
+  useEffect(() => { if (!mode) { const id = setTimeout(() => { to.current = null; }, 220); return () => clearTimeout(id); } }, [mode]);
+  useEffect(() => {
+    const draw = (v) => {
+      if (!to.current) return;
+      // the scraps' true colours (the frosted disc behind them gives the contrast); in dark mode every word wears the
+      // WORK menu item's four colours, letter for letter, so the cursor matches the lit menu
+      const dark = document.documentElement.dataset.theme !== "light";
+      const col = (sh, i) => (!sh.col ? "var(--fg)" : dark ? MENU.WORK.letters[i].colour : sh.col.colour);
+      to.current.s.forEach((b, i) => {
+        const a = from.current.s[i], p = paths.current[i]; if (!p) return;
+        const key = a.key + ">" + b.key, m = morphs.current[key] || (morphs.current[key] = makeMorph(a.r, b.r));
+        const lt = ease(clamp01(v * 1.09 - i * 0.03));   // the menu's cascade: every letter reaches 100% at the end
+        p.setAttribute("d", m(lt));
+        p.setAttribute("transform", `translate(${lerp(a.x, b.x, lt).toFixed(1)} 0) scale(${lerp(a.k, b.k, lt).toFixed(4)})`);
+        p.style.fill = `color-mix(in srgb, ${col(b, i)} ${(lt * 100).toFixed(1)}%, ${col(a, i)})`;
+      });
+    };
+    draw(t.get()); return t.on("change", draw);
+  }, [mode]);
+  return (
+    <div ref={ref} className="card-cursor" aria-hidden="true">
+      <div className="cc-disc" />
+      <svg className="cc-arrow" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
+      <svg className="cc-ink" viewBox={`${-W / 2} ${-880 - INK_PAD_Y} ${W} ${1000 + INK_PAD_Y * 2}`}
+        ref={(e) => { if (!e || e.dataset.snapped) return; e.dataset.snapped = 1;   // whole-pixel size and offset: a fractional one renders the letters soft
+          const em = parseFloat(getComputedStyle(e).fontSize), w = 2 * Math.round((W / 1000) * em / 2), h = 2 * Math.round(((1000 + INK_PAD_Y * 2) / 1000) * em / 2);
+          Object.assign(e.style, { width: `${w}px`, height: `${h}px`, marginLeft: `${-w / 2}px`, marginTop: `${-h / 2}px` }); }}>
+        {[0, 1, 2, 3].map((i) => <path key={i} ref={(e) => (paths.current[i] = e)} />)}
+      </svg>
+    </div>
+  );
+}
+
+/* ---------- menu: Inter Tight → RV's colour cut-paper letters on hover, and while its section is on screen ---------- */
+// The nav sits on a difference blend (stays readable over photos), which would invert the paper colours, so the
+// morph is drawn on its own layer above it at the link's exact spot; the link's own outline hides while it shows.
+// light mode: same hue, darkened until it reads on the #f5f5f7 page (≥ 3:1), so pale scraps (yellow, beige) stay visible
+const onLight = (hex) => {
+  const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const bg = lum([245, 245, 247]);
+  let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  for (let k = 0; k < 40 && (bg + 0.05) / (lum(c) + 0.05) < 3; k++) c = [c[0] * 0.97, c[1] * 0.925, c[2] * 0.93];   // darken and warm a touch: yellow → mustard, not olive
+  return "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+};
+const MENU = (() => {
+  const out = {};
+  for (const w of ["WORK", "ABOUT", "CONTACT", "RV", "VIEW", "NEXT", "PREV"]) {
+    const A = G3.menu.base[w], B = G3.menu.paper[w];
+    const pos = (L) => { let x = 0; const c = L.map((g) => { const v = x + g.adv / 2; x += g.adv; return v; }); return { c: c.map((v) => v - x / 2), w: x }; };
+    const pa = pos(A), pb = pos(B), k = Math.min(1, (pa.w * 1.12) / pb.w);   // never much wider than its own slot
+    out[w] = { w: pa.w, k, base: A.map((g, i) => `<path d="${g.r.join("")}" transform="translate(${(pa.c[i] - g.adv / 2).toFixed(1)} 0)"/>`).join(""),
+      letters: A.map((g, i) => ({ g, b: B[i], x0: pa.c[i], x1: pb.c[i] * k, colour: G3.menu.colours[w][i], light: onLight(G3.menu.colours[w][i]) })) };
+  }
+  return out;
+})();
+const MENU_VB = (w) => `${-w / 2} -880 ${w} 1000`;   // 1000 units = 1em, baseline at 0
+// the paper letters (plus their cut edge) reach past the word's own box, so the ink layer gets room built in rather
+// than relying on overflow: visible, which some browsers drop on a faded / filtered layer and then crop the letters
+const INK_PAD_X = 700, INK_PAD_Y = 360;
+const INK_VB = (w) => `${-w / 2 - INK_PAD_X} ${-880 - INK_PAD_Y} ${w + INK_PAD_X * 2} ${1000 + INK_PAD_Y * 2}`;
+function MenuLink({ word, label, className = "", href, onClick, on }) {
+  const M = MENU[word];
+  const a = useRef(null), ink = useRef(null), paths = useRef([]);
+  const [rect, setRect] = useState(null);
+  const [hover, setHover] = useState(false);
+  const t = useMotionValue(on ? 1 : 0);   // mounted on its own section (a new page): already lit, no flash from plain text
+  const morphs = useMemo(() => M.letters.map((L) => makeMorph(L.g.r, L.b.r)), [word]);
+  useLayoutEffect(() => {   // before paint, so a page change's snapshot already has the ink layer
+    const m = () => { const r = a.current?.querySelector("svg")?.getBoundingClientRect(); if (r) setRect({ left: r.left, top: r.top, width: r.width, height: r.height }); };
+    m(); addEventListener("resize", m); document.fonts?.ready.then(m);
+    return () => removeEventListener("resize", m);
+  }, []);
+  const lit = hover || on;
+  useEffect(() => { const c = animate(t, lit ? 1 : 0, { duration: lit ? 0.34 : 0.26, ease: "linear" }); return () => c.stop(); }, [lit]);
+  useLayoutEffect(() => {
+    const draw = (v) => {
+      const live = v > 0.001;
+      if (a.current) a.current.style.setProperty("--base-op", live ? "0" : "1");
+      // at rest the ink layer is a faint solid echo of the letters (var(--nav-echo)) over the inverting nav,
+      // which lifts them where the difference blend lands on mid-tones (Work photos) without changing the effect
+      if (ink.current) ink.current.style.opacity = live ? "1" : "";
+      M.letters.forEach((L, i) => {
+        const p = paths.current[i]; if (!p) return;
+        const lt = live ? ease(clamp01(v * (1 + (M.letters.length - 1) * 0.03) - i * 0.03)) : 0;   // cascade, and every letter reaches 100% at the end
+        p.style.strokeWidth = live ? "" : "0";   // the cut edge belongs to the paper; the resting echo is the plain letter
+        p.setAttribute("d", morphs[i](lt));
+        p.setAttribute("transform", `translate(${lerp(L.x0 - L.g.adv / 2, L.x1 - (L.b.adv * M.k) / 2, lt).toFixed(1)} 0) scale(${lerp(1, M.k, lt).toFixed(4)})`);
+        p.style.fill = `color-mix(in srgb, var(--paper) ${(lt * 100).toFixed(1)}%, var(--fg))`;
+      });
+    };
+    draw(t.get()); return t.on("change", draw);
+  }, [morphs, !!rect]);   // redraw once the ink layer exists
+  return (
+    <>
+      <a ref={a} href={href} onClick={onClick} aria-label={label || word} aria-current={on ? "true" : undefined} className={`menu-link ${className}`}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)} onPointerLeave={() => setHover(false)}
+        onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
+        <svg viewBox={MENU_VB(M.w)} style={{ width: `${M.w / 1000}em` }} aria-hidden="true" fill="currentColor" dangerouslySetInnerHTML={{ __html: M.base }} />
+      </a>
+      {rect && createPortal(
+        <svg ref={ink} className="menu-ink" viewBox={INK_VB(M.w)} aria-hidden="true"
+          style={(() => { const u = rect.height / 1000; return { left: rect.left - INK_PAD_X * u, top: rect.top - INK_PAD_Y * u, width: rect.width + INK_PAD_X * 2 * u, height: rect.height + INK_PAD_Y * 2 * u }; })()}>
+          {M.letters.map((L, i) => <path key={i} ref={(e) => (paths.current[i] = e)} style={{ "--paper-dark": L.colour, "--paper-light": L.light }} />)}
+        </svg>, document.body)}
+    </>
+  );
+}
+
+/* mobile menu item: the same morph, drawn big and inline (the full-screen menu has no blend to escape) */
+function MenuBig({ word, i, href, onClick, on }) {
+  const M = MENU[word];
+  const base = useRef(null), paths = useRef([]);
+  const [press, setPress] = useState(false);
+  const t = useMotionValue(0);
+  const morphs = useMemo(() => M.letters.map((L) => makeMorph(L.g.r, L.b.r)), [word]);
+  const lit = on || press;
+  useEffect(() => { const c = animate(t, lit ? 1 : 0, { duration: lit ? 0.34 : 0.26, ease: "linear" }); return () => c.stop(); }, [lit]);
+  useEffect(() => {
+    const draw = (v) => {
+      const live = v > 0.001;
+      if (base.current) base.current.style.opacity = live ? "0" : "1";
+      M.letters.forEach((L, k) => {
+        const p = paths.current[k]; if (!p) return;
+        p.style.opacity = live ? "1" : "0"; if (!live) return;
+        const lt = ease(clamp01(v * (1 + (M.letters.length - 1) * 0.03) - k * 0.03));   // cascade, every letter reaches 100%
+        p.setAttribute("d", morphs[k](lt));
+        p.setAttribute("transform", `translate(${lerp(L.x0 - L.g.adv / 2, L.x1 - (L.b.adv * M.k) / 2, lt).toFixed(1)} 0) scale(${lerp(1, M.k, lt).toFixed(4)})`);
+        p.style.fill = `color-mix(in srgb, var(--paper) ${(lt * 100).toFixed(1)}%, var(--fg))`;
+      });
+    };
+    draw(t.get()); return t.on("change", draw);
+  }, [morphs]);
+  return (
+    <a href={href} onClick={onClick} className="mmenu-item" style={{ "--i": i }} aria-label={word} aria-current={on ? "true" : undefined}
+      onPointerDown={() => setPress(true)} onPointerUp={() => setPress(false)} onPointerLeave={() => setPress(false)} onPointerCancel={() => setPress(false)}>
+      <svg viewBox={MENU_VB(M.w)} style={{ width: `${M.w / 1000}em` }} aria-hidden="true">
+        <g ref={base} fill="currentColor" dangerouslySetInnerHTML={{ __html: M.base }} />
+        {M.letters.map((L, k) => <path key={k} ref={(e) => (paths.current[k] = e)} className="mmenu-paper" style={{ "--paper-dark": L.colour, "--paper-light": L.light, opacity: 0 }} />)}
+      </svg>
+    </a>
+  );
+}
+
+/* ---------- site nav (shared by the home page and project pages) ---------- */
+function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
+  // phones: full-screen menu, page scroll paused while open; a tap closes it and goes to the section
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    lenis?.stop(); document.documentElement.classList.add("menu-open");
+    const key = (e) => e.key === "Escape" && setMenuOpen(false);
+    const wide = () => innerWidth > 700 && setMenuOpen(false);
+    addEventListener("keydown", key); addEventListener("resize", wide);
+    return () => { lenis?.start(); document.documentElement.classList.remove("menu-open"); removeEventListener("keydown", key); removeEventListener("resize", wide); };
+  }, [menuOpen]);
+  const go2 = (fn) => (e) => { lenis?.start(); setMenuOpen(false); fn(e); };
+  return (
+    <>
+      <header className="nav">
+        <MenuLink word="RV" label="RV, back to the top" className="mark" href="/" onClick={onTop} on={false} />
+        <nav aria-label="Primary">
+          <MenuLink word="WORK" href="/#work" onClick={onWork} on={section === "work"} />
+          <MenuLink word="ABOUT" href="/#about" onClick={onAbout} on={section === "about"} />
+          <MenuLink word="CONTACT" href="/#contact" onClick={onContact} on={section === "contact"} />
+        </nav>
+        <div className="nav-end">
+          <ThemeToggle />
+          <button className="burger" type="button" aria-expanded={menuOpen} aria-controls="mobile-menu" aria-label={menuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMenuOpen((o) => !o)}><span /><span /></button>
+        </div>
+      </header>
+      <div id="mobile-menu" className="mmenu" data-open={menuOpen} aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
+        <nav aria-label="Menu">
+          <MenuBig word="WORK" i={0} href="/#work" onClick={go2(onWork)} on={section === "work"} />
+          <MenuBig word="ABOUT" i={1} href="/#about" onClick={go2(onAbout)} on={section === "about"} />
+          <MenuBig word="CONTACT" i={2} href="/#contact" onClick={go2(onContact)} on={section === "contact"} />
+        </nav>
+        <div className="mmenu-foot">
+          <a href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
+          <span>Perth, Australia (GMT+8)</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ---------- pages: "/" is the home page, "/work/<slug>" a project page (client-side, no reloads) ---------- */
+let pendingTarget = null;   // where to land when going back to the home page from a project ("work" | "about" | "contact")
+let returnIndex = null;     // which project to centre in the Work row when coming back from its page
+let setRoute = () => {};
+// Routes are "/" and "/work/<slug>". On the real site they're the address's path. Inside the claude.ai share link the
+// site is served from a sub-folder of a frame that reloads the page if the path changes (which dropped people back on
+// the landing page), so there the route lives in the address's #: "#work-<slug>", and the path never moves.
+const HASH_ROUTES = /claudeusercontent\.com$/.test(location.hostname) || /[?&]hash-routes\b/.test(location.search);   // ?hash-routes tries it locally
+const currentRoute = () => {
+  if (!HASH_ROUTES) return location.pathname;
+  const m = location.hash.match(/^#work-([\w-]+)$/);
+  return m ? `/work/${m[1]}` : "/";
+};
+const routeUrl = (path) => {
+  if (!HASH_ROUTES) return path;
+  const m = path.match(/^\/work\/([^/]+)/);
+  return location.pathname + location.search + (m ? `#work-${m[1]}` : "");
+};
+// A trackpad keeps sending scroll events for a second or more after the fingers lift (momentum). Clicking "All work"
+// right after swiping up to reach it used to land in Work and then let that leftover momentum scroll the new page
+// back up to the landing on its own. So after every page change the wheel is ignored until the stream pauses
+// (a 220ms gap means the fingers are off and any new swipe is a real one), for at most 2s.
+// The first 0.7s is ignored outright: the page change itself can stall a frame long enough to look like a pause.
+let inertiaUntil = 0, inertiaLast = 0, inertiaHard = 0;
+const swallowInertia = () => { const t = performance.now(); inertiaUntil = t + 2000; inertiaHard = t + 700; inertiaLast = t; };
+if (typeof window !== "undefined") addEventListener("wheel", (e) => {
+  const now = performance.now();
+  if (now > inertiaUntil) return;
+  if (now > inertiaHard && now - inertiaLast > 220) { inertiaUntil = 0; return; }   // a pause: this is a fresh gesture, let it through
+  inertiaLast = now; e.preventDefault(); e.stopImmediatePropagation();
+}, { capture: true, passive: false });
+function navigate(path, target = null, index = null, push = true) {
+  pendingTarget = target; returnIndex = index; swallowInertia();
+  if (push) history.pushState(null, "", routeUrl(path));
+  setRoute(path);
+}
+// Page changes and the photo lightbox use the site's own "glide" (not the browser's View Transitions, which flashed a
+// bare frame in Safari before starting): the old view is frozen as a copy laid over the new one and fades away, while
+// the clicked photo flies from where it was to where it lands (Work card ⇄ the project's first image, the pager's
+// preview → the next project, a photo tile ⇄ the lightbox). Same timing and easing as before, the same in every browser.
+// the photo the new page lands on, decoded before the swap: otherwise the flying photo lands on an empty tile, which
+// then pops in (the blink when going Next / Previous)
+const decodeImg = (src) => { const im = new Image(); im.src = src; return im.decode().catch(() => {}); };
+function landingPhoto(path, index) {
+  const m = path.match(/^\/work\/([^/]+)\/?$/), q = m && WORK.find((w) => w.slug === m[1]);
+  if (q) return q.layout === "photography" ? q.photos[0].tile : (q.body && q.body.length && leadOf(q.body[0])) || q.src;
+  return index != null && WORK[index] ? WORK[index].src : null;
+}
+const GLIDE_EASE = "cubic-bezier(.65, 0, .35, 1)";
+let glideDone = null;   // finishes a glide that's still running when another one starts
+function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cls = "glide-page" }) {
+  glideDone?.();
+  const root = document.documentElement;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { root.classList.add(cls); flushSync(update); root.classList.remove(cls); return; }
+  const imgOf = (el) => el && (el.tagName === "IMG" ? el : el.querySelector("img"));
+  const box = (el, r, radius) => Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, borderRadius: radius });
+  // 1. the old view, frozen: a copy of the page (and an open lightbox) over everything, on the page's own background
+  const fromImg = imgOf(from), fromRect = fromImg && from.getBoundingClientRect(), fromRadius = from ? getComputedStyle(from).borderRadius : "0px";
+  from?.setAttribute("data-glide-from", "");
+  const veil = document.createElement("div");
+  veil.className = "glide-veil"; veil.setAttribute("aria-hidden", "true"); veil.inert = true;
+  const bodyBg = getComputedStyle(document.body).backgroundColor;
+  veil.style.background = bodyBg && bodyBg !== "rgba(0, 0, 0, 0)" ? bodyBg : getComputedStyle(root).backgroundColor;
+  [document.getElementById("root"), document.querySelector("body > .lightbox")].forEach((el) => {
+    if (!el) return;
+    const c = el.cloneNode(true);
+    c.removeAttribute("id"); c.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+    c.querySelectorAll(".card-cursor").forEach((e) => e.remove());
+    c.querySelectorAll("[data-glide-from]").forEach((e) => { e.style.visibility = "hidden"; });   // the photo itself is flying
+    // Safari paints a copied lazy / async image blank for a frame (the blink going Next / Previous, which copies a long
+    // project page full of lazy images): the copies load eagerly and decode in step with the paint
+    c.querySelectorAll("img").forEach((e) => { e.loading = "eager"; e.decoding = "sync"; });
+    // a copied video or embed starts empty: a video keeps its current frame as a picture, an embed becomes blank space
+    const vids = el.querySelectorAll("video");
+    c.querySelectorAll("video").forEach((v, i) => {
+      const src = vids[i], cv = document.createElement("canvas");
+      cv.className = v.className; cv.style.cssText = v.style.cssText; cv.style.width = "100%"; cv.style.height = "100%"; cv.style.display = "block"; if (src) cv.style.objectFit = getComputedStyle(src).objectFit;
+      cv.width = src?.videoWidth || 1; cv.height = src?.videoHeight || 1;
+      try { src && cv.getContext("2d").drawImage(src, 0, 0); } catch {}
+      v.replaceWith(cv);
+    });
+    c.querySelectorAll("iframe").forEach((f) => { const d = document.createElement("div"); d.className = f.className; d.style.cssText = "width:100%;height:100%"; f.replaceWith(d); });
+    if (el.id === "root") Object.assign(c.style, { position: "absolute", left: "0", top: `${-scrollY}px`, width: `${root.clientWidth}px` });
+    veil.appendChild(c);
+  });
+  from?.removeAttribute("data-glide-from");
+  document.body.appendChild(veil);
+  // 2. the photo, lifted off at the exact spot it was
+  let ghost = null;
+  if (fromRect && fromRect.width > 1) {
+    ghost = document.createElement("div"); ghost.className = "glide-photo"; ghost.setAttribute("aria-hidden", "true");
+    box(ghost, fromRect, fromRadius);
+    const a = document.createElement("img"); a.src = fromImg.currentSrc || fromImg.src; a.alt = ""; ghost.appendChild(a);
+    document.body.appendChild(ghost);
+  }
+  // 3. swap to the new view underneath (it reads `cls` while mounting: a project page reached this way skips its own reveal)
+  root.classList.add(cls);
+  flushSync(update);
+  let finished = false, toEl = null; const anims = [];
+  const finish = () => {
+    if (finished) return; finished = true;
+    if (glideDone === finish) glideDone = null;
+    // hand over: show the real photo first and take the flying copy away two frames later. Removing it in the same
+    // frame let Safari paint the large photo (lightbox, next page) blank for a frame while it decoded: a flicker.
+    if (toEl) toEl.style.visibility = "";
+    veil.remove(); root.classList.remove(cls);
+    const g = ghost, a = anims.slice();
+    if (!g) { a.forEach((x) => x.cancel()); return; }
+    const done = () => { g.remove(); a.forEach((x) => x.cancel()); };
+    const ti = imgOf(toEl);
+    const ready = ti ? ti.decode().catch(() => {}) : Promise.resolve();
+    Promise.race([ready, new Promise((r) => setTimeout(r, 400))]).then(() => requestAnimationFrame(() => requestAnimationFrame(done)));
+  };
+  glideDone = finish;
+  // 4. once the new view has settled (the home page jumps to Work and lays its row out in the next frames), fly
+  setTimeout(() => requestAnimationFrame(async () => {
+    if (finished) return;
+    toEl = ghost && to ? to() : null;
+    // a landing photo with no size yet (still loading, and nothing sets its box): wait for it, briefly, while the frozen
+    // old view still covers everything. Photos that know their shape (the lightbox) fly at once and sharpen on arrival.
+    const ti = imgOf(toEl), r0 = toEl && toEl.getBoundingClientRect();
+    if (ti && r0 && r0.width < 2 && !(ti.complete && ti.naturalWidth)) {
+      await Promise.race([new Promise((ok) => { ti.addEventListener("load", ok, { once: true }); ti.addEventListener("error", ok, { once: true }); }), new Promise((ok) => setTimeout(ok, 900))]);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      if (finished) return;
+    }
+    anims.push(veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: pageMs, easing: "ease", fill: "forwards" }));
+    const r = toEl && toEl.getBoundingClientRect();
+    if (!ghost || !r || r.width < 2 || r.bottom < 0 || r.top > innerHeight) {   // nowhere on screen to land: the photo just fades with the page
+      toEl = null;
+      if (ghost) anims.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: pageMs, easing: "ease", fill: "forwards" }));
+      setTimeout(finish, pageMs + 30); return;
+    }
+    toEl.style.visibility = "hidden";
+    const toImg = imgOf(toEl), toSrc = toImg && (toImg.currentSrc || toImg.src);
+    if (toSrc && toSrc !== ghost.firstChild.src) {   // a different picture lands (the cover → the page's first image): they blend on the way
+      const b = document.createElement("img"); b.src = toSrc; b.alt = ""; ghost.appendChild(b);
+      anims.push(b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: photoMs, easing: GLIDE_EASE, fill: "forwards" }));
+    }
+    const k = (rr, rad) => ({ left: `${rr.left}px`, top: `${rr.top}px`, width: `${rr.width}px`, height: `${rr.height}px`, borderRadius: rad });
+    anims.push(ghost.animate([k(fromRect, fromRadius), k(r, getComputedStyle(toEl).borderRadius)], { duration: photoMs, easing: GLIDE_EASE, fill: "forwards" }));
+    setTimeout(finish, Math.max(photoMs, pageMs) + 30);
+  }), 50);
+}
+async function transitionTo(path, { from = null, target = null, index = null, push = true } = {}) {
+  // back to Work: the card it folds into and its two neighbours, so no side card pops in as it lands
+  const srcs = path === "/" && index != null ? [-1, 0, 1].map((d) => WORK[(index + d + WORK.length) % WORK.length].src) : [landingPhoto(path, index)].filter(Boolean);
+  if (srcs.length) await Promise.race([Promise.all(srcs.map(decodeImg)), new Promise((r) => setTimeout(r, 450))]);
+  const to = () => (path === "/" ? index != null && document.querySelector(`.card[data-i="${index}"]`) : document.querySelector(".pb img.is-hero, .proj-hero, .photo-tile.is-hero"));
+  glide({ from, to, update: () => navigate(path, target, index, push), cls: "vt-page" });
+}
+// the photo lightbox: a tile flies into the large photo and back, the rest crossfades
+function viewMorph(name, from, update, to) {
+  glide({ from, to, update, photoMs: 700, pageMs: 500, cls: "vt-lb" });
+}
+const openProject = (p, from) => transitionTo(`/work/${p.slug}`, { from });
+const backToWork = (p, push = true) => transitionTo("/", { from: document.querySelector(".proj-hero, .pb img.is-hero, .photo-tile.is-hero"), target: "work", index: WORK.indexOf(p), push });
+function Root() {
+  const [path, setPath] = useState(currentRoute);
+  setRoute = setPath;
+  useEffect(() => {
+    const pop = () => {
+      const cur = document.querySelector(".proj")?.dataset.slug, from = cur && WORK.find((w) => w.slug === cur);
+      const to = currentRoute();
+      if (from && to === "/") backToWork(from, false);   // browser back from a project: fold the page back into its card
+      else transitionTo(to, { push: false });
+    };
+    addEventListener("popstate", pop); return () => removeEventListener("popstate", pop);
+  }, []);
+  const arriving = pendingTarget;   // read during render: the home page clears it in its own (earlier-running) effect
+  useLayoutEffect(() => { if (!arriving) { scrollTo(0, 0); lenis?.scrollTo(0, { immediate: true, force: true }); } }, [path]);
+  const m = path.match(/^\/work\/([^/]+)\/?$/);
+  const project = m && WORK.find((w) => w.slug === m[1]);
+  return project ? <ProjectPage key={project.slug} p={project} /> : <App />;
+}
+
+// the project description as written in Sanity, set neatly: blank lines make paragraphs, a single return stays a line
+// break, doubled spaces collapse, and a pasted link becomes a short "View …" link on its own line instead of a raw URL
+const URL_RE = /https?:\/\/[^\s]+/g;
+const linkLabel = (u) => (/gallery/i.test(u) ? "View the gallery" : /behance|dribbble|instagram|vimeo|youtube|youtu\.be/i.test(u) ? `View on ${new URL(u).hostname.replace(/^www\./, "").split(".")[0].replace(/^./, (c) => c.toUpperCase()).replace("Youtu", "YouTube").replace("Youtube", "YouTube")}` : "Visit the site");
+function Description({ text }) {
+  const links = [];
+  const paras = text.replace(/\r/g, "").split(/\n\s*\n/).map((para) => para.replace(URL_RE, (u) => { links.push(u.replace(/[).,]+$/, "")); return ""; })
+    .split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean)).filter((ls) => ls.length);
+  return <>
+    {paras.map((ls, i) => <p key={i}>{ls.map((l, j) => <React.Fragment key={j}>{j > 0 && <br />}{l}</React.Fragment>)}</p>)}
+    {links.length > 0 && <p className="proj-links">{links.map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" title={u}>{linkLabel(u)}<span aria-hidden="true"> ↗</span></a>)}</p>}
+  </>;
+}
+
+/* ---------- project page: big "Client, headline." title with the description under it, a rule with Client / Year / Role, then the hero ---------- */
+function ProjectPage({ p }) {
+  const i = WORK.indexOf(p), next = WORK[(i + 1) % WORK.length], prev = WORK[(i - 1 + WORK.length) % WORK.length];
+  const home = (target) => (e) => { e.preventDefault(); transitionTo("/", { target }); };
+  const back = (e) => { e?.preventDefault(); backToWork(p); };
+  // arriving from a Work card: the photo flies into place, so skip the hero's own reveal and let the text follow it
+  const [viaCard] = useState(() => document.documentElement.classList.contains("vt-page"));
+  useEffect(() => { document.title = `${p.layout === "photography" ? p.title : p.client} — Vignesh Ravichandran`; return () => { document.title = "Vignesh Ravichandran — Image Trail"; }; }, [p]);
+  useEffect(() => { const k = (e) => { if (e.key === "Escape" && !document.documentElement.classList.contains("lb-open")) back(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [p]);
+  const photoPage = p.layout === "photography";
+  const [lightbox, setLightbox] = useState(-1);
+  const openPhoto = async (i, tile) => {
+    const img = new Image(); img.src = p.photos[i].src;
+    await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 450))]);
+    viewMorph("lb-photo", tile, () => setLightbox(i), () => document.querySelector(".lightbox img.lb-photo"));
+  };
+  const closePhoto = (i) => viewMorph("lb-photo", document.querySelector(".lightbox img.lb-photo"), () => setLightbox(-1), () => document.querySelectorAll(".photo-tile")[i]);
+  // arriving by a page transition the text starts rising at once, while the old page is still fading out: a later
+  // start left a beat with only the nav and photo on screen, which read as the page blinking
+  const lag = viaCard ? 0.04 : 0.1;
+  const rise = (n) => ({ initial: { opacity: 0, y: viaCard ? 14 : 24, filter: viaCard ? "blur(3px)" : "blur(6px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: { duration: viaCard ? 0.75 : 0.9, delay: lag + n * 0.06, ease: [0.22, 1, 0.36, 1] } });
+  return (
+    <main className="page proj" data-slug={p.slug}>
+      <div className="proj-shade" aria-hidden="true" />
+      <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); }} />
+      <header className="proj-head">
+        <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
+        <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.client}{p.headline ? <>,<br />{p.headline}</> : null}</motion.h1>
+        {p.description && <motion.div className="proj-desc" {...rise(2)}><Description text={p.description} /></motion.div>}
+        {p.services?.length > 0 && <motion.ul className="proj-services" aria-label="Services" {...rise(2.5)}>{p.services.map((x) => <li key={x}>{x}</li>)}</motion.ul>}
+      </header>
+      <motion.dl className="proj-meta" {...rise(3)}>
+        <div><dt>{photoPage ? "Series" : "Client"}</dt><dd>{photoPage ? p.title : p.client}</dd></div>
+        {p.year && <div><dt>Year</dt><dd>{p.year}</dd></div>}
+        {p.roles.length > 0 && <div><dt>Role</dt><dd><ul>{p.roles.map((r) => <li key={r}>{r}</li>)}</ul></dd></div>}
+      </motion.dl>
+      {photoPage ? (
+        <PhotoGrid photos={p.photos} viaCard={viaCard} onOpen={openPhoto} />
+      ) : (
+        p.body && p.body.length > 0 ? <ProjectBody blocks={p.body} viaCard={viaCard} /> : <>
+          {/* no Page blocks yet: the cover stands in. The hero: either the Work card that flew here, or (direct visit) the site's mask reveal — window grows to full, photo 115% → 100% */}
+          <motion.figure className="proj-hero" initial={viaCard ? false : { clipPath: "inset(14% 18% 14% 18% round 10px)" }} animate={{ clipPath: "inset(0% 0% 0% 0% round 10px)" }}
+            transition={{ duration: 1.3, delay: 0.35, ease: [0.65, 0, 0.35, 1] }}>
+            <motion.img src={p.src} alt="" initial={viaCard ? false : { scale: HERO_ZOOM }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.35, ease: [0.22, 1, 0.36, 1] }} />
+          </motion.figure>
+        </>
+      )}
+      {lightbox >= 0 && <Lightbox photos={p.photos} start={lightbox} onClose={closePhoto} />}
+      {/* previous / next: the chosen photo flies up into that project's hero, so people can browse without going back */}
+      <nav className="proj-pager" aria-label="More projects">
+        {[[prev, "proj-prev", <><span aria-hidden="true">←</span> Previous</>], [next, "proj-fwd", <>Next <span aria-hidden="true">→</span></>]].map(([q, cls, label]) => (
+          <a key={cls} className={`proj-next ${cls}`} href={`/work/${q.slug}`} onClick={(e) => { e.preventDefault(); openProject(q, e.currentTarget.querySelector(".proj-next-media")); }}>
+            <span className="proj-next-label">{label}</span>
+            <span className="proj-next-title">{q.layout === "photography" ? q.title : q.client}{q.headline ? <>,<br />{q.headline}</> : null}</span>
+            <span className="proj-next-media"><img src={q.src} alt="" loading="lazy" /></span>
+          </a>
+        ))}
+      </nav>
+      <MiniFooter />
+    </main>
+  );
+}
+
+/* ---------- minimal footer for every page except home (home keeps the big falling-VIGNESH footer): services + contact ---------- */
+const SERVICES = ["Art direction", "Creative strategy", "UI/UX design", "Motion", "Digital experiences"];
+function MiniFooter() {
+  const show = { initial: { opacity: 0, y: 16 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -10% 0px" }, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } };
+  // same backdrop as the big footer: the photos, heavily blurred, crossfading every 2.6s (the old one stays opaque underneath)
+  const [n, setN] = useState(0);
+  useEffect(() => { const id = setInterval(() => setN((v) => (v + 1) % 10), 2600); return () => clearInterval(id); }, []);
+  const prev = (n + 9) % 10;
+  const bgRef = useRef(null);
+  useEffect(() => {   // decode the photos in idle time so the crossfades never stall
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    let k = 0, stop = false;
+    const step = () => { const imgs = bgRef.current?.querySelectorAll("img"); if (stop || !imgs || k >= imgs.length) return; imgs[k++].decode().catch(() => {}).finally(() => idle(step)); };
+    idle(step); return () => { stop = true; };
+  }, []);
+  return (
+    <footer id="contact" className="mini-foot">
+      <div className="foot-bg" aria-hidden="true" ref={bgRef}>
+        {PHOTOS.slice(0, 10).map((src, i) => <img key={i} src={src} alt="" decoding="async" className={i === n ? "on" : i === prev ? "under" : ""} />)}
+      </div>
+      <div className="mini-wash" aria-hidden="true" />
+      <motion.div className="mini-body" {...show}>
+        <div>
+          <h2>Services</h2>
+          <ul>{SERVICES.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+        <div>
+          <h2>Contact</h2>
+          <a className="mini-mail" href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
+          <p>Perth, Australia (GMT+8)</p>
+        </div>
+      </motion.div>
+    </footer>
+  );
+}
+
+/* ---------- photography: tiles in an even grid, each photo its own shape, centred in its row; tap to view large ---------- */
+/* ---------- a case study's page, stacked from its Sanity "Page" blocks in the editor's order ---------- */
+const bImg = (m) => (m && m.asset ? { src: sImg(m, 2400), w: m.asset.w, h: m.asset.h, alt: m.alt || "" } : null);
+function BodyImg({ m, hero }) {
+  const im = bImg(m);
+  return im ? <img className={hero ? "is-hero" : undefined} src={im.src} alt={im.alt} width={im.w} height={im.h} loading={hero ? "eager" : "lazy"} decoding="async" style={{ aspectRatio: `${im.w} / ${im.h}` }} /> : null;
+}
+const embedUrl = (u) => {
+  const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/), vm = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  return yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}` : vm ? `https://player.vimeo.com/video/${vm[1]}` : null;
+};
+function ProjectBody({ blocks, viaCard }) {
+  // each block eases up as it scrolls in, once; the sizes match the studio's Full bleed / Wide / Inset choice.
+  // The first block's picture is where a Work card lands, so arriving from a card it's simply there.
+  const showAll = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -8% 0px" }, transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] } };
+  const cap = (b) => (b.caption ? <figcaption>{b.caption}</figcaption> : null);
+  const one = (b, first) => {
+    const show = first && viaCard ? {} : showAll;
+    const size = `pb-${b.size || "full"}`;
+    switch (b._type) {
+      case "imageBlock": return b.image && b.image.asset ? <motion.figure className={`pb pb-media ${size}`} {...show}><BodyImg m={b.image} hero={first} />{cap(b)}</motion.figure> : null;
+      case "imagePair": case "imageGrid": {
+        const ims = (b.images || []).filter((m) => m && m.asset);
+        if (!ims.length) return null;
+        const cols = b._type === "imagePair" ? 2 : b.columns || 3;
+        return <motion.figure className="pb pb-grid" style={{ "--cols": cols }} {...show}><div>{ims.map((m, i) => <BodyImg key={i} m={m} hero={first && i === 0} />)}</div>{cap(b)}</motion.figure>;
+      }
+      case "videoBlock": {
+        const poster = bImg(b.poster), emb = b.url && embedUrl(b.url), loop = b.loop !== false;
+        if (b.fileUrl) return <motion.figure className={`pb pb-media ${size}`} {...show}><video src={b.fileUrl} poster={poster?.src} playsInline {...(loop ? { autoPlay: true, muted: true, loop: true } : { controls: true })} />{cap(b)}</motion.figure>;
+        if (emb) return <motion.figure className={`pb pb-media pb-embed ${size}`} {...show}><iframe src={emb} title={b.caption || "Video"} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" />{cap(b)}</motion.figure>;
+        return b.url ? <motion.p className="pb pb-text" {...show}><a href={b.url} target="_blank" rel="noreferrer">Watch the film →</a></motion.p> : null;
+      }
+      case "audioBlock": return b.fileUrl ? <motion.figure className="pb pb-audio" {...show}>{b.title && <figcaption>{b.title}</figcaption>}<audio src={b.fileUrl} controls preload="none" /></motion.figure> : null;
+      case "textBlock": {
+        const items = (b.text || []).filter((t) => t && t.t);
+        const out = []; items.forEach((t, i) => {
+          if (t.listItem) { const last = out[out.length - 1]; if (last && last.list) last.list.push(t.t); else out.push({ list: [t.t], k: i }); }
+          else out.push({ p: t.t, k: i });
+        });
+        return <motion.div className="pb pb-text" {...show}>{b.heading && <h2>{b.heading}</h2>}{out.map((o) => (o.list ? <ul key={o.k}>{o.list.map((li, j) => <li key={j}>{li}</li>)}</ul> : <p key={o.k}>{o.p}</p>))}</motion.div>;
+      }
+      case "quoteBlock": return b.quote ? <motion.blockquote className="pb pb-quote" {...show}><p>{b.quote}</p>{b.by && <cite>{b.by}</cite>}</motion.blockquote> : null;
+      case "creditsBlock": {
+        const cr = (b.credits || []).filter((c) => c && (c.role || c.name));
+        return cr.length ? <motion.dl className="pb pb-credits" {...show}>{cr.map((c, i) => <div key={i}><dt>{c.role}</dt><dd>{c.name}</dd></div>)}</motion.dl> : null;
+      }
+      case "fileBlock": return b.fileUrl ? <motion.p className="pb pb-text" {...show}><a className="pb-file" href={b.fileUrl} target="_blank" rel="noreferrer">{b.label || "Download case study"} <span aria-hidden="true">↓</span></a></motion.p> : null;
+      default: return null;   // Lottie isn't drawn yet
+    }
+  };
+  return <section className="proj-body">{blocks.map((b, i) => <React.Fragment key={b._key || i}>{one(b, i === 0)}</React.Fragment>)}</section>;
+}
+
+function PhotoGrid({ photos, viaCard, onOpen }) {
+  const cols = () => (innerWidth <= 700 ? 4 : innerWidth <= 1100 ? 3 : 5);
+  const [n, setN] = useState(cols);
+  useEffect(() => { const r = () => setN(cols()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  return (
+    <section className="photo-grid" aria-label="Photographs">
+      {photos.map((ph, i) => (
+        <motion.button key={i} type="button" className={`photo-tile${i === 0 ? " is-hero" : ""}`} onClick={(e) => onOpen(i, e.currentTarget)} aria-label={`View photo ${i + 1} of ${photos.length}`}
+          style={{ aspectRatio: `${ph.w} / ${ph.h}` }}
+          initial={i === 0 && viaCard ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: 0.9, delay: (i % n) * 0.06, ease: [0.22, 1, 0.36, 1] }}>
+          <img src={ph.tile} alt="" loading={i < n ? "eager" : "lazy"} decoding="async" width={ph.w} height={ph.h} />
+        </motion.button>
+      ))}
+    </section>
+  );
+}
+const lbSize = (ph) => ({ aspectRatio: `${ph.w} / ${ph.h}`, width: ph.w && ph.h ? `min(88vw, 1600px, calc(84vh * ${(ph.w / ph.h).toFixed(4)}))` : undefined });
+// full-size photos already decoded (shared by every lightbox): those show at once, the rest start as their tile
+const lbReady = new Set();
+const lbLoad = (src) => (lbReady.has(src) ? Promise.resolve() : decodeImg(src).then(() => { lbReady.add(src); }));
+function Lightbox({ photos, start, onClose }) {
+  const [i, setI] = useState(start);
+  const [, bump] = useState(0);
+  const go = (d) => setI((v) => (v + d + photos.length) % photos.length);
+  // switching is instant: the neighbours' full photos are decoded ahead, and a photo not ready yet shows its (already
+  // loaded) tile and sharpens into the full one the moment it has decoded
+  useEffect(() => {
+    let live = true;
+    lbLoad(photos[i].src).then(() => live && bump((n) => n + 1));
+    [1, -1, 2].forEach((d) => lbLoad(photos[(i + d + photos.length) % photos.length].src));
+    return () => { live = false; };
+  }, [i]);
+  const iRef = useRef(start); iRef.current = i;
+  const close = () => onClose(iRef.current);   // flies back into the tile of the photo currently shown
+  const down = useRef(null);
+  useEffect(() => {
+    lenis?.stop(); document.documentElement.classList.add("lb-open");
+    const k = (e) => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
+    addEventListener("keydown", k);
+    return () => { lenis?.start(); document.documentElement.classList.remove("lb-open"); removeEventListener("keydown", k); };
+  }, []);
+  const ph = photos[i];
+  return createPortal(
+    <motion.div className="lightbox" role="dialog" aria-modal="true" aria-label={`Photo ${i + 1} of ${photos.length}`}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
+      onPointerDown={(e) => { down.current = e.clientX; }}
+      onPointerUp={(e) => { const dx = e.clientX - (down.current ?? e.clientX); down.current = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
+      {/* stepping between photos: a quick crossfade with a slight settle, the site's ease-out */}
+      <motion.img key={i} className="lb-photo" src={lbReady.has(ph.src) || i === start ? ph.src : ph.tile} alt="" style={lbSize(ph)}
+        initial={i === start ? false : { opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+        draggable="false" />
+      <button className="lb-close" type="button" onClick={close} aria-label="Close"><span /><span /></button>
+      <button className="lb-arrow lb-prev" type="button" onClick={() => go(-1)} aria-label="Previous photo">←</button>
+      <button className="lb-arrow lb-next" type="button" onClick={() => go(1)} aria-label="Next photo">→</button>
+      <span className="lb-count">{String(i + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")}</span>
+    </motion.div>, document.body);
+}
+
+/* ---------- light / dark ---------- */
+// switching themes: just flip the attribute; the theme colours animate themselves (CSS @property transitions)
+function applyTheme(next) { document.documentElement.dataset.theme = next; }
+
+// one icon that morphs: the sun's core swells into a disc, a shadow slides across it to leave a crescent, the rays draw in
+const TTIcon = React.forwardRef(({ moon, id }, ref) => (
+  <svg ref={ref} className="tt-icon" data-moon={moon} viewBox="0 0 24 24" aria-hidden="true">
+    <mask id={id}><rect width="24" height="24" fill="#fff" /><circle className="tt-bite" cx="18.5" cy="5.5" r="7" fill="#000" /></mask>
+    <g mask={`url(#${id})`}><circle className="tt-core" cx="12" cy="12" r="8" /></g>
+    <path className="tt-rays" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </svg>
+));
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "dark");
+  const other = theme === "dark" ? "light" : "dark";
+  const toLight = theme === "dark";
+  // hovering the button previews the other mode on the whole page (after a beat, so just passing over doesn't flash);
+  // leaving goes back, clicking keeps it. The icon morphs along with it.
+  const [tease, setTease] = useState(false);
+  const wait = useRef(0);
+  // a faint solid echo of the icon above the inverting nav (like the menu letters), placed over the real one
+  const icon = useRef(null);
+  const [rect, setRect] = useState(null);
+  useEffect(() => { const m = () => { const r = icon.current?.getBoundingClientRect(); if (r) setRect({ left: r.left, top: r.top, width: r.width, height: r.height }); }; m(); addEventListener("resize", m); return () => removeEventListener("resize", m); }, []);
+  useEffect(() => { applyTheme(tease ? other : theme); }, [tease, theme]);
+  const flip = () => { clearTimeout(wait.current); wait.current = 0; setTease(false); setTheme(other); try { localStorage.setItem("rv-theme", other); } catch {} };
+  return (
+    <button className="theme-toggle" onClick={flip}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") { clearTimeout(wait.current); wait.current = setTimeout(() => setTease(true), 120); } }}
+      onPointerLeave={() => { clearTimeout(wait.current); wait.current = 0; setTease(false); }} aria-label={`Switch to ${toLight ? "light" : "dark"} mode`}>
+      <TTIcon ref={icon} moon={(tease ? other : theme) === "dark"} id="tt-bite" />
+      {rect && createPortal(<span className="tt-echo" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} aria-hidden="true"><TTIcon moon={(tease ? other : theme) === "dark"} id="tt-bite-echo" /></span>, document.body)}
+    </button>
+  );
+}
+
+/* ---------- footer: VIGNESH falls in letter by letter and lands as one word, cut through a dark wash onto the blurred photo rotation ---------- */
+const FOOT_VH = 200;   // footer scroll track: the letters fall as it arrives and land while it's pinned
+// when each letter starts falling (share of the footer progress, scattered order) and the swing it falls from
+const FOOT_WORD = [
+  { ch: "V", d: 0.0, r: -34 },
+  { ch: "I", d: 0.09, r: 28 },
+  { ch: "G", d: 0.03, r: -22 },
+  { ch: "N", d: 0.13, r: 40 },
+  { ch: "E", d: 0.06, r: -30 },
+  { ch: "S", d: 0.16, r: 24 },
+  { ch: "H", d: 0.1, r: -38 },
+];
+const FOOT_FALL = 0.42;     // share of footer progress each letter spends falling; the last one lands at ~0.58
+const FOOT_SQUASH = 0.08;   // a soft plastic settle as it arrives, easing straight to rest (no bounce)
+const FOOT_SETTLED = 0.16 + FOOT_FALL + FOOT_SQUASH;   // everything (letters + text) is at rest from here
+const easeOut = (t) => 1 - Math.pow(1 - t, 4);   // decelerates into place and stops exactly there: no overshoot
+const segF = (v, a, b) => clamp01((v - a) / (b - a));
+// the word, laid out from the baked Libre Baskerville outlines (its hover state) (units: 1000 = font size): each letter's centre and the width
+const FG = G3.foot;
+const FOOT_LAY = (() => {
+  const T = -20;   // -0.02em tracking
+  let x = 0;
+  const cx = FOOT_WORD.map((l) => { const a = FG.base[l.ch].adv; const c = x + a / 2; x += a + T; return c; });
+  const wa = x - T;
+  return { cx: cx.map((c) => (c - wa / 2) / 1000), width: wa / 1000, wa };
+})();
+// morph between Libre Baskerville (t=0, hover) and the cut-paper letters (t=1, rest; shape only, so the wash passes through). Built lazily, once.
+let footMorphCache = null;
+function footMorphs() {
+  if (footMorphCache) return footMorphCache;
+  const tgt = FG.paper;
+  let x = 0;
+  const bc = tgt.map((g) => { const c = x + g.adv / 2; x += g.adv + 12; return c; });
+  const wb = x - 12, kB = Math.min(1, (FOOT_LAY.wa * 1.04) / wb);   // keep the morphed word about as wide as the original
+  return (footMorphCache = tgt.map((g, i) => {
+    const s0 = FG.base[FOOT_WORD[i].ch];
+    const dx = (bc[i] - wb / 2) * kB - FOOT_LAY.cx[i] * 1000;   // where this letter's centre moves to, relative to where it sits now
+    return { morph: makeMorph(s0.r, g.r), a0: s0.adv, a1: g.adv, dx, k: kB };
+  }));
+}
+// each letter is an outline in a 1.2em × 1.4em box (baseline 1.1em down), moved as its own GPU layer
+const LBOX = { w: 1.2, h: 1.4, bl: 1.1 };
+function FallLetter({ l, i, f, x, base, fs, vh, m }) {
+  const el = useRef(null), path = useRef(null);
+  // scroll-linked fall: drops from above the frame, swinging in and settling upright in its place in the word
+  useEffect(() => {
+    const blPx = LBOX.bl * fs, mid = fs * 0.36, half = (LBOX.w * fs) / 2;
+    const set = (v) => {
+      const t = segF(v, l.d, l.d + FOOT_FALL);
+      const e = easeOut(t);                                        // eases into its exact spot, never passes it
+      let y = lerp(-fs * 0.3 - vh * 0.1, base, e);
+      if (base - y < 0.5) y = base;
+      const r = lerp(l.r, 0, easeOut(clamp01(t / 0.85)));        // fully upright before the final creep
+      // plastic: a gentle squeeze that builds over the last stretch of the fall and releases after
+      const p = segF(v, l.d + FOOT_FALL * 0.8, l.d + FOOT_FALL + FOOT_SQUASH);
+      const k = p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;
+      let tf = `translate3d(${(x - half).toFixed(2)}px, ${(y - blPx).toFixed(2)}px, 0)`;
+      if (Math.abs(r) > 0.02) tf += ` translateY(${-mid}px) rotate(${r.toFixed(3)}deg) translateY(${mid}px)`;
+      if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)}, ${(1 - 0.07 * k).toFixed(4)})`;
+      if (el.current) el.current.style.transform = tf;
+    };
+    set(f.get());
+    return f.on("change", set);
+  }, [f, x, base, fs, vh]);
+  // hover / press morph: the outline flows into its cut-paper shape and slides to its new spot in the word
+  useEffect(() => {
+    const M = footMorphs()[i];
+    const draw = (v) => {
+      const lt = ease(clamp01(v * 1.12 - i * 0.02));
+      const sc = lerp(1, M.k, lt);
+      path.current?.setAttribute("d", M.morph(lt));
+      path.current?.setAttribute("transform", `translate(${lerp(-M.a0 / 2, M.dx - (M.a1 * M.k) / 2, lt).toFixed(1)} 0) scale(${sc.toFixed(4)})`);
+    };
+    draw(m.get());
+    return m.on("change", draw);
+  }, [m]);
+  return (
+    <span ref={el} className="foot-letter" style={{ width: LBOX.w * fs, height: LBOX.h * fs, transformOrigin: `50% ${(LBOX.bl * fs).toFixed(2)}px` }}>
+      <svg viewBox={`${-LBOX.w * 500} ${-LBOX.bl * 1000} ${LBOX.w * 1000} ${LBOX.h * 1000}`} width="100%" height="100%" overflow="visible" aria-hidden="true">
+        <path ref={path} fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+function Footer({ toTop }) {
+  const ref = useRef(null);
+  const { scrollYProgress: f } = useScroll({ target: ref, offset: ["start 0.5", "end end"] });
+  const [vp, setVp] = useState(() => ({ w: innerWidth, h: innerHeight }));
+  useEffect(() => { const r = () => setVp({ w: innerWidth, h: innerHeight }); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  const lay = FOOT_LAY;
+  const fs = Math.min((Math.min(vp.w, MAX_W) * (vp.w < 700 ? 0.88 : 0.76)) / lay.width, vp.h * 0.5);   // word spans ~76% of the content width (88% on phones)
+  const left = (vp.w - lay.width * fs) / 2, mid = vp.w / 2;
+  const base = vp.h * 0.48 + fs * 0.36;   // word centred just above the middle
+  const wordW = lay.width * fs, capTop = base - fs * 0.72;
+  // backdrop: the landing rotation, heavily blurred. Every photo stays mounted; the next one fades in over the
+  // previous (which stays fully opaque underneath), so there's never a dip between photos
+  const [n, setN] = useState(0);
+  useEffect(() => { const id = setInterval(() => setN((v) => (v + 1) % 10), 2600); return () => clearInterval(id); }, []);
+  const prev = (n + 9) % 10;
+  // the text arrives with the word: it comes into focus as the letters land and settles on the same beat
+  const reveal = (from, blur) => {
+    const op = useTransform(f, [from, FOOT_SETTLED], [0, 1]);
+    const y = useTransform(f, [from, FOOT_SETTLED], [14, 0]);
+    const filter = useTransform(f, (v) => { const b = blur ? (1 - segF(v, from, FOOT_SETTLED)) * 6 : 0; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+    return { opacity: op, y, filter };
+  };
+  const tagIn = reveal(0.3, true), linksIn = reveal(0.36), bottomIn = reveal(0.4);
+  // the word drops in and rests as the cut-paper letters (no morphing while it falls); once it has landed,
+  // hover (mouse) or press-and-hold (touch) morphs it into Libre Baskerville, release morphs it back to paper
+  const morph = useMotionValue(1);
+  const [hot, setHot] = useState(false);
+  const [kept, setKept] = useState(false);   // a click keeps the serif until it's clicked again
+  const landed = () => f.get() >= FOOT_SETTLED;
+  const heat = () => { if (landed()) setHot(true); };
+  const downAt = useRef(0);
+  const keep = () => { if (landed() && performance.now() - downAt.current < 400) setKept((k) => !k); };   // a long press-and-hold is only a preview
+  // a hint once the word has landed: it morphs to the serif and back by itself, so people know it changes
+  const [hint, setHint] = useState(false);
+  const hinted = useRef(false), hintT = useRef([]);
+  useEffect(() => {
+    const clear = () => { hintT.current.forEach(clearTimeout); hintT.current = []; };
+    const un = f.on("change", (v) => {
+      if (v < FOOT_SETTLED) { setHot(false); setKept(false); setHint(false); clear(); if (v < FOOT_SETTLED - 0.1) hinted.current = false; return; }
+      if (hinted.current) return;
+      hinted.current = true;
+      hintT.current = [setTimeout(() => setHint(true), 450), setTimeout(() => setHint(false), 450 + 1300)];
+    });
+    return () => { un(); clear(); };
+  }, [f]);
+  const serif = hot || kept || hint;
+  // the backdrop photos are large; decode them in idle time after load so the first time the footer shows
+  // (and each crossfade after) doesn't stall a frame preparing them
+  const bgRef = useRef(null);
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    let k = 0, stop = false;
+    const step = () => { const imgs = bgRef.current?.querySelectorAll("img"); if (stop || !imgs || k >= imgs.length) return; imgs[k++].decode().catch(() => {}).finally(() => idle(step)); };
+    idle(step);
+    return () => { stop = true; };
+  }, []);
+  useEffect(() => { const c = animate(morph, serif ? 0 : 1, { duration: serif ? 0.5 : 0.45, ease: "linear" }); return () => c.stop(); }, [serif]);
+  useEffect(() => { const up = () => setHot(false); addEventListener("pointerup", up); addEventListener("pointercancel", up); return () => { removeEventListener("pointerup", up); removeEventListener("pointercancel", up); }; }, []);
+  return (
+    <footer ref={ref} id="contact" className="foot-track">
+      <div className="foot-stage">
+        <div className="foot-bg" aria-hidden="true" ref={bgRef}>
+          {PHOTOS.slice(0, 10).map((src, i) => (
+            <img key={i} src={src} alt="" decoding="async" className={i === n ? "on" : i === prev ? "under" : ""} />
+          ))}
+        </div>
+        {/* the wash: a grey gradient blended over the photos (multiply in dark, screen in light), so it darkens / lightens
+            everything except the letters, which are pure white / black and leave the photo colour showing through */}
+        <div className="foot-knock" aria-hidden="true">
+          {FOOT_WORD.map((l, i) => <FallLetter key={i} i={i} l={l} f={f} x={mid + lay.cx[i] * fs} base={base} fs={fs} vh={vp.h} m={morph} />)}
+        </div>
+        <div className="foot-seam" aria-hidden="true" />
+
+        <div className="foot-ui">
+          <motion.p className="foot-tag" style={{ top: Math.max(vp.h * 0.12, capTop - vp.h * 0.12), ...tagIn }}>Great ideas rarely come from just one discipline.</motion.p>
+          <div className="foot-hit" aria-hidden="true"
+            style={{ left: left - 12, top: base - fs * 0.85, width: wordW + 24, height: fs * 0.95 }}
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") heat(); }}
+            onPointerLeave={(e) => { if (e.pointerType === "mouse") setHot(false); }}
+            onPointerDown={() => { downAt.current = performance.now(); heat(); }}
+            onClick={keep}
+            onContextMenu={(e) => e.preventDefault()} />
+          <motion.ul className="foot-links" aria-label="Disciplines" style={{ top: base + vp.h * 0.05, left: Math.max(16, left), width: Math.min(vp.w - 32, wordW), ...linksIn }}>
+            <li>/ Art direction</li><li>/ Creative strategy</li><li>/ UI/UX design</li><li>/ Motion</li><li>/ Digital experiences</li>
+          </motion.ul>
+          <motion.div className="foot-bottom" style={bottomIn}>
+            <p className="foot-meta">Perth, Australia (GMT+8)</p>
+            <a className="foot-mail" href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
+            <p className="foot-year">2026</p>
+          </motion.div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+const ss3 = (t) => t * t * (3 - 2 * t);
+
+/* ---------- page ---------- */
+const IDLE_MS = 420;
+const TRAIL_QUIET = 120;   // px from the top: no trail in the nav band (images would cover the menu and toggle)
+// the site's content width: the screen, but never wider than 1728px (pentagram.com's max width; `--max` in template.html)
+const MAX_W = 1728;
+const capW = () => Math.min(innerWidth, MAX_W);
+function calcDims() {
+  const m = innerWidth < 700, W = capW();
+  const cw = m ? innerWidth * 0.8 : Math.min(W * 0.56, innerHeight * 0.9);
+  return { cw, ch: cw * (2 / 3), gap: m ? innerWidth * 0.05 : W * 0.035, margin: m ? 14 : 26, nameIdle: m ? 0.8 : 0.55 };
+}
+function App() {
+  const [active, setActive] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [atTop, setAtTop] = useState(true);
+  // scrolled away while the name was morphed: scroll takes over from there (no timed snap-back)
+  const [fromMorph, setFromMorph] = useState(false);
+  const fm = useMotionValue(0);
+  const [inWork, setInWork] = useState(false);
+  const [idx, setIdx] = useState(() => returnIndex ?? 0);
+  const origin = useRef({ x: innerWidth / 2, y: innerHeight / 2 });
+  const idle = useRef(null);
+  const activeRef = useRef(false);
+  const topRef = useRef(pendingTarget == null);   // arriving back from a project mid-page: not "at the top", so the landing window can't reset the Work row
+  const track = useRef(null);
+
+  const { scrollYProgress: prog } = useScroll({ target: track, offset: ["start start", "end end"] });
+  const u = useTransform(prog, (v) => v * (TRACK_VH - 100));           // scroll distance in vh
+  const p = useTransform(u, landP);   // landing → work
+  const posTarget = useMotionValue(returnIndex ?? 0);                   // changed only by sideways input (or set to the project we came back from)
+  const pos = useSpring(posTarget, { stiffness: 220, damping: 32, mass: 0.6 });
+  // exit (0 → 1 after the hold): the entrance in reverse — caption blurs out, side cards tuck back behind the centre,
+  // the mask closes to the small window while the photo zooms back to 115%, then the window blurs away for About
+  const q = useTransform(u, (v) => clamp01((v - LAND_VH - HOLD_VH) / EXIT_VH));
+  const ss0 = (t) => t * t * (3 - 2 * t);
+  const seg = (v, a, b) => ss0(clamp01((v - a) / (b - a)));
+  const ss2 = (t) => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases in and out with no felt start or stop
+  const seg2 = (v, a, b) => ss2(clamp01((v - a) / (b - a)));
+  const spread = useTransform([p, q], ([v, e]) => Math.min(clamp01((v - 0.88) / 0.12), 1 - seg(e, 0.05, 0.3)));   // previews slide out only once the frame is full, and back in first on exit
+  const exitClip = useTransform(q, (e) => {
+    const c = seg(e, 0.22, EXIT_OVERLAP + 0.03), d = seg2(e, EXIT_OVERLAP - 0.04, 0.92);
+    if (c <= 0) return "none";
+    // closes to the small landing window, then keeps shrinking gently while it blurs away and About rises underneath
+    const w = lerp(1, HERO_S, c) - (HERO_S - 0.3) * d;
+    const inset = ((1 - w) / 2) * 100;
+    return `inset(${inset.toFixed(3)}% round ${lerp(14, 10, c).toFixed(1)}px)`;
+  });
+  const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, 0.22, EXIT_OVERLAP + 0.03)));
+  const exitFade = useTransform(q, (e) => 1 - seg2(e, EXIT_OVERLAP - 0.08, EXIT_GONE));
+  const exitBlur = useMotionValue(0);   // cards no longer blur themselves (their mask kept the edges sharp)
+  // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
+  const stripBlur = useTransform(q, (e) => { const b = seg2(e, EXIT_OVERLAP - 0.12, EXIT_GONE) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+  const uiOut = useTransform(q, (e) => seg(e, 0, 0.18));
+  const [dims, setDims] = useState(() => calcDims());
+  const dimsRef = useRef(dims); dimsRef.current = dims;
+  useEffect(() => { const r = () => setDims(calcDims()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  useMotionValueEvent(posTarget, "change", (v) => setIdx(mod(v)));
+  // in Work: from the photo being full size until the exit starts (the card cursor goes the moment you scroll out).
+  // Read from the scroll itself: p stops changing once it reaches 1, so it can't tell when you leave.
+  useMotionValueEvent(u, "change", (v) => setInWork(landP(v) > 0.92 && v < LAND_VH + HOLD_VH));
+  useMotionValueEvent(p, "change", (v) => {
+    const top = v < 0.015;
+    if (!top && topRef.current && k.get() < 0.98) { fm.set(1); setFromMorph(true); }
+    if (top && fm.get()) { fm.set(0); setFromMorph(false); }
+    topRef.current = top; setAtTop(top);
+    if (!top && activeRef.current) { activeRef.current = false; setActive(false); emit(-9999, -9999); }
+    if (!top) document.documentElement.removeAttribute("data-hero-hover");
+  });
+
+  // landing → work, all scroll-linked
+  // k = 1 when calm (frame between the lines), 0 in the morph state (lines together, full size)
+  const k = useMotionValue(1);
+  const morphOn = (active || holding) && atTop;
+  useEffect(() => {
+    if (fromMorph) return;   // the name stays as it was while it scrolls away; the window opens on its own (below)
+    const c = animate(k, morphOn ? 0 : 1, { duration: morphOn ? 0.5 : 0.38, ease: [0.65, 0, 0.35, 1] }); return () => c.stop();
+  }, [morphOn, fromMorph]);
+  // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail
+  useEffect(() => {
+    const down = (e) => { if (!topRef.current || e.button > 0 || e.target.closest("a, button") || heroHitRef.current(e.clientX, e.clientY)) return; setHolding(true); };
+    const up = () => setHolding(false);
+    addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up);
+    return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); };
+  }, []);
+  const nameScale = useTransform(k, (kk) => lerp(1, dimsRef.current.nameIdle, kk));   // scroll never moves or resizes the name
+  const cardScaleRaw = useTransform(p, [0, 0.86], [HERO_S, 1]);
+  // push each line clear of the frame; divided by the name's own scale because the lines live inside it
+  const lineShift = useTransform([nameScale, k], ([ns, kk]) => (kk * (HERO_S * dimsRef.current.ch / 2 + dimsRef.current.margin)) / ns);
+  const topY = useTransform(lineShift, (v) => -v);
+  const botY = lineShift;
+  // one scroll value drives both: the window opens (0–65%) while the photo settles 115% → 100% (45–100%)
+  const ss = (t) => t * t * (3 - 2 * t);
+  const open = useTransform(p, (v) => clamp01(v / 0.86));
+  const heroScale = useTransform([k, fm], ([kk, f]) => (f ? 1 : 0.86 + 0.14 * kk));   // only the cursor morph shrinks it; scrolling never scales the frame
+  const heroClip = useTransform([open, k, fm], ([o, kk, f]) => {
+    const s = ss(clamp01(o / 0.65));
+    const w = lerp(HERO_S, 1, s);                                // visible window as a share of the full card
+    // from the morph the window starts as a closed slit between the lines and opens up: same reveal, no fade-in
+    const h = f ? lerp(0, 1, s) : w;
+    const ix = ((1 - w) / 2) * 100, iy = ((1 - h) / 2) * 100;
+    return `inset(${iy.toFixed(3)}% ${ix.toFixed(3)}% ${iy.toFixed(3)}% ${ix.toFixed(3)}% round ${(f ? 10 : 10 / (0.86 + 0.14 * kk)).toFixed(1)}px)`;
+  });
+  const heroOp = useTransform([p, k, fm], ([pp, kk, f]) => (pp >= 0.87 ? 0 : f ? 1 : kk));            // the frame carries the reveal, then hands over
+  // mask opening: photo starts zoomed in and settles to 1:1 as the frame reaches full size
+  const heroInner = useTransform(open, (o) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))));
+  const stripOp = useTransform(p, (v) => (v >= 0.87 ? 1 : 0));   // swaps in exactly under the full-size frame, same photo
+  // name clears quickly as the frame starts to grow: eased fade with a light blur
+  const nameFade = useTransform(p, (v) => { const t = clamp01((v - 0.06) / 0.2); return t * t * (3 - 2 * t); });
+  const nameOp = useTransform(nameFade, (f) => 1 - f);
+  const nameBlurV = useTransform(nameFade, (f) => f * 10);
+  const nameBlur = useTransform(nameBlurV, (v) => (v < 0.05 ? "none" : `blur(${v.toFixed(2)}px)`)); // no filter at rest keeps text crisp
+  const tagOp = useTransform(p, [0, 0.12], [1, 0]);
+  const cuePE = useTransform(tagOp, (v) => (v > 0.2 ? "auto" : "none"));
+  const cardScale = cardScaleRaw;
+  const cardRadius = useTransform(p, [0, 0.88], [10, 14]);
+  const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - 0.55) / 0.35) * (1 - seg2(e, 0.2, 0.84)));   // the blurred backdrop melts out on the same long curve
+  const uiOp = useTransform([p, uiOut], ([v, o]) => clamp01((v - 0.86) / 0.11) * (1 - o));
+  const uiY = useTransform([p, uiOut], ([v, o]) => lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10);
+  const uiBlur = useTransform(uiOut, (o) => (o < 0.01 ? "none" : `blur(${(o * 10).toFixed(2)}px)`));
+  // About eases in the same way the name left: from a light blur, rising slightly
+  const aboutInner = useRef(null);
+  // a soft page-coloured shade behind the nav, only while About's text scrolls underneath it
+  const [shade, setShade] = useState(false);
+  // which menu item is "selected": the section filling the middle of the screen (Work only while its row is showing)
+  const [section, setSection] = useState(null);
+  const inWorkNow = useRef(false); inWorkNow.current = inWork;
+  useEffect(() => { setSection((s) => (s === "about" || s === "contact" ? s : inWork ? "work" : null)); }, [inWork]);
+  useEffect(() => {
+    const check = () => {
+      const a = document.getElementById("about"), f = document.getElementById("contact"); if (!a) return;
+      const r = a.getBoundingClientRect(); setShade(r.top < 64 && r.bottom > 64);
+      const mid = innerHeight * 0.5;
+      setSection(f && f.getBoundingClientRect().top < mid ? "contact" : r.top < mid ? "about" : inWorkNow.current ? "work" : null);
+    };
+    check(); addEventListener("scroll", check, { passive: true }); addEventListener("resize", check);
+    return () => { removeEventListener("scroll", check); removeEventListener("resize", check); };
+  }, []);
+  const [storyOpen, setStoryOpen] = useState(false);   // the rest of the story opens on Read more
+  // desktop: the story is cut off level with the bottom of the portrait, Read more sitting right where the photo ends;
+  // opening it lets the text run on and pushes everything below down. storyFit = the text height that fits (null = no cut)
+  const storyBody = useRef(null), portraitEl = useRef(null), storyBtn = useRef(null);
+  const [storyFit, setStoryFit] = useState(null);
+  useLayoutEffect(() => {
+    const mq = matchMedia("(min-width: 1101px)");
+    const measure = () => {
+      const b = storyBody.current, f = portraitEl.current, t = storyBtn.current;
+      if (!mq.matches || !b || !f || !t) return setStoryFit(null);
+      const bt = t.getBoundingClientRect(), fit = f.getBoundingClientRect().bottom - b.getBoundingClientRect().top - (bt.height + parseFloat(getComputedStyle(t).marginTop));
+      setStoryFit(b.scrollHeight > fit + 4 ? { fit: Math.max(0, Math.floor(fit)), full: b.scrollHeight } : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure); [portraitEl.current, storyBody.current?.parentElement].forEach((el) => el && ro.observe(el));
+    mq.addEventListener("change", measure); document.fonts?.ready.then(measure);
+    return () => { ro.disconnect(); mq.removeEventListener("change", measure); };
+  }, []);
+  // scroll-linked animations measure the page on resize; when content changes height (e.g. Read more), re-measure
+  useEffect(() => {
+    let h = document.body.scrollHeight, raf = 0;
+    const ro = new ResizeObserver(() => {
+      if (document.body.scrollHeight === h) return;
+      h = document.body.scrollHeight;
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => dispatchEvent(new Event("resize")));
+    });
+    ro.observe(document.body);
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
+  const { scrollYProgress: aboutIn } = useScroll({ target: aboutInner, offset: ["start end", "start 0.35"] });
+  // About rises on the same smootherstep curve as Work dissolves, so the two read as one motion
+  const ab = (v) => { const t = clamp01((v - 0.02) / 0.93); return t * t * t * (t * (6 * t - 15) + 10); };
+  const aboutOp = useTransform(aboutIn, (v) => ab(v));
+  const aboutY = useTransform(aboutIn, (v) => (1 - ab(v)) * 24);
+  const aboutBlur = useTransform(aboutIn, (v) => { const b = (1 - ab(v)) * 8; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+  // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),
+  // picking up right as the Work window closes and dissolves
+  const split = useRef(null);
+  const { scrollYProgress: pIn } = useScroll({ target: split, offset: ["start end", "start 0.25"] });
+  const portraitClip = useTransform(pIn, (v) => {
+    if (v >= 0.65) return "inset(0% round 10px)";
+    const inset = ((1 - lerp(HERO_S, 1, ss(clamp01(v / 0.65)))) / 2) * 100;
+    return `inset(${inset.toFixed(3)}% round 10px)`;
+  });
+  const portraitZoom = useTransform(pIn, (v) => lerp(HERO_ZOOM, 1, ss(clamp01((v - 0.45) / 0.55))));
+
+  // the calm landing window (the photo between the two name lines): its visible part is the frame's middle HERO_S
+  const heroHit = (x, y) => {
+    if (!topRef.current || k.get() < 0.98) return false;
+    const f = document.querySelector(".hero-frame"); if (!f) return false;
+    const r = f.getBoundingClientRect(), mx = (r.width * (1 - HERO_S)) / 2, my = (r.height * (1 - HERO_S)) / 2;
+    return x > r.left + mx && x < r.right - mx && y > r.top + my && y < r.bottom - my;
+  };
+  const heroHitRef = useRef(heroHit); heroHitRef.current = heroHit;
+  useEffect(() => {
+    const move = (e) => {
+      if (!topRef.current || e.pointerType === "touch") return;   // touch runs through the touch listeners below
+      // over the calm photo: it stays put (no trail, no morph) so it can be clicked into Work
+      const onHero = heroHitRef.current(e.clientX, e.clientY);
+      document.documentElement.toggleAttribute("data-hero-hover", onHero);
+      if (onHero) { emit(-9999, -9999); return; }
+      // quiet zone: heading for the nav / corners, the trail stops laying new images and lets the last ones fade
+      if (e.clientY < TRAIL_QUIET || e.target.closest?.(".nav, .menu-ink")) { emit(-9999, -9999); return; }
+      if (!activeRef.current) { origin.current = { x: e.clientX, y: e.clientY }; activeRef.current = true; setActive(true); }
+      clearTimeout(idle.current);
+      idle.current = setTimeout(() => { activeRef.current = false; setActive(false); }, IDLE_MS);
+      emit(e.clientX, e.clientY);
+    };
+    const leave = () => { clearTimeout(idle.current); activeRef.current = false; setActive(false); emit(-9999, -9999); };
+    // phones and tablets: touch the screen and move the finger, and the trail follows it. Touch events keep coming while
+    // the page scrolls (pointer events are cancelled as soon as scrolling starts), and they're passive, so scrolling is untouched
+    const touch = (e) => { const t = e.touches[0]; if (t) move({ clientX: t.clientX, clientY: t.clientY, target: e.target }); };
+    const lift = (e) => { if (!e.touches.length) { leave(); document.documentElement.removeAttribute("data-hero-hover"); } };
+    addEventListener("pointermove", move);
+    addEventListener("touchstart", touch, { passive: true });
+    addEventListener("touchmove", touch, { passive: true });
+    addEventListener("touchend", lift); addEventListener("touchcancel", lift);
+    document.addEventListener("pointerleave", leave);
+    addEventListener("blur", leave);
+    return () => { removeEventListener("pointermove", move); removeEventListener("touchstart", touch); removeEventListener("touchmove", touch); removeEventListener("touchend", lift); removeEventListener("touchcancel", lift);
+      document.removeEventListener("pointerleave", leave); removeEventListener("blur", leave); };
+  }, []);
+
+  // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
+  // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
+  const scrollToVh = (vh) => { const el = track.current; if (el) glideTo(el.offsetTop + (vh / 100) * innerHeight); };
+  const settle = () => posTarget.set(Math.round(posTarget.get()));
+  const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
+  // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
+  // repeat can land on the gap (which used to glide off to the landing / About) or on the centre card (which opened
+  // it). Within 1.2s of the last pick, any click on that same side of the screen takes another step the same way.
+  const lastPick = useRef(null), lastDown = useRef({ x: -1e4, y: -1e4 });
+  const repeatPick = (e) => {
+    const l = lastPick.current;
+    if (!l || performance.now() - l.t > 1200 || Math.sign(e.clientX - innerWidth / 2) !== l.d) return false;
+    l.t = performance.now(); go(l.d); return true;
+  };
+  const pick = (i) => {
+    const d = Math.round(wrapD(i - posTarget.get()));
+    const l = lastPick.current, near = l && performance.now() - l.t < 1200 && Math.sign(lastDown.current.x - innerWidth / 2) === l.d;
+    if (inWorkRef.current && near) { l.t = performance.now(); go(l.d); return; }
+    if (d !== 0 && inWorkRef.current) lastPick.current = { t: performance.now(), d: Math.sign(d) };
+    if (d === 0 && inWorkRef.current) openProject(WORK[i], document.querySelector(`.card[data-i="${i}"]`));   // the centre card opens into its project page
+    else if (midRef.current) { go(d); scrollToVh(LAND_VH); }   // on the way down to Work: glide the rest of the way in, on that project
+    else go(d);
+  };
+  const inWorkRef = useRef(false); inWorkRef.current = inWork;
+  // between the landing and Work (the photo opening out into the row), not yet settled in either
+  const midRef = useRef(false); midRef.current = !atTop && !inWork && u.get() < LAND_VH;
+  const step = () => dimsRef.current.cw * SIDE + dimsRef.current.gap;
+
+  // sideways wheel / trackpad swipe moves the row; vertical scroll is left alone for the page
+  useEffect(() => {
+    let t, start = null, acc = 0;
+    const wheel = (e) => {
+      if (!inWorkRef.current) return;
+      const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+      if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY) || Math.abs(dx) < 0.5) return;
+      e.preventDefault();
+      if (start === null) { start = Math.round(posTarget.get()); acc = 0; }
+      acc += dx / step();
+      posTarget.set(start + Math.max(-1.15, Math.min(1.15, acc)));        // row follows the swipe live
+      clearTimeout(t);
+      t = setTimeout(() => {                                            // one swipe = one project
+        posTarget.set(Math.abs(acc) < 0.12 ? start : start + Math.sign(acc));
+        start = null;
+      }, 160);
+    };
+    addEventListener("wheel", wheel, { passive: false });
+    return () => removeEventListener("wheel", wheel);
+  }, []);
+  // drag / swipe on the row
+  const drag = useRef(null);
+  const onDown = (e) => { lastDown.current = { x: e.clientX, y: e.clientY }; if (!inWorkRef.current) return; drag.current = { x: e.clientX, y: e.clientY, p: posTarget.get(), moved: false }; };
+  const onMove = (e) => {
+    const d = drag.current; if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - d.y)) { d.moved = true; e.currentTarget.setPointerCapture?.(e.pointerId); }
+    if (d.moved) posTarget.set(d.p - dx / step());
+  };
+  const draggedAt = useRef(0);
+  const onUp = () => { const d = drag.current; drag.current = null; if (d?.moved) { draggedAt.current = performance.now(); const v = posTarget.get(), dir = Math.sign(v - d.p); posTarget.set(Math.abs(v - d.p) > 0.15 ? Math.round(d.p) + (Math.round(v - d.p) || dir) : Math.round(d.p)); } };
+  const onClickCapture = (e) => { if (drag.current?.moved || performance.now() - draggedAt.current < 250) e.stopPropagation(); };
+  // in Work, a tap on empty space (not a card, arrow or link) glides back up to the landing; the scroll-linked
+  // reveal plays in reverse on the way, so the card closes back into the window between the names
+  const backHome = (e) => {
+    if (heroHit(e.clientX, e.clientY)) { scrollToVh(LAND_VH); return; }   // landing: the photo opens into Work
+    if (midRef.current && !e.target.closest("button, a")) { const f = document.querySelector(".hero-frame, .card[data-centre=\"true\"]"); const r = f && f.getBoundingClientRect();
+      if (r && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { scrollToVh(LAND_VH); return; } }   // …and so does it on the way down
+    if (!inWorkRef.current || performance.now() - draggedAt.current < 250) return;
+    if (e.target.closest("button, a, .work-ui")) return;
+    if (repeatPick(e)) return;   // a quick repeat of PREV / NEXT that landed in the gap
+    if (e.clientY >= innerHeight / 2) {   // bottom half (the down arrow): on to About, at the same gentle pace
+      const a = document.getElementById("about"); if (!a) return;
+      const y = a.getBoundingClientRect().top + scrollY;
+      return glideTo(y);
+    }
+    glideTo(0);
+  };
+  useEffect(() => {
+    if (!inWork) return;
+    const key = (e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
+    addEventListener("keydown", key); return () => removeEventListener("keydown", key);
+  }, [inWork]);
+
+  const toY = (frac) => (e) => { e.preventDefault(); scrollToVh(frac ? LAND_VH : 0); };
+  const toContact = (e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); };
+  const toAbout = (e) => { e.preventDefault(); const a = document.getElementById("about"); if (a) smoothTo(a); };
+  const stop = (e) => e.preventDefault();
+  // arriving back from a project page: jump straight to the section that was asked for
+  useLayoutEffect(() => {   // before paint, so the page never shows its top first
+    const t = pendingTarget; pendingTarget = null; if (!t) return;
+    const at = () => { const el = track.current; return t === "work" ? el.offsetTop + (LAND_VH / 100) * innerHeight
+      : t === "about" ? document.getElementById("about").getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight; };
+    const land = () => { const y = at(); lenis?.resize(); scrollTo(0, y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
+    land();
+    // hold it there for a moment: a late layout change, the browser's scroll restoration or leftover smooth-scroll
+    // momentum from the project page could otherwise drift it back up towards the landing
+    let n = 0; const keep = () => { if (Math.abs(scrollY - at()) > 2) land(); if (++n < 20) requestAnimationFrame(keep); };
+    requestAnimationFrame(keep);
+    {
+      if (returnIndex != null) {   // the card the project page folds back into
+        returnIndex = null;
+      }
+    }
+  }, []);
+  const w = WORK[idx];
+  // Work's backdrop crossfades like the footer: each new picture fades in (1.6s) ON TOP of the old one, which stays
+  // fully opaque underneath until it's gone, so the colour drifts with no dip. A rising z-index keeps the newest on top
+  const bgZ = useRef({ idx, z: 1 });
+  const bgLayer = (i) => { if (bgZ.current.idx !== i) bgZ.current = { idx: i, z: bgZ.current.z + 1 }; return bgZ.current.z; };
+
+  return (
+    <main className="page">
+      <CardCursor />
+      <div className="nav-shade" data-on={shade} aria-hidden="true" />
+      <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />
+
+      <section ref={track} className="track" style={{ height: `${TRACK_VH}vh` }}>
+        <div className="stage" onClick={backHome} data-home={inWork}>
+          <motion.div className="work-bg" style={{ opacity: bgOp }} aria-hidden="true">
+            <AnimatePresence initial={false}>
+              <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: [0.42, 0, 0.58, 1] }}><WorkBgImg src={w.src} /></motion.div>
+            </AnimatePresence>
+          </motion.div>
+
+          {atTop && <Trail images={PHOTOS} />}
+
+          <HeroFrame scale={heroScale} opacity={heroOp} inner={heroInner} clip={heroClip} frozen={!atTop} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
+          <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur }}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
+            {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clip={exitClip} inner={exitInner} fade={exitFade} blur={exitBlur} />)}
+          </motion.div>
+
+          <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} />
+          {/* scroll cue: a small arrow bouncing at the foot of the landing; fades with the tagline, a click glides into Work */}
+          <motion.button className="scroll-cue" aria-label="Scroll to Work" style={{ opacity: tagOp, pointerEvents: cuePE }}
+            onClick={(e) => { e.stopPropagation(); scrollToVh(LAND_VH); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+          </motion.button>
+          <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision,<br />purpose, and a whole lot of heart.</motion.p>
+
+          <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
+            <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <div className="caption" aria-live="polite">
+              <span className="count">{String(idx + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
+              <AnimatePresence mode="wait">
+                <motion.span key={idx} className="title" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+                  {w.title} {w.meta && <em>{w.meta}</em>}
+                </motion.span>
+              </AnimatePresence>
+            </div>
+            <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </motion.div>
+        </div>
+      </section>
+
+      <section id="about" className="about" aria-labelledby="about-h" style={{ marginTop: `-${ABOUT_PULL_VH}vh` }}>
+        <motion.div ref={aboutInner} className="about-inner" style={{ opacity: aboutOp, y: aboutY, filter: aboutBlur }}>
+          <h2 id="about-h" className="eyebrow">About</h2>
+          <div ref={split} className="about-split">
+            <div className="about-story">
+              <div ref={storyBody} className="story-body" data-cut={!!storyFit} data-open={storyOpen}
+                style={storyFit ? { maxHeight: storyOpen ? storyFit.full : storyFit.fit } : undefined}>
+              <p>I was deep into dentistry when the shift began, though in hindsight, the seeds were planted long before. I’d been carrying a camera since the 10th grade, treating photography as my way of seeing the world. Not a job, not a plan. Just something I did, casually, constantly.</p>
+              <div id="story-more" className="story-more" data-open={storyOpen}>
+                <div className="story-more-inner">
+                  <p>Then came New York.</p>
+                  <p>It was a fall trip after my final year in dental school, meant to be a break before stepping into clinics and consultations for real. But instead, it cracked something open. The pace, the art, the friction of cultures and ideas, it hit differently. Suddenly, I wasn’t sure I belonged in the quiet certainty of a medical life anymore.</p>
+                  <p>I didn’t flip a switch. I followed a spark.</p>
+                  <p>I started tracing the line between instinct and intent, connecting the way I composed a frame with how brands tell stories. What began as a subtle shift in perspective slowly rewired everything. From clinical logic to creative reasoning. From procedures to possibilities. Eventually, I found my way into communication design and advertising. And the further I pushed into this world, the more I found my people. Jumpstart WA and Award School helped me make sense of the beautiful chaos, but more than that, they introduced me to some of the sharpest, most generous minds I’ve met.</p>
+                  <p>Looking back, dentistry, photography and creative communications don’t feel like separate chapters anymore. Each has taught me a different way of seeing, thinking and understanding people.</p>
+                  <p>And while the nature of my work has changed, the care I bring to it hasn’t. Over time, I’ve come to believe that the difference between good work and great work often comes down to something remarkably simple: caring enough.</p>
+                </div>
+              </div>
+              </div>
+              <button ref={storyBtn} className="story-toggle" data-cut={!!storyFit} aria-expanded={storyOpen} aria-controls="story-more" onClick={() => setStoryOpen((v) => !v)}>
+                {storyOpen ? "Read less" : "Read more"}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            </div>
+            <motion.figure ref={portraitEl} className="about-portrait" style={{ clipPath: portraitClip }}>
+              <motion.img src={portrait} alt="Vignesh Ravichandran, seated, looking off to the side" style={{ scale: portraitZoom }} />
+            </motion.figure>
+          </div>
+          <div className="about-grid">
+            <div><h3>Agencies</h3><p>Hypnosis, Bonfire, Berlin Agency, Juicebox.</p></div>
+            <div><h3>Clients</h3><p>Double Woo, Murdoch University, Keystart, Spacetil, Skull Island Prawns.</p></div>
+            <div><h3>Training</h3><p>AWARD School: three Best in Brief commendations (OOH, Social Media, Commercial Creativity). Master of Strategic Communications, UWA.</p></div>
+          </div>
+        </motion.div>
+      </section>
+
+      <Footer toTop={() => smoothTo(0)} />
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<Root />);

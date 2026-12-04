@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vignesh Ravichandran — Image Trail</title>
+<style>
+  /*FONTS*/
+  /* theme switch: the theme colours are typed properties that animate, so every surface, text and line changes together
+     on the live page (no snapshots, nothing freezes). Elements just read the variables; they have no colour transitions. */
+  @property --bg { syntax: '<color>'; inherits: true; initial-value: #0b0b0b; }
+  @property --fg { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+  @property --fg-90 { syntax: '<color>'; inherits: true; initial-value: #e6e6e6; }
+  @property --fg-80 { syntax: '<color>'; inherits: true; initial-value: #d6d6d6; }
+  @property --fg-70 { syntax: '<color>'; inherits: true; initial-value: rgba(255,255,255,.7); }
+  @property --fg-55 { syntax: '<color>'; inherits: true; initial-value: rgba(255,255,255,.58); }
+  @property --line { syntax: '<color>'; inherits: true; initial-value: rgba(255,255,255,.15); }
+  @property --line-strong { syntax: '<color>'; inherits: true; initial-value: rgba(255,255,255,.28); }
+  @property --glass { syntax: '<color>'; inherits: true; initial-value: rgba(0,0,0,.25); }
+  @property --glass-hover { syntax: '<color>'; inherits: true; initial-value: rgba(255,255,255,.14); }
+  @property --tile { syntax: '<color>'; inherits: true; initial-value: #151515; }
+  @property --bg-bright { syntax: '<number>'; inherits: true; initial-value: .55; }
+  @property --foot-bright { syntax: '<number>'; inherits: true; initial-value: .9; }
+  :root { transition: --bg .7s cubic-bezier(.4, 0, .2, 1), --fg .7s cubic-bezier(.4, 0, .2, 1), --fg-90 .7s cubic-bezier(.4, 0, .2, 1), --fg-80 .7s cubic-bezier(.4, 0, .2, 1), --fg-70 .7s cubic-bezier(.4, 0, .2, 1), --fg-55 .7s cubic-bezier(.4, 0, .2, 1), --line .7s cubic-bezier(.4, 0, .2, 1), --line-strong .7s cubic-bezier(.4, 0, .2, 1), --glass .7s cubic-bezier(.4, 0, .2, 1), --glass-hover .7s cubic-bezier(.4, 0, .2, 1), --tile .7s cubic-bezier(.4, 0, .2, 1), --bg-bright .7s cubic-bezier(.4, 0, .2, 1), --foot-bright .7s cubic-bezier(.4, 0, .2, 1); }
+  @media (prefers-reduced-motion: reduce) { :root { transition: none; } }
+  /* dark (default) and light themes */
+  :root {
+    /* type scale: display words (name, VIGNESH, phone menu) sit above these four; everything else uses one of them */
+    --fs-lead: clamp(20px, 1.8vw, 28px);    /* footer statement */
+    --fs-body: clamp(16px, 1.1vw, 18px);    /* story, About details, tagline, project title, email */
+    --fs-ui: 14px;                          /* menu, disciplines, buttons */
+    --fs-label: 12px;                       /* small uppercase labels, .08em tracking */ --bg: #0b0b0b; --fg: #ffffff; --fg-90: #e6e6e6; --fg-80: #d6d6d6; --fg-70: rgba(255,255,255,.7); --fg-55: rgba(255,255,255,.58); --line: rgba(255,255,255,.15); --line-strong: rgba(255,255,255,.28); --glass: rgba(0,0,0,.25); --glass-hover: rgba(255,255,255,.14); --tile: #151515; --bg-bright: .55; }
+  :root[data-theme="light"] { --foot-bright: 1.05; --bg: #f5f5f7; --fg: #1d1d1f; --fg-90: #2c2c2e; --fg-80: #424245; --fg-70: rgba(29,29,31,.72); --fg-55: rgba(29,29,31,.6); --line: rgba(29,29,31,.14); --line-strong: rgba(29,29,31,.24); --glass: rgba(255,255,255,.45); --glass-hover: rgba(255,255,255,.75); --tile: #e8e8ed; --bg-bright: 1.12; }
+  :root { --T: min(7.2vw, 12.5vh); --rx: 44vw; --ry: 38vh; }
+  .theme-toggle { justify-self: end; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: 999px; border: 0; background: transparent; color: #fff; font: inherit; font-size: var(--fs-ui); letter-spacing: .02em; cursor: pointer; }
+  .theme-toggle:hover { opacity: .6; }
+  .burger:hover { opacity: .6; }
+  .theme-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .theme-toggle svg { width: 19.2px; height: 19.2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tt-icon .tt-core { fill: currentColor; stroke: none; transform-origin: 12px 12px; transform: scale(.5); transition: transform .55s cubic-bezier(.65,0,.35,1); }
+  .tt-icon .tt-bite { transform: translate(9px, -9px); transition: transform .55s cubic-bezier(.65,0,.35,1); }
+  .tt-icon .tt-rays { transform-origin: 12px 12px; transition: transform .55s cubic-bezier(.65,0,.35,1), opacity .35s ease; }
+  .tt-icon[data-moon="true"] .tt-core { transform: scale(1); }
+  .tt-icon[data-moon="true"] .tt-bite { transform: translate(0, 0); }
+  .tt-icon[data-moon="true"] .tt-rays { transform: rotate(-90deg) scale(.45); opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .tt-icon * { transition: none !important; } }
+  * { box-sizing: border-box; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  .lenis.lenis-stopped { overflow: clip; }
+  html, body { margin: 0; background: var(--bg); overscroll-behavior: none; overflow-x: clip; }
+  html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; }
+  body { font-family: "Inter Tight", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  :root { --max: 1728px; --cap: min(100vw, var(--max)); }   /* --cap: the width everything sizes from */   /* content never wider than this, centred (pentagram.com's max width) */
+  .page { background: var(--bg); color: var(--fg); user-select: none; -webkit-user-select: none; }
+  .track { position: relative; }   /* height set from TRACK_VH in app.jsx */
+  .stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+
+  .nav { position: fixed; inset: 0 0 auto 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 22px max(clamp(20px, 3vw, 38px), (100% - var(--max)) / 2); font-size: var(--fs-ui); letter-spacing: 0.01em; mix-blend-mode: difference; }
+  .nav a, .nav span { color: #fff; text-decoration: none; }
+  .nav-shade { position: fixed; inset: 0 0 auto 0; height: 128px; z-index: 4; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, transparent 100%); opacity: 0; transition: opacity .35s ease; }
+  .nav-shade[data-on="true"] { opacity: 1; }
+  .nav a:not(.menu-link):hover { opacity: 0.6; }
+  .menu-link { display: inline-flex; align-items: center; height: 1.2em; }
+  .menu-link svg { display: block; height: 1em; overflow: visible; opacity: var(--base-op, 1); }
+  /* right side of the nav: theme toggle (+ menu button on phones) */
+  .nav-end { justify-self: end; display: flex; align-items: center; gap: 10px; }
+  .burger { display: none; position: relative; width: 36px; height: 36px; padding: 0; border-radius: 999px; border: 0; background: transparent; cursor: pointer; }
+  .burger span { position: absolute; left: 8.4px; right: 8.4px; height: 1.6px; border-radius: 2px; background: #fff; transition: transform .45s cubic-bezier(.65,0,.35,1), top .45s cubic-bezier(.65,0,.35,1); }
+  .burger span:first-child { top: 14px; } .burger span:last-child { top: 20px; }
+  .burger[aria-expanded="true"] span:first-child { top: 17px; transform: rotate(45deg); }
+  .burger[aria-expanded="true"] span:last-child { top: 17px; transform: rotate(-45deg); }
+  .burger:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .mmenu { display: none; }
+  html[data-hero-hover] .stage { cursor: pointer; }   /* the calm landing photo opens Work */
+  .stage[data-home="true"] { cursor: default; }   /* empty space in Work: the circle cursor shows ↑ (back to the landing) or ↓ (on to About) */
+  .stage[data-home="true"] .card, .stage[data-home="true"] button, .stage[data-home="true"] a { cursor: pointer; }
+  /* the nav inverts against what's behind it (difference); a faint solid echo of each letter/icon on top keeps it
+     legible where that lands on mid-tones (Work photos). Invisible change on the plain black / light pages. */
+  :root { --nav-echo: .55; }
+  .menu-ink { position: fixed; z-index: 6; pointer-events: none; overflow: visible; opacity: var(--nav-echo); }
+  .tt-echo { position: fixed; z-index: 6; pointer-events: none; display: block; color: var(--fg); opacity: var(--nav-echo); }
+  .tt-echo svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .menu-ink path { --paper: var(--paper-dark); stroke: var(--bg); stroke-width: 110; stroke-linejoin: round; paint-order: stroke fill; }   /* a page-coloured cut edge: invisible on the plain page, separates the scraps from busy photos */
+  :root[data-theme="light"] .menu-ink path { --paper: var(--paper-light); }
+  :root[data-theme="light"] .menu-ink { filter: drop-shadow(0 0.6px 0.8px rgba(29,29,31,.22)); }   /* a whisper of lift, like scraps on the page */
+  .nav nav { display: flex; gap: clamp(16px, 1.8vw, 28px); }
+  .nav .year { justify-self: end; }
+  .nav sup { font-size: 0.55em; }
+
+  /* grid of tiles */
+  .field, .field-inner { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .field img { position: absolute; left: 0; top: 0; aspect-ratio: 1; object-fit: cover; display: block; opacity: 0; will-change: transform, opacity; }
+  .tile-pos { position: absolute; --w: calc(var(--T) * var(--s, 1)); width: var(--w); height: var(--w); margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2); }
+  .tile-par { width: 100%; height: 100%; }
+  .tile { width: 100%; height: 100%; border-radius: calc(var(--T) * 0.12); overflow: hidden; background: #1a1a1a; will-change: transform, opacity, filter; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+
+  /* work */
+  .strip { position: absolute; inset: 0; z-index: 2; isolation: isolate; touch-action: pan-y; }
+  .card { position: absolute; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); padding: 0; border: 0; overflow: hidden; background: var(--tile); cursor: pointer; pointer-events: auto; }
+  .hero-frame { position: absolute; z-index: 2; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); overflow: hidden; background: transparent; pointer-events: none; }
+  .hero-inner { position: absolute; inset: 0; }
+  .hero-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: scale .9s cubic-bezier(.22,1,.36,1); }
+  /* in Work, the centre photo eases in slightly on hover / press: it opens its project (side photos only slide over).
+     Uses the separate CSS scale property so it stacks on top of the scroll-linked zoom. */
+  .stage[data-home="true"] .card[data-centre="true"]:hover img, .stage[data-home="true"] .card[data-centre="true"]:active img { scale: 1.045; }
+  .stage[data-home="true"] .card[data-centre="true"] { cursor: pointer; }
+  /* Work card cursor: VIEW / PREV / NEXT in the menu's cut-paper letters, at the menu's size, centred on the pointer */
+  .card-cursor { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; font-size: calc(var(--fs-ui) * 1.15); }   /* 15% larger than the menu */
+  /* a frosted circle behind the word, so it reads over any photo */
+  .card-cursor .cc-disc { position: absolute; left: -42px; top: -42px; width: 84px; height: 84px; border-radius: 50%;
+    background: rgba(255,255,255,.58); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+    opacity: 0; scale: .5; transition: opacity .2s ease, scale .4s cubic-bezier(.22,1,.36,1); }
+  .card-cursor[data-on] .cc-disc { opacity: 1; scale: 1; }
+  .card-cursor[data-on][data-press] .cc-disc { scale: .9; }
+  /* the word never scales (a scaled layer gets cached as a soft bitmap); it only fades, so it stays as crisp as the menu */
+  .card-cursor .cc-ink { position: relative; display: block; overflow: visible; opacity: 0; transition: opacity .18s ease; }
+  .card-cursor[data-on] .cc-ink { opacity: 1; }
+  /* the arrow for Work's empty space: points up, turns over to point down in the screen's bottom half */
+  .card-cursor .cc-arrow { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; overflow: visible; opacity: 0; rotate: 0deg;
+    transition: opacity .18s ease, rotate .45s cubic-bezier(.22,1,.36,1); }
+  .card-cursor[data-arrow] .cc-arrow { opacity: 1; }
+  .card-cursor[data-arrow="down"] .cc-arrow { rotate: 180deg; }
+  .card-cursor[data-arrow] .cc-ink { opacity: 0; }   /* the last word's letters stay drawn; keep them hidden under the arrow */
+  .cc-arrow path { fill: none; stroke: #0b0b0b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cc-ink path { stroke: #0b0b0b; stroke-width: 110; stroke-linejoin: round; paint-order: stroke fill; }   /* the lit menu's dark cut edge */
+  @media (hover: hover) and (pointer: fine) { html[data-card-cursor] .stage[data-home="true"] .card { cursor: none; } }
+  @media (hover: hover) and (pointer: fine) { html[data-arrow-cursor] .stage[data-home="true"] { cursor: none; } }
+  @media (hover: hover) and (pointer: fine) { .work-ui .arrow { visibility: hidden; } }   /* the cursor says PREV / NEXT; touch keeps the buttons */
+  .work-bg { position: absolute; inset: -60px; z-index: 0; will-change: opacity; }   /* its own layer: fading it never redraws the picture */
+  .work-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(46px) saturate(1.2) brightness(var(--bg-bright)); transform: scale(1.1); }
+  .work-bg-pic { position: absolute; inset: 0; }
+  /* the footer's look: a real Gaussian blur over the small pre-blurred picture (silky, no stretched-pixel creases).
+     Blurring a 64px picture is cheap, unlike the 2400px photo that made first entry lag; each picture is its own layer,
+     so crossfades only change opacity */
+  .work-bg img.soft { filter: blur(40px) saturate(1.2) brightness(var(--bg-bright)); transform: scale(1.15); }
+  .work-bg-pic { will-change: opacity; }
+  .work-ui { position: absolute; z-index: 4; left: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); margin-left: calc(var(--cw) / -2); bottom: max(3vh, calc(50% - var(--cw) / 3 - 92px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .caption { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: var(--fs-body); }
+  .about { position: relative; z-index: 1; min-height: 100vh; background: transparent; color: var(--fg); display: flex; align-items: center; padding: 14vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2); box-sizing: border-box; }
+  .about-inner { max-width: 1100px; margin: 0 auto; }
+  .eyebrow { margin: 0 0 20px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
+  .about h2.eyebrow { font-weight: 400; }
+  .about-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: stretch; margin-bottom: 72px; }
+  .about-story p { margin: 0 0 1.15em; font-size: var(--fs-body); font-weight: 400; color: var(--fg-90); max-width: 33em; }
+  .about-story p:last-child { margin-bottom: 0; }
+  .story-toggle { display: none; align-items: center; gap: 6px; margin-top: 18px; padding: 10px 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }   /* same size as the other uppercase labels (ABOUT, AGENCIES, ALL WORK) */
+  .story-toggle svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s ease; }
+  .story-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .story-toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  /* desktop: the story stops level with the portrait's bottom edge, Read more sits right where the photo ends (JS sets
+     the max-height); opening runs the text on and pushes the page below down. The last lines fade out while cut */
+  @media (min-width: 1101px) {
+    .about-portrait { height: auto; min-height: 0; max-height: none; aspect-ratio: 2 / 3; }
+    .story-body { overflow: hidden; transition: max-height .7s cubic-bezier(.65, 0, .35, 1); }
+    .story-body[data-cut="true"][data-open="false"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5em), transparent); }
+    .story-toggle { display: inline-flex; }
+    .story-toggle[data-cut="false"] { position: absolute; visibility: hidden; }   /* still measurable, takes no room */
+  }
+  .story-more-inner > p:last-child { margin-bottom: 0; }
+  .about-split { container-type: inline-size; }
+  /* fills the story's height, but never longer than a 2:3 portrait (a long story beside a narrow column made it a strip): top-aligned */
+  .about-portrait { position: relative; margin: 0; align-self: start; height: 100%; min-height: 420px; max-height: calc((100cqw - clamp(32px, 6vw, 96px)) / 2.25 * 1.5); border-radius: 10px; overflow: hidden; background: transparent; }
+  @supports not (height: 1cqw) { .about-portrait { height: auto; aspect-ratio: 2 / 3; } }
+  /* tablets: the columns get too narrow side by side, so the portrait sits above the story (like phones), 4:5 */
+  @media (min-width: 701px) and (max-width: 1100px) {
+    .about-split { grid-template-columns: 1fr; }
+    .about-portrait { order: -1; width: min(440px, 100%); height: auto; min-height: 0; max-height: none; aspect-ratio: 4 / 5; }
+  }
+  .about-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px 40px; border-top: 1px solid var(--line); padding-top: 32px; }
+  .about h3 { margin: 0 0 10px; font-size: var(--fs-label); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
+  .about-grid p { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--fg-90); }
+  .count { font-size: var(--fs-label); letter-spacing: .08em; color: var(--fg-70); font-variant-numeric: tabular-nums; }
+  .title em { font-style: normal; color: var(--fg-55); margin-left: 6px; }
+  /* the caption always sits on the blurred photo (both themes), so all of it is pure white with a soft shadow, legible on light and mid-tone photos */
+  .caption, .caption .count, .caption .title em { color: #fff; }
+  .caption { text-shadow: 0 1px 2px rgba(0,0,0,.4), 0 0 18px rgba(0,0,0,.35); }
+  /* light mode: the blurred backdrop keeps changing colour as photos crossfade, so a fixed colour can't hold up.
+     Solid ink with a faint white lift (never visible as a glow) reads on any of them: the caption, and the nav (which drops its difference
+     blend in light mode, where that turned the words mid-grey over mid-tone photos). */
+  :root[data-theme="light"] .caption, :root[data-theme="light"] .caption .count, :root[data-theme="light"] .caption .title em { color: var(--fg); }
+  :root[data-theme="light"] .caption { text-shadow: 0 0 1px rgba(255,255,255,.3), 0 0 14px rgba(255,255,255,.22); }
+  :root[data-theme="light"] .nav { mix-blend-mode: normal; filter: drop-shadow(0 0 12px rgba(255,255,255,.3)); }
+  :root[data-theme="light"] .nav a, :root[data-theme="light"] .nav span, :root[data-theme="light"] .theme-toggle { color: var(--fg); }
+  :root[data-theme="light"] .burger span { background: var(--fg); }
+  .arrow { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--fg); cursor: pointer; display: grid; place-items: center; }
+  .arrow:hover { background: var(--glass-hover); }
+  .arrow:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  .arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* trail */
+  .trail { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+  .trail img { position: absolute; object-fit: contain; display: block; border-radius: 0; will-change: transform, opacity; }
+
+  /* name */
+  .name-wrap { position: absolute; z-index: 3; left: 50%; top: 50%; width: min(calc(var(--cap) * .9), 158vh); margin-left: calc(min(calc(var(--cap) * .9), 158vh) / -2); transform-origin: 50% 50%; translate: 0 -50%; color: var(--fg); pointer-events: none; }
+  .name { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .name-line { display: block; width: 100%; position: relative; }
+  .name-line svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .slot { position: relative; display: inline-block; }
+  .sans { display: inline-block; }
+  .hand { position: absolute; left: 50%; top: 0; width: 2em; margin-left: -1em; text-align: center; font-family: "Permanent Marker", cursive; font-weight: 400; letter-spacing: 0; font-size: 0.92em; line-height: 1.15; }
+  .scroll-cue { position: absolute; z-index: 3; left: 50%; bottom: 2.6vh; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 0; background: none; color: var(--fg-70); cursor: pointer; display: grid; place-items: center; }
+  .scroll-cue svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: cue-bounce 2s cubic-bezier(.45,0,.55,1) infinite; }
+  .scroll-cue:hover { color: var(--fg); }
+  @keyframes cue-bounce { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 5px; } }
+  @media (prefers-reduced-motion: reduce) { .scroll-cue svg { animation: none; } }
+  .tagline { position: absolute; z-index: 3; left: 50%; bottom: 8vh; transform: translateX(-50%); width: max-content; max-width: 90vw; margin: 0; text-align: center; color: var(--fg-80); font-size: var(--fs-body); line-height: 1.45; font-weight: 500; pointer-events: none; }
+
+  /* footer */
+  .foot-track { position: relative; height: 200vh; }
+  .foot-stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--fg); }
+  .foot-bg { position: absolute; inset: -80px; isolation: isolate; }
+  .foot-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.9) brightness(var(--foot-bright, .9)); transform: scale(1.15); opacity: 0; z-index: 0; transition: opacity 0s linear 1.8s; will-change: opacity; }
+  .foot-bg img { will-change: opacity; backface-visibility: hidden; }   /* each blurred photo is its own GPU layer: blurred once, then only faded */
+  .foot-bg img.under { opacity: 1; z-index: 1; transition: none; }
+  .foot-bg img.on { opacity: 1; z-index: 2; transition: opacity 1.6s ease-in-out; }
+  /* wash = multiply (dark) / screen (light) of a grey gradient: grey g at a point reproduces the old --bg wash at alpha 1-g (dark) or g (light) */
+  .foot-knock { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: multiply; background: linear-gradient(to bottom, #000 0%, #1f1f1f 38%, #c7c7c7 100%); --ink: #fff; }
+  :root[data-theme="light"] .foot-knock { mix-blend-mode: screen; background: linear-gradient(to bottom, #fff 0%, #e0e0e0 38%, #383838 100%); --ink: #000; }
+  .foot-letter { position: absolute; left: 0; top: 0; display: block; color: var(--ink); will-change: transform; backface-visibility: hidden; }
+  .foot-letter svg { display: block; overflow: visible; }
+  .foot-hit { position: absolute; pointer-events: auto; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* the blend can't reproduce the exact page colour at the very top, so fade from it here (above the letters' resting place) */
+  .foot-seam { position: absolute; left: 0; right: 0; top: 0; height: 22%; background: linear-gradient(to bottom, var(--bg), transparent); pointer-events: none; }
+  .foot-ui { position: absolute; inset: 0; pointer-events: none; }
+  .foot-tag { position: absolute; left: 16px; right: 16px; margin: 0; text-align: center; font-size: var(--fs-lead); font-weight: 500; letter-spacing: -0.005em; }
+  .foot-links { position: absolute; margin: 0; padding: 0; list-style: none; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; font-size: var(--fs-ui); letter-spacing: .06em; text-transform: uppercase; }
+  .foot-bottom { position: absolute; left: max(clamp(20px, 3vw, 44px), (100% - var(--max)) / 2); right: max(clamp(20px, 3vw, 44px), (100% - var(--max)) / 2); bottom: 4.5vh; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; }
+  .foot-bottom p { margin: 0; }
+  .foot-meta { font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; }
+  .foot-year { text-align: right; letter-spacing: .08em; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .foot-mail:hover { text-decoration-thickness: 2px; }
+  .foot-mail:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 2px; }
+
+
+  /* project page: same type scale and side margins as the rest of the site */
+  .proj { --gutter: clamp(20px, 3vw, 38px); --side: max(var(--gutter), (100vw - var(--max)) / 2); padding: 0 var(--side); }
+  .proj-head { padding: calc(86px + 6vh) 0 clamp(56px, 9vh, 112px); box-sizing: border-box; }   /* sized by its text: the gap to the rule is one steady step, not leftover height */
+  .proj-title { margin: 0; max-width: 22ch; font-weight: 700; font-size: clamp(30px, 3.6vw, 60px); line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; color: var(--fg); }   /* 30px phones → 60px wide screens */
+  .proj-meta { margin: 0 0 clamp(24px, 3vw, 40px); padding-top: 14px; border-top: 1px solid var(--line-strong); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px clamp(20px, 3vw, 40px); }
+  .proj-meta dt { margin: 0 0 6px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
+  .proj-meta dd { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--fg); }
+  .proj-meta ul { margin: 0; padding: 0; list-style: none; }
+  /* reading text (descriptions, Page text, About story): Inter Tight is a tightly spaced display cut, so at body size it
+     gets a touch of tracking back, generous leading (1.65) and a full line between paragraphs. The project description
+     is a grid column like pentagram.com's: half the content width (two of the four meta columns), full width on phones */
+  .proj-desc, .pb-text, .about-story p { letter-spacing: .012em; line-height: 1.65; }
+  .proj-desc { margin: clamp(20px, 2.4vw, 32px) 0 0; max-width: calc((100% - clamp(20px, 3vw, 40px)) / 2); font-size: var(--fs-body); color: var(--fg-90); }
+  @media (max-width: 760px) { .proj-desc { max-width: none; } }
+  /* services as quiet tags under the description (pentagram.com's category tags) */
+  .proj-services { margin: clamp(16px, 2vw, 24px) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  .proj-services li { font-size: var(--fs-ui); line-height: 1; padding: 7px 10px; border-radius: 4px; color: var(--fg-70); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .proj-desc p { margin: 0; text-wrap: pretty; }   /* no lone last words */
+  .proj-desc p + p { margin-top: 1em; }
+  .proj-desc .proj-links { margin-top: 1.4em; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+  .proj-links a { font-size: var(--fs-ui); color: var(--fg); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: .3em; text-decoration-thickness: 1px; transition: text-decoration-color .2s ease; }
+  .proj-links a:hover { text-decoration-color: currentColor; }
+  .proj-back { display: inline-flex; gap: 8px; margin-bottom: clamp(20px, 3vh, 32px); font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); text-decoration: none; transition: color .25s ease; }
+  .proj-back:hover, .proj-back:focus-visible { color: var(--fg); }
+  .proj-back span { transition: transform .35s cubic-bezier(.22,1,.36,1); }
+  .proj-back:hover span { transform: translateX(-4px); }
+  .proj-pager { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 3vw, 40px); margin: 0 0 clamp(40px, 7vh, 80px); padding-top: 14px; border-top: 1px solid var(--line-strong); }
+  .proj-next { display: flex; flex-direction: column; gap: 10px; color: var(--fg); text-decoration: none; }
+  .proj-next-label { font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
+  .proj-next-label span { display: inline-block; transition: transform .35s cubic-bezier(.22,1,.36,1); }
+  .proj-prev:hover .proj-next-label span { transform: translateX(-4px); }
+  .proj-fwd:hover .proj-next-label span { transform: translateX(4px); }
+  .proj-fwd { text-align: right; }
+  .proj-next-title { font-weight: 700; font-size: var(--fs-lead); line-height: 1.15; letter-spacing: -0.02em; }
+  .proj-next-media { display: block; margin-top: 8px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--tile); }
+  .proj-next-media img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.0001); transition: transform .9s cubic-bezier(.22,1,.36,1); }
+  .proj-next:hover .proj-next-media img { transform: scale(1.04); }
+  /* minimal footer (project pages): the big footer's blurred-photo gradient, with services + contact on the project-details columns */
+  .mini-foot { position: relative; z-index: 0; isolation: isolate; overflow: hidden; margin: -22vh calc(-1 * var(--side)) 0; display: flex; align-items: flex-end; }   /* starts up behind Previous / Next so the colour melts in, no top edge */
+  .mini-foot .foot-bg { z-index: 0; }   /* keeps the big footer's -80px bleed so the blur has no hard edges */
+  .mini-wash { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 22%, color-mix(in srgb, var(--bg) 88%, transparent) 36%, color-mix(in srgb, var(--bg) 66%, transparent) 50%, color-mix(in srgb, var(--bg) 42%, transparent) 64%, color-mix(in srgb, var(--bg) 24%, transparent) 80%, color-mix(in srgb, var(--bg) 14%, transparent) 100%); }   /* long eased fade from the page colour */
+  .mini-body { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px clamp(20px, 3vw, 40px); padding: calc(22vh + clamp(56px, 9vh, 96px)) var(--side) clamp(32px, 5vh, 56px); }
+  .mini-body > div:last-child { grid-column: 3 / span 2; }
+  .mini-foot h2 { margin: 0 0 10px; font-weight: 400; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-70); }
+  .mini-foot ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body); line-height: 1.5; color: var(--fg); }
+  .mini-foot p { margin: 6px 0 0; font-size: var(--fs-ui); color: var(--fg-80); }
+  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; overflow-wrap: anywhere; }
+  .mini-mail:hover { text-decoration-thickness: 2px; }
+  /* project pages: content fades away under the menu (eased, so there's no visible line) */
+  .proj-shade { position: fixed; inset: 0 0 auto 0; height: 150px; z-index: 4; pointer-events: none;
+    background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 34%, color-mix(in srgb, var(--bg) 86%, transparent) 48%, color-mix(in srgb, var(--bg) 62%, transparent) 62%, color-mix(in srgb, var(--bg) 34%, transparent) 77%, color-mix(in srgb, var(--bg) 12%, transparent) 90%, transparent 100%); }
+  /* photography pages: an even grid of tiles; every photo keeps its own shape and sits centred in its row */
+  .photo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(48px, 8vh, 110px) clamp(24px, 3.8vw, 74px); align-items: center; margin: clamp(24px, 4vh, 48px) 0 14vh; }
+  .photo-tile { display: block; width: 100%; padding: 0; border: 0; background: var(--tile); cursor: zoom-in; overflow: hidden; }
+  .photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.22,1,.36,1), opacity .3s ease; }
+  .photo-tile:hover img { transform: scale(1.025); }
+  .photo-tile:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+  .lightbox { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-user-select: none; user-select: none; touch-action: none; }
+  .lightbox img { display: block; max-width: min(88vw, 1600px); max-height: 84vh; width: auto; height: auto; }
+  .lb-close { position: absolute; top: 18px; right: clamp(14px, 2.6vw, 32px); width: 40px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer; }
+  .lb-close span { position: absolute; left: 10px; right: 10px; top: 19px; height: 1.6px; background: var(--fg); }
+  .lb-close span:first-child { transform: rotate(45deg); } .lb-close span:last-child { transform: rotate(-45deg); }
+  .lb-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 22px; cursor: pointer; opacity: .7; transition: opacity .2s ease; }
+  .lb-arrow:hover { opacity: 1; } .lb-prev { left: clamp(8px, 2vw, 28px); } .lb-next { right: clamp(8px, 2vw, 28px); }
+  .lb-count { position: absolute; bottom: 22px; left: 50%; translate: -50% 0; font-size: var(--fs-label); letter-spacing: .08em; color: var(--fg-55); font-variant-numeric: tabular-nums; }
+  @media (min-width: 701px) and (max-width: 1100px) { .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 12px; } .lb-arrow { display: none; } }
+  /* page transitions (see transitionTo): the old and new page crossfade; the named photo flies between them */
+  /* the glide (see glide() in app.jsx): the frozen old view, and the photo flying above it */
+  .glide-veil { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: none; }
+  .glide-photo { position: fixed; z-index: 91; overflow: hidden; pointer-events: none; will-change: left, top, width, height; }
+  .glide-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .proj-hero { margin: 0 0 14vh; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--tile); }
+  .proj-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* case-study page blocks from Sanity: Full bleed = the page width, Wide = a little in, Inset = the reading column */
+  .proj-body { display: flex; flex-direction: column; gap: clamp(40px, 8vh, 96px); margin: 0 0 14vh; }
+  .pb { margin: 0; }
+  .pb-media { align-self: center; width: 100%; }
+  .pb-wide { width: 84%; } .pb-inset { width: min(62%, 760px); }
+  .pb-media img, .pb-media video, .pb-grid img { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--tile); }
+  .pb-embed iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: var(--tile); }
+  .pb-grid > div { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); align-items: start; }
+  .pb figcaption { margin-top: 12px; font-size: var(--fs-label); line-height: 1.45; color: var(--fg-55); }
+  .pb-text { align-self: center; width: min(100%, 33em); font-size: var(--fs-body); color: var(--fg-90); }
+  .pb-text h2 { margin: 0 0 .7em; font-size: clamp(22px, 2vw, 30px); line-height: 1.15; letter-spacing: -0.02em; font-weight: 500; color: var(--fg); }
+  .pb-text p { margin: 0 0 1em; } .pb-text p:last-child { margin-bottom: 0; }
+  .pb-text ul { margin: 0 0 1em; padding-left: 1.1em; }
+  .pb-text a { color: var(--fg); }
+  .pb-quote { align-self: center; width: min(100%, 30ch); text-align: center; }
+  .pb-quote p { margin: 0; font-size: clamp(24px, 2.6vw, 40px); line-height: 1.2; letter-spacing: -0.02em; color: var(--fg); text-wrap: balance; }
+  .pb-quote cite { display: block; margin-top: 16px; font-style: normal; font-size: var(--fs-label); color: var(--fg-55); }
+  .pb-credits { align-self: center; width: min(100%, 62ch); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
+  .pb-credits dt { margin: 0 0 4px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
+  .pb-credits dd { margin: 0; font-size: var(--fs-body); }
+  .pb-audio { align-self: center; width: min(100%, 62ch); } .pb-audio audio { width: 100%; }
+  @media (max-width: 700px) { .pb-wide, .pb-inset { width: 100%; } .pb-grid > div { grid-template-columns: repeat(min(var(--cols, 2), 2), minmax(0, 1fr)); } }
+  @media (max-width: 700px) {
+    :root { --T: 15vw; --rx: 41vw; --ry: 40vh; }
+    .name-wrap { width: 96vw; margin-left: -48vw; }
+    .card, .work-ui, .hero-frame { --cw: 80vw; }
+    .tagline {  bottom: 10vh; }
+    .tagline br { display: none; }   /* let it wrap naturally on phones */
+    .tagline { padding: 0 24px; text-wrap: balance; }
+    .nav { grid-template-columns: auto 1fr; }
+    .nav nav { justify-self: end; }
+    .nav { grid-template-columns: auto 1fr auto; gap: 12px; }
+    .nav-shade { height: 120px; }
+    .proj-head { padding: calc(80px + 4vh) 0 48px; }
+    .proj-meta { grid-template-columns: 1fr 1fr; }
+    .proj-meta > div:nth-child(n+3) { grid-column: 1 / -1; }
+    .proj-hero { aspect-ratio: 4 / 5; margin-bottom: 10vh; }
+    .proj-next { grid-template-columns: 1fr; }
+    .mini-body { grid-template-columns: 1fr; }
+    .mini-body > div:last-child { grid-column: auto; }
+    .proj-next-media { grid-column: 1; grid-row: auto; margin-top: 12px; }
+    /* phones: links move into a full-screen menu behind the nav (RV left · theme + menu button right) */
+    .nav nav { display: none; }
+    .burger { display: inline-block; }
+    .mmenu { display: flex; position: fixed; inset: 0; z-index: 4; flex-direction: column; justify-content: space-between; padding: 128px 20px max(28px, env(safe-area-inset-bottom)); background: var(--bg);
+      opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
+    .mmenu[data-open="true"] { opacity: 1; visibility: visible; transition: opacity .35s ease; }
+    .mmenu nav { display: flex; flex-direction: column; gap: 6px; }
+    .mmenu-item { display: block; width: max-content; padding: 8px 0; color: var(--fg); font-size: clamp(32px, 9vw, 44px); text-decoration: none; -webkit-tap-highlight-color: transparent;
+      opacity: 0; transform: translateY(18px); transition: opacity .4s ease, transform .6s cubic-bezier(.22,1,.36,1); }
+    .mmenu[data-open="true"] .mmenu-item { opacity: 1; transform: none; transition-delay: calc(var(--i) * 70ms + 90ms); }
+    .mmenu-item svg { display: block; height: 1em; overflow: visible; }
+    .mmenu-item:focus-visible { outline: 2px solid var(--fg); outline-offset: 6px; border-radius: 6px; }
+    .mmenu-paper { --paper: var(--paper-dark); }
+    :root[data-theme="light"] .mmenu-paper { --paper: var(--paper-light); }
+    .mmenu-foot { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-ui); color: var(--fg-70); opacity: 0; transition: opacity .4s ease; }
+    .mmenu[data-open="true"] .mmenu-foot { opacity: 1; transition-delay: .35s; }
+    .mmenu-foot a { color: var(--fg); text-underline-offset: 4px; }
+    html.menu-open .nav-shade { opacity: 0; }
+    .about-split { grid-template-columns: 1fr; }
+    .about-portrait { order: -1; width: 100%; max-width: 420px; height: auto; min-height: 0; max-height: none; aspect-ratio: 3 / 4; }
+    /* footer on phones: one centred column — tagline, word, a stacked list of disciplines, then email over "Perth · 2026" */
+    .foot-tag {  left: 24px; right: 24px; }
+    .foot-links { left: 16px !important; right: 16px; width: auto !important; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 7px;  letter-spacing: .08em; }
+    .foot-bottom { left: 16px; right: 16px; bottom: max(4vh, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 12px 10px; text-align: center; }
+    .foot-mail { flex-basis: 100%; order: -1;  overflow-wrap: anywhere; }
+    .foot-meta, .foot-year {  letter-spacing: .08em; }
+    .foot-year::before { content: "·"; margin-right: 10px; }
+  }
+  /* ── phones + tablets (≤1100px): one tidy column ─────────────────────────────────────────────────────────── */
+  @media (max-width: 1100px) {
+    /* story: the portrait, the first paragraph, then the rest drops down on Read more (no wall of text) */
+    .about-story > p:first-child { margin-bottom: 0; }
+    .story-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .6s cubic-bezier(.22,1,.36,1), opacity .45s ease; }
+    .story-more[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+    .story-more-inner { min-height: 0; overflow: hidden; }
+    .story-more-inner > p:first-child { margin-top: 1.15em; }
+    .story-toggle { display: inline-flex; }
+    .about-split { margin-bottom: 48px; }
+    /* every edge on one gutter: About lines up with RV and the menu, not further in */
+    .about { padding-left: var(--edge); padding-right: var(--edge); }
+    .about-inner { width: 100%; }
+  }
+  :root { --edge: clamp(20px, 3vw, 38px); }
+  /* neat wrapping everywhere: no lone last words, balanced short headings */
+  .about-grid p, .about-story p, .proj-desc p, .mini-foot ul, .mini-foot p { text-wrap: pretty; }
+  .foot-tag, .proj-next-title, .caption { text-wrap: balance; }
+  /* Previous / Next share rows (label · title · picture), so a title that wraps to two lines doesn't drop its picture
+     lower than the other one: both pictures start on the same line */
+  @supports (grid-template-rows: subgrid) {
+    .proj-pager { grid-template-rows: auto auto auto; row-gap: 10px; }
+    .proj-next { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
+    .proj-next-title { align-self: start; }
+  }
+  /* ── tablets (701–1100px) ─────────────────────────────────────────────────────────────────────────────────── */
+  @media (min-width: 701px) and (max-width: 1100px) {
+    .about-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; }
+    /* footer: everything on the centre line, like phones — disciplines centred, then the email over "Perth · 2026" */
+    .foot-links { justify-content: center; gap: 10px 32px; text-align: center; }
+    .foot-bottom { left: var(--edge); right: var(--edge); bottom: max(4.5vh, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 12px 10px; text-align: center; }
+    .foot-mail { flex-basis: 100%; order: -1; }
+    .foot-year::before { content: "·"; margin-right: 10px; }
+    .proj-body { gap: clamp(32px, 5vh, 64px); }
+  }
+  /* ── phones (≤700px) ──────────────────────────────────────────────────────────────────────────────────────── */
+  @media (max-width: 700px) {
+    :root { --edge: 24px; }
+    .nav { padding-left: var(--edge); padding-right: var(--edge); grid-template-columns: auto 1fr; }   /* the link list is hidden here, so no empty third column (it pushed the menu 12px in) */
+    .burger { margin-right: -8.4px; }               /* the lines, not the 36px tap box, sit on the gutter */
+    .proj { --gutter: var(--edge); }
+    .mmenu { padding-left: var(--edge); padding-right: var(--edge); }
+    .foot-links { left: var(--edge) !important; right: var(--edge); }
+    .foot-bottom { left: var(--edge); right: var(--edge); }
+    .about-split { margin-bottom: 40px; }
+    /* shorter gaps between sections: About sizes to its content (not a full screen) with modest padding, and the
+       footer's letter-fall track is 1.5 screens instead of 2 */
+    .about { min-height: 0; padding-top: 72px; padding-bottom: 56px; }
+    .foot-track { height: 150vh; }
+    .foot-tag { display: none; }
+    .caption .title em { display: block; margin: 2px 0 0; font-size: var(--fs-ui); opacity: .75; }   /* Work caption: subtitle on its own line, not run on after the title */   /* phones: a plain footer, the word, disciplines and contact only */
+    .about-grid { gap: 24px; padding-top: 28px; }
+    .proj-body { gap: 28px; margin-bottom: 10vh; }
+    .proj-hero { margin-bottom: 28px; }
+  }
+</style>
+</head>
+<body>
+<script>try{var s=localStorage.getItem("rv-theme");if(s==="light"||s==="dark")document.documentElement.dataset.theme=s;}catch(e){}</script>
+<div id="root"></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

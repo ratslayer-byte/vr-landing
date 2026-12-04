@@ -1,0 +1,766 @@
+{
+ "fetched": "2026-12-04T02:21:48.490Z",
+ "projects": [
+  {
+   "body": [
+    {
+     "_key": "24b7cd4b48d9",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2069,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/7b798a52a1629ac4d85101d7823938e50e19e5a0-2468x2069.jpg",
+       "w": 2468
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "86db8eef0c3c",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2069,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/9ed5beb1987c04edf3c6750a70f2c325c5b202fd-2468x2069.jpg",
+       "w": 2468
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "adf6ba271a7a",
+     "_type": "imagePair",
+     "images": [
+      {
+       "asset": {
+        "h": 2048,
+        "url": "https://cdn.sanity.io/images/twr5e2xx/production/5cdb6fb36378cdfd43ea386285f0841ff5d28204-1365x2048.jpg",
+        "w": 1365
+       }
+      },
+      {
+       "asset": {
+        "h": 2048,
+        "url": "https://cdn.sanity.io/images/twr5e2xx/production/cd9578a531aa4ef429a06575642dc83146ca3c48-1365x2048.jpg",
+        "w": 1365
+       }
+      }
+     ]
+    },
+    {
+     "_key": "de1666f6c59d",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1365,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/05e3099382c9abb85600acf6dcbcf3a2510da18c-2048x1365.jpg",
+       "w": 2048
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "47a482e923d8",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1379,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/91d4f0c97a0c0a7cbc1815b26ef706474140adda-1645x1379.png",
+       "w": 1645
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "9513e2c79abe",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1379,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/855e943df615ca161394880a5e4d638ee091aa18-1645x1379.png",
+       "w": 1645
+      }
+     },
+     "size": "full"
+    }
+   ],
+   "cover": {
+    "asset": {
+     "h": 2069,
+     "url": "https://cdn.sanity.io/images/twr5e2xx/production/7b798a52a1629ac4d85101d7823938e50e19e5a0-2468x2069.jpg",
+     "w": 2468
+    }
+   },
+   "slug": "tara",
+   "summary": "Tara is a hillside resort that blends simplicity with sophistication. With  design responding to the natural landscape, every element is crafted to reflect the spirit of its surroundings.\n",
+   "title": "Tara",
+   "year": "2024"
+  },
+  {
+   "cover": {
+    "asset": {
+     "h": 2078,
+     "url": "https://cdn.sanity.io/images/twr5e2xx/production/3c36248ba5215951bfe13ca5c213b885b4e0c2cf-4056x2078.jpg",
+     "w": 4056
+    }
+   },
+   "layout": "photography",
+   "photos": [
+    {
+     "asset": {
+      "h": 4346,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/d087907cc526d82b619e518c9b5f33b461a8630a-2631x4346.jpg",
+      "w": 2631
+     }
+    },
+    {
+     "asset": {
+      "h": 3443,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/6c4d524d5c455e59e0747e1f8e59526d6a26a1fe-3024x3443.jpg",
+      "w": 3024
+     }
+    },
+    {
+     "asset": {
+      "h": 2760,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/ec22b45c29bd4c40c88a041983f0c12a02d06df6-4896x2760.jpg",
+      "w": 4896
+     }
+    },
+    {
+     "asset": {
+      "h": 2760,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/c5623815f1afcd443a5ec8ddc444ce3e4cee8d1c-4186x2760.jpg",
+      "w": 4186
+     }
+    },
+    {
+     "asset": {
+      "h": 3264,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/3741b91e678c0c0ced7e5728067244afdbedf4b6-4217x3264.jpg",
+      "w": 4217
+     }
+    },
+    {
+     "asset": {
+      "h": 2292,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/2730d35df67ddc564cc098bf7252dbc888953419-4892x2292.jpg",
+      "w": 4892
+     }
+    },
+    {
+     "asset": {
+      "h": 2760,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/2227a4e6640e8d28043eedf010afdc410e99dc8f-4896x2760.jpg",
+      "w": 4896
+     }
+    },
+    {
+     "asset": {
+      "h": 3631,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/64c5ef633f6b2607d0e7406f87984c823d3f9e22-2791x3631.jpg",
+      "w": 2791
+     }
+    },
+    {
+     "asset": {
+      "h": 2760,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/95d6a4838b152629ea346068f75bdf5bce83e992-3965x2760.jpg",
+      "w": 3965
+     }
+    },
+    {
+     "asset": {
+      "h": 2768,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/e701b243230537865ee0cab1bc71c7f27d0dd311-2280x2768.jpg",
+      "w": 2280
+     }
+    },
+    {
+     "asset": {
+      "h": 4742,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/70088cb1dfddc03509f79a99911e9a2caa937b25-2760x4742.jpg",
+      "w": 2760
+     }
+    },
+    {
+     "asset": {
+      "h": 2061,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/e96fef0d49556e68e4e14e1e6ba68ffb8fd2030d-3551x2061.jpg",
+      "w": 3551
+     }
+    },
+    {
+     "asset": {
+      "h": 2760,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/abd4b83bf9adc9fd6b9ad67ae58092cb740eebb3-4896x2760.jpg",
+      "w": 4896
+     }
+    },
+    {
+     "asset": {
+      "h": 2292,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/d550088932803a48fbc82622ab4af02d40575278-3967x2292.jpg",
+      "w": 3967
+     }
+    },
+    {
+     "asset": {
+      "h": 2573,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/98189b335c4d197a31bb808ac7d2cec06bd994fb-4437x2573.jpg",
+      "w": 4437
+     }
+    },
+    {
+     "asset": {
+      "h": 2568,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/8d8e887d7a7b8275e5fd888bbcf284cd7e78b8d7-4739x2568.jpg",
+      "w": 4739
+     }
+    },
+    {
+     "asset": {
+      "h": 2604,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/f535042b608d68b7c75d704a756a7ea7bf8c5fe7-1610x2604.jpg",
+      "w": 1610
+     }
+    },
+    {
+     "asset": {
+      "h": 2078,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/3c36248ba5215951bfe13ca5c213b885b4e0c2cf-4056x2078.jpg",
+      "w": 4056
+     }
+    },
+    {
+     "asset": {
+      "h": 3264,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/682d2b88b98a4a20df92f73cafa3a4a4a5063415-4896x3264.jpg",
+      "w": 4896
+     }
+    },
+    {
+     "asset": {
+      "h": 4896,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/ec5bac0008cf0e6218ce6484c3224b0362ec13be-2760x4896.jpg",
+      "w": 2760
+     }
+    },
+    {
+     "asset": {
+      "h": 2643,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/3c715da0344368d7321f042b0d7de31a740c4733-4107x2643.jpg",
+      "w": 4107
+     }
+    },
+    {
+     "asset": {
+      "h": 2315,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/6d011b8c3cf46d52b982a3a34d5f235ee17a4653-4424x2315.jpg",
+      "w": 4424
+     }
+    }
+   ],
+   "slug": "nyc-and-back",
+   "summary": "NYC and Back is a collection born from an experiment, a shift in how the everyday is seen.\nNot in color, but in contrast, where stories unfold in shadows and meaning hides between the lines.",
+   "title": "NYC and back"
+  },
+  {
+   "body": [
+    {
+     "_key": "3aa89cf2fe37",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/cff1747ad6de9e29867b724cf8491cb73e92234b-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "606098da4933",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/5083f0d7e9f61add5fd7dc836d9d34f0e83b490c-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "ff1ac46e72c9",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/df14e8dde59c5d9f870a75115c0ec3490e4ca545-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "2b15217468d6",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/3f0a2ee9fb200e0f45b6577d6632dd064817fdea-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "f94b45088721",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/06757f96b4fc5151ddbc8d11d5810ae0bf2117e1-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "5c068d61b1e1",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/7a3860f7bf80233a5c13b62d51150b52f9b45c17-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "2e8e96bb22dc",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/1138197a13f65b36a0da904c881396cf705545fa-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "50610a9668ab",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/0e30b25530d85dfb0d9500613308081e4a72e740-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "4825a06c0aa0",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/9765b2a6000816c4e18a34c61b3a9b61694f875e-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "c6cca4c93fec",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2700,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/dafc9d7371d6e61cb1f0eb6911773f787deca039-4800x2700.jpg",
+       "w": 4800
+      }
+     },
+     "size": "full"
+    }
+   ],
+   "cover": {
+    "asset": {
+     "h": 1778,
+     "url": "https://cdn.sanity.io/images/twr5e2xx/production/7d60e2803535bcef15322f7948ce07303f4201e3-2048x1778.webp",
+     "w": 2048
+    }
+   },
+   "slug": "project-07",
+   "summary": "10 briefs. Plenty of scribbles. A few good ideas.\n\nA collection of my work from AWARD School 2025, where I learned to think differently, keep things simple and have fun with ideas. Three of them even picked up Best in Brief. \n\nhttps://awardschool.awardsplatform.com/gallery/OkAgdxzb/QeqXzAEM?search=4612a36dd986793d-9",
+   "title": "Award School",
+   "year": "2025"
+  },
+  {
+   "body": [
+    {
+     "_key": "88f646117399",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1254,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/5f8b6f6b7288557b72fe324cc5945e4e1bc36702-1254x1254.png",
+       "w": 1254
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "3cc36ca2a861",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1024,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/519f0f7c55fc7c82c6efe6e67503795813553a0f-1024x1024.webp",
+       "w": 1024
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "1d59049eb356",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1024,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/c23c455b96c38dff76a51d3d30265ba65097d35e-1024x1024.webp",
+       "w": 1024
+      }
+     },
+     "size": "full"
+    }
+   ],
+   "cover": {
+    "asset": {
+     "h": 1024,
+     "url": "https://cdn.sanity.io/images/twr5e2xx/production/ba38f219a4a7aace02116bde6b0591e455e52dd5-1024x1024.avif",
+     "w": 1024
+    }
+   },
+   "layout": "case",
+   "slug": "algorithm-and-blues",
+   "summary": "Ever since I picked up my first roll of film, it’s been a wild ride of dodging darkroom disasters and chasing that magic digital can’t quite touch. Sure, clean pixels might get you 95% there, but that last 5%? That’s the soul. Like vinyl versus a glitchy MP3. Then came the number spitting bots. For once I couldn’t tell my Kodak from a pixel-pushing imposter. It’s not perfect, still a bit wobbly, like a drunk selfie, but it’s close. Close enough to fool even my snobby film eyes. Watch out. The bluesy bot’s almost nailed it.",
+   "title": "Algorithm & Blues"
+  },
+  {
+   "body": [
+    {
+     "_key": "c2970f6365f4",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1024,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/5e9679d58ceec49b1c92aa3a991ae607310c18b7-1024x1024.webp",
+       "w": 1024
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "61babe25beba",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 2048,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/6985ede1e9ab519de50f6bf33f9d9de201152ff2-2048x2048.jpg",
+       "w": 2048
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "3a9427567dc3",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1232,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/3e15dd87e2bd1a073d961f751d0dc16be6f6211b-928x1232.webp",
+       "w": 928
+      }
+     },
+     "size": "full"
+    },
+    {
+     "_key": "54c92493c27f",
+     "_type": "imageBlock",
+     "image": {
+      "asset": {
+       "h": 1024,
+       "url": "https://cdn.sanity.io/images/twr5e2xx/production/5e9679d58ceec49b1c92aa3a991ae607310c18b7-1024x1024.webp",
+       "w": 1024
+      }
+     },
+     "size": "full"
+    }
+   ],
+   "cover": {
+    "asset": {
+     "h": 1232,
+     "url": "https://cdn.sanity.io/images/twr5e2xx/production/7e2b4a65c99f28ed9fb3ab4b554290fe3b9da1ef-928x1232.jpg",
+     "w": 928
+    }
+   },
+   "slug": "project-09",
+   "summary": "From a Dream\" is another chapter in my AI explorations, a vision of an urban park where nature and humanity intertwine. Curving paths wind around rolling hills, bright flowers border expansive meadows, and trees shade lush lawns blending human design with the wild.\n",
+   "title": "From a dream",
+   "year": "2025"
+  },
+  {
+   "client": "Personal",
+   "cover": {
+    "asset": {
+     "h": 1585,
+     "url": "https://cdn.sanity.io/images/twr5e2xx/production/f5aea9aa4b3ea2c238963e22f94d483bd9f36a81-1206x1585.jpg",
+     "w": 1206
+    }
+   },
+   "layout": "photography",
+   "photos": [
+    {
+     "asset": {
+      "h": 7376,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/2c0e7f6a3b82f3f17d75d029a3203c56c54369cc-6046x7376.jpg",
+      "w": 6046
+     }
+    },
+    {
+     "asset": {
+      "h": 1440,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/fdda4f08fa0206c02a75ef0210480372551ba8e0-1103x1440.jpg",
+      "w": 1103
+     }
+    },
+    {
+     "asset": {
+      "h": 2018,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/3e529360382fdf3de0881b6b325bce89b823d2a4-1618x2018.tif",
+      "w": 1618
+     }
+    },
+    {
+     "asset": {
+      "h": 1949,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/fb77355ec4ccb276a36062c9725ebf8cf7c3bfbf-2048x1949.jpg",
+      "w": 2048
+     }
+    },
+    {
+     "asset": {
+      "h": 2010,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/8c5e48503ab47e2ea1368a73158f9e8b8724013e-2400x2010.jpg",
+      "w": 2400
+     }
+    },
+    {
+     "asset": {
+      "h": 4032,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/c71bb7f723854d2d1e2d3ee18fb68181d727bb31-3024x4032.jpg",
+      "w": 3024
+     }
+    },
+    {
+     "asset": {
+      "h": 2400,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/fcb338f05815e3bc7e60da7a08495fa3bdbf0ce9-1988x2400.jpg",
+      "w": 1988
+     }
+    },
+    {
+     "asset": {
+      "h": 2048,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/c391ecc23527a6f0ca69a8716cc50734d7bff85c-1601x2048.jpg",
+      "w": 1601
+     }
+    },
+    {
+     "asset": {
+      "h": 1255,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/dcff173d765dda235603a82a70a6f57ff667ce92-1024x1255.jpg",
+      "w": 1024
+     }
+    },
+    {
+     "asset": {
+      "h": 3190,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/890983b4d37a8c93b3ed2c54822e7ece7523b43b-3055x3190.jpg",
+      "w": 3055
+     }
+    },
+    {
+     "asset": {
+      "h": 1910,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/85adaca199ede74bf719037324075d4f81f2d17e-2400x1910.jpg",
+      "w": 2400
+     }
+    },
+    {
+     "asset": {
+      "h": 2048,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/b05d18d863e3bd57daf5556b783247f5428942e2-1668x2048.jpg",
+      "w": 1668
+     }
+    },
+    {
+     "asset": {
+      "h": 4575,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/707568029ac5e332d075b77e2f8e1287b03cf9da-3619x4575.jpg",
+      "w": 3619
+     }
+    },
+    {
+     "asset": {
+      "h": 4931,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/8b6731ea3d192ed102e7ef0ac3d7ca5b17e114fe-3882x4931.jpg",
+      "w": 3882
+     }
+    },
+    {
+     "asset": {
+      "h": 2048,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/a48b9d429307fb3340cc83b003f7e43ba8fdaada-1620x2048.tif",
+      "w": 1620
+     }
+    },
+    {
+     "asset": {
+      "h": 3493,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/6a3666e782db85e1f04a95af88434976ff7fd0b6-5097x3493.jpg",
+      "w": 5097
+     }
+    },
+    {
+     "asset": {
+      "h": 3202,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/3787872bdfd8efc756bb119194a8f4c9e0026442-2509x3202.jpg",
+      "w": 2509
+     }
+    },
+    {
+     "asset": {
+      "h": 2546,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/cb730f67146bd2b28bb980dc97a221f54bb2663b-2314x2546.jpg",
+      "w": 2314
+     }
+    },
+    {
+     "asset": {
+      "h": 4003,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/68c0a8d3a0175b27975edf66e0202955af8fe41e-2991x4003.jpg",
+      "w": 2991
+     }
+    },
+    {
+     "asset": {
+      "h": 3434,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/5052d7b9c053af4e379e793a750ffa7ab0b3e448-2674x3434.jpg",
+      "w": 2674
+     }
+    },
+    {
+     "asset": {
+      "h": 4935,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/c77c4a2e1a3fce69a50cb11fcba3c729be6cdc04-3764x4935.jpg",
+      "w": 3764
+     }
+    },
+    {
+     "asset": {
+      "h": 993,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/6435ae65df57f697c24c994d123a58f7b9b6529e-815x993.jpg",
+      "w": 815
+     }
+    },
+    {
+     "asset": {
+      "h": 1417,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/744f32c30411815c7ea9638f063b2f003db7c1cb-1393x1417.jpg",
+      "w": 1393
+     }
+    },
+    {
+     "asset": {
+      "h": 3174,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/89865a8c71ee2ee962c598c35ebaae1a5752abe0-2476x3174.jpg",
+      "w": 2476
+     }
+    },
+    {
+     "asset": {
+      "h": 2499,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/7d7774925d725e8ef7a9877991f4b09bd461d238-1607x2499.jpg",
+      "w": 1607
+     }
+    },
+    {
+     "asset": {
+      "h": 4442,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/50b6822e055b881693deb53b0d8d981923938463-2628x4442.jpg",
+      "w": 2628
+     }
+    },
+    {
+     "asset": {
+      "h": 2760,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/f4aec699fd596dd4ab44182ce81a981bcb06acf8-4731x2760.jpg",
+      "w": 4731
+     }
+    },
+    {
+     "asset": {
+      "h": 3787,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/5fe55984589becc4238ef86d453880b437b3dec2-2840x3787.png",
+      "w": 2840
+     }
+    },
+    {
+     "asset": {
+      "h": 4253,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/41b1aacffffeec93339bc881627828b3b9937ad1-2685x4253.jpg",
+      "w": 2685
+     }
+    },
+    {
+     "asset": {
+      "h": 3846,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/3858d293a66fcbf64288beb373c743333a344f31-4635x3846.jpg",
+      "w": 4635
+     }
+    },
+    {
+     "asset": {
+      "h": 4032,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/9100fc23ee18b0d89cbf83c4c780bd93e75a551f-3024x4032.jpg",
+      "w": 3024
+     }
+    },
+    {
+     "asset": {
+      "h": 1490,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/e9c9b3aacc75fa6ecacb80c87d27ba2c6af238c4-1170x1490.png",
+      "w": 1170
+     }
+    },
+    {
+     "asset": {
+      "h": 3647,
+      "url": "https://cdn.sanity.io/images/twr5e2xx/production/4c4fd8252d1976f341c841310e7f84413469b550-2810x3647.jpg",
+      "w": 2810
+     }
+    }
+   ],
+   "slug": "photography",
+   "summary": "Using a blend of film and digital, I move through everyday life and styled moments, capturing colour, texture, and connection. Through a documentary lens, my work explores culture, fashion and how they shape the world around us.",
+   "title": "Photography",
+   "year": "2014 - Present"
+  }
+ ]
+}
