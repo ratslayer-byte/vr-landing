@@ -85,7 +85,7 @@ const INTRO_S = 0.62;              // the name's size while loading, as a share 
 const INTRO_REVEAL_S = 2;
 const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
 let introPlayed = false;
-function HeroFrame({ scale, opacity, inner, clip, frozen, onShow }) {
+function HeroFrame({ scale, opacity, win, frozen, onShow }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. The next cover is decoded
   // before it's shown, and the old one stays opaque underneath while it fades in on top, so it's always a crossfade
   // (switching to a photo that hadn't loaded yet played the fade over nothing and then popped in, like a cut)
@@ -103,12 +103,17 @@ function HeroFrame({ scale, opacity, inner, clip, frozen, onShow }) {
   }, [frozen, n]);
   useEffect(() => { onShow(n); }, [n]);
   return (
-    <motion.div className="hero-frame" style={{ scale, opacity, clipPath: clip }} aria-hidden="true">
-      <motion.div className="hero-inner" style={{ scale: inner }}>
+    <motion.div className="hero-frame" style={{ scale, opacity }} aria-hidden="true">
+      {/* the window: a rounded box scaled to the visible share while the photo inside is counter-scaled, so the photo
+          stays put and only the box's edges move. Looks the same as clipping, but runs on the GPU (Safari redrew the
+          whole photo every frame for an animated clip-path: the lag opening and closing Work) */}
+      <motion.div className="hero-clip" style={{ scaleX: win.sx, scaleY: win.sy, borderRadius: win.r }}>
+      <motion.div className="hero-inner" style={{ scaleX: win.ix, scaleY: win.iy }}>
         {prev != null && <img key={`p${prev}`} src={WORK[prev].src} alt="" draggable="false" />}
         <motion.img key={n} src={WORK[n].src} alt="" draggable="false"
           initial={prev == null ? false : { opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }} />
+      </motion.div>
       </motion.div>
     </motion.div>
   );
@@ -458,7 +463,7 @@ function WorkBgImg({ src }) {
   return soft ? <img className="soft" src={soft} alt="" /> : <img src={src} alt="" />;
 }
 
-function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clip, inner, fade, blur }) {
+function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR, inner, fade }) {
   // fan out from behind the centre over the whole stretch the scroll gives it (nearest pair first, the next pairs a
   // beat later, all landing together), so they open at the same unhurried pace as the photo before them
   const fan = (sp, d) => { const o = (Math.min(Math.abs(d), 3) - 1) * 0.1, t = clamp01((sp - o) / (1 - o)); return t * t * (3 - 2 * t); };
@@ -466,15 +471,20 @@ function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clip, inner, 
   const sc = useTransform([base, pos, spread], ([b, po, sp]) => b * (1 - smooth(wrapD(i - po)) * (1 - SIDE) * fan(sp, wrapD(i - po))));
   // solid cards: further ones stay hidden until they've slid clear; side cards dim with darkness, not transparency
   const op = useTransform([pos, spread, fade], ([po, sp, f]) => { const d = wrapD(i - po); return (Math.abs(d) < 1.5 || fan(sp, d) > 0.85 ? 1 : 0) * f; });   // never translucent while browsing: fully on or fully off (hidden behind its neighbour); fades only on the way out
-  const dim = useTransform([pos, blur], ([po, bl]) => `brightness(${(1 - smooth(wrapD(i - po)) * 0.45).toFixed(3)})${bl > 0.05 ? ` blur(${bl.toFixed(2)}px)` : ""}`);
+  // side cards darken with a black veil, not a brightness filter (the same look; a filter made Safari repaint the photo)
+  const shade = useTransform(pos, (po) => smooth(wrapD(i - po)) * 0.45);
+  const imgScale = useTransform([inner, clipW], ([n, cw]) => n / cw);   // counter-scaled inside the closing window
   const z = useTransform(pos, (po) => 100 - Math.round(Math.abs(wrapD(i - po)) * 10));
   // mark the centre card (no re-render) so only it gets the hover zoom that says "open me"
   const ref = useRef(null);
   useEffect(() => { const set = (po) => { const el = ref.current, c = String(Math.abs(wrapD(i - po)) < 0.5); if (el && el.dataset.centre !== c) el.dataset.centre = c; }; set(pos.get()); return pos.on("change", set); }, [pos]);
   return (
-    <motion.button ref={ref} className="card" data-i={i} style={{ x, scale: sc, opacity: op, filter: dim, zIndex: z, borderRadius: radius, clipPath: clip }}
+    <motion.button ref={ref} className="card" data-i={i} style={{ x, scale: sc, opacity: op, zIndex: z, borderRadius: radius }}
       onClick={() => onPick(i)} aria-label={`Open ${w.title}`} tabIndex={-1}>
-      <motion.img src={w.src} alt="" draggable="false" style={{ scale: inner }} />
+      <motion.span className="card-clip" style={{ scale: clipW, borderRadius: clipR }}>
+        <motion.img src={w.src} alt="" draggable="false" style={{ scale: imgScale }} />
+        <motion.span className="card-shade" style={{ opacity: shade }} />
+      </motion.span>
     </motion.button>
   );
 }
@@ -793,6 +803,7 @@ function landingPhoto(path, index) {
   if (q) return q.layout === "photography" ? q.photos[0].tile : (q.body && q.body.length && leadOf(q.body[0])) || q.src;
   return index != null && WORK[index] ? WORK[index].src : null;
 }
+const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const GLIDE_EASE = "cubic-bezier(.65, 0, .35, 1)";
 let glideDone = null;   // finishes a glide that's still running when another one starts
 function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cls = "glide-page" }) {
@@ -810,7 +821,12 @@ function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cl
   veil.style.background = bodyBg && bodyBg !== "rgba(0, 0, 0, 0)" ? bodyBg : getComputedStyle(root).backgroundColor;
   [document.getElementById("root"), document.querySelector("body > .lightbox")].forEach((el) => {
     if (!el) return;
+    // only what's on screen is worth copying: photos far off screen (a long project page, the footer's backdrops) are
+    // left out of the copy, so Safari doesn't decode dozens of them at once to paint a frame nobody sees
+    const offscreen = [...el.querySelectorAll("img")].map((im) => { const r = im.getBoundingClientRect(); return r.width < 1 || r.bottom < -40 || r.top > innerHeight + 40 || r.right < -40 || r.left > innerWidth + 40 ? [im.offsetWidth, im.offsetHeight] : null; });
     const c = el.cloneNode(true);
+    // each keeps its exact box (so nothing in the copy shifts), just without a picture to load
+    c.querySelectorAll("img").forEach((im, i) => { const sz = offscreen[i]; if (!sz) return; im.removeAttribute("srcset"); im.src = BLANK_GIF; Object.assign(im.style, { width: `${sz[0]}px`, height: `${sz[1]}px`, visibility: "hidden" }); });
     c.removeAttribute("id"); c.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
     c.querySelectorAll(".card-cursor").forEach((e) => e.remove());
     c.querySelectorAll("[data-glide-from]").forEach((e) => { e.style.visibility = "hidden"; });   // the photo itself is flying
@@ -1445,19 +1461,17 @@ function App() {
   const ss2 = (t) => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases in and out with no felt start or stop
   const seg2 = (v, a, b) => ss2(clamp01((v - a) / (b - a)));
   const spread = useTransform([p, q], ([v, e]) => Math.min(clamp01((v - 0.88) / 0.12), 1 - seg(e, 0.05, 0.3)));   // previews slide out only once the frame is full, and back in first on exit
-  const exitClip = useTransform(q, (e) => {
+  // on exit each card's window closes to the small landing window, then keeps shrinking gently while it blurs away and
+  // About rises underneath: done like the landing window, a scaled rounded box with the photo counter-scaled inside
+  const exitGeo = (e) => {
     const c = seg(e, 0.22, EXIT_OVERLAP + 0.03), d = seg2(e, EXIT_OVERLAP - 0.04, 0.92);
-    if (c <= 0) return "none";
-    // closes to the small landing window, then keeps shrinking gently while it blurs away and About rises underneath
-    const w = lerp(1, HERO_S, c) - (HERO_S - 0.3) * d;
-    const inset = ((1 - w) / 2) * 100;
-    return `inset(${inset.toFixed(3)}% round ${lerp(14, 10, c).toFixed(1)}px)`;
-  });
+    return c <= 0 ? [1, 0] : [Math.max(0.002, lerp(1, HERO_S, c) - (HERO_S - 0.3) * d), c];
+  };
+  const exitW = useTransform(q, (e) => exitGeo(e)[0]);
   const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, 0.22, EXIT_OVERLAP + 0.03)));
   const exitFade = useTransform(q, (e) => 1 - seg2(e, EXIT_OVERLAP - 0.08, EXIT_GONE));
-  const exitBlur = useMotionValue(0);   // cards no longer blur themselves (their mask kept the edges sharp)
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = useTransform(q, (e) => { const b = seg2(e, EXIT_OVERLAP - 0.12, EXIT_GONE) * (PHONE ? 14 : 30); return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
+  const stripBlur = useTransform(q, (e) => { const b = TOUCH ? 0 : seg2(e, EXIT_OVERLAP - 0.12, EXIT_GONE) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
   const uiOut = useTransform(q, (e) => seg(e, 0, 0.18));
   const [dims, setDims] = useState(() => calcDims());
   const dimsRef = useRef(dims); dimsRef.current = dims;
@@ -1501,32 +1515,42 @@ function App() {
   const ss = (t) => t * t * (3 - 2 * t);
   const open = useTransform(p, (v) => clamp01(v / 0.86));
   const heroScale = useTransform([k, fm], ([kk, f]) => (f ? 1 : 0.86 + 0.14 * kk));   // only the cursor morph shrinks it; scrolling never scales the frame
-  const heroClip = useTransform([open, k, fm, iv], ([o, kk, f, v]) => {
+  // the window: its share of the card (w × h) and corner radius, from the scroll, the cursor morph and the intro
+  const heroGeo = (o, kk, f, v) => {
     const s = ss(clamp01(o / 0.65));
     // visible window as a share of the full card; in the intro it grows with the name and opens from a slit
     const w = lerp(HERO_S, 1, s) * (f ? 1 : lerp(INTRO_S, 1, v));
     // from the morph the window starts as a closed slit between the lines and opens up: same reveal, no fade-in
     const h = f ? lerp(0, 1, s) : w * v;
-    const ix = ((1 - w) / 2) * 100, iy = ((1 - h) / 2) * 100;
-    return `inset(${iy.toFixed(3)}% ${ix.toFixed(3)}% ${iy.toFixed(3)}% ${ix.toFixed(3)}% round ${(f ? 10 : 10 / (0.86 + 0.14 * kk)).toFixed(1)}px)`;
-  });
+    return [Math.max(w, 0.002), Math.max(h, 0.002), f ? 10 : 10 / (0.86 + 0.14 * kk)];
+  };
+  const heroW = useTransform([open, k, fm, iv], (a) => heroGeo(...a)[0]);
+  const heroH = useTransform([open, k, fm, iv], (a) => heroGeo(...a)[1]);
+  // the box is scaled, so its radius is divided back out per axis (the same corner the old inset() clip drew)
+  const heroR = useTransform([open, k, fm, iv], (a) => { const [w, h, r] = heroGeo(...a); return `${(r / w).toFixed(2)}px / ${(r / h).toFixed(2)}px`; });
   const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= 0.87 ? 0 : (f ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
   // mask opening: photo starts zoomed in and settles to 1:1 as the frame reaches full size
   const heroInner = useTransform([open, iv], ([o, v]) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))) * lerp(1.12, 1, v));   // in the intro the photo settles as the window opens
+  const heroWin = {
+    sx: heroW, sy: heroH, r: heroR,
+    ix: useTransform([heroInner, heroW], ([i, w]) => i / w), iy: useTransform([heroInner, heroH], ([i, h]) => i / h),   // counter-scale: the photo keeps its size
+  };
   const stripOp = useTransform(p, (v) => (v >= 0.87 ? 1 : 0));   // swaps in exactly under the full-size frame, same photo
   // name clears quickly as the frame starts to grow: eased fade with a light blur
   const nameFade = useTransform(p, (v) => { const t = clamp01((v - 0.06) / 0.2); return t * t * (3 - 2 * t); });
   const nameOp = useTransform(nameFade, (f) => 1 - f);
   const nameBlurV = useTransform(nameFade, (f) => f * 10);
-  const nameBlur = useTransform(nameBlurV, (v) => (v < 0.05 ? "none" : `blur(${v.toFixed(2)}px)`)); // no filter at rest keeps text crisp
+  const nameBlur = useTransform(nameBlurV, (v) => (TOUCH || v < 0.05 ? "none" : `blur(${v.toFixed(2)}px)`));   // touch: the fade alone (Safari redrew the blur every frame) // no filter at rest keeps text crisp
   const tagOp = useTransform([p, introUI], ([v, u]) => clamp01(1 - v / 0.12) * u);
   const cuePE = useTransform(tagOp, (v) => (v > 0.2 ? "auto" : "none"));
   const cardScale = cardScaleRaw;
   const cardRadius = useTransform(p, [0, 0.88], [10, 14]);
+  // the card window's corner: the card's own radius, then the closing window's, divided back out of its scale
+  const exitR = useTransform([q, cardRadius], ([e, r]) => { const [w, c] = exitGeo(e); return `${((c > 0 ? lerp(14, 10, c) : r) / w).toFixed(2)}px`; });
   const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - 0.55) / 0.35) * (1 - seg2(e, 0.2, 0.84)));   // the blurred backdrop melts out on the same long curve
   const uiOp = useTransform([p, uiOut], ([v, o]) => clamp01((v - 0.86) / 0.11) * (1 - o));
   const uiY = useTransform([p, uiOut], ([v, o]) => lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10);
-  const uiBlur = useTransform(uiOut, (o) => (o < 0.01 ? "none" : `blur(${(o * 10).toFixed(2)}px)`));
+  const uiBlur = useTransform(uiOut, (o) => (TOUCH || o < 0.01 ? "none" : `blur(${(o * 10).toFixed(2)}px)`));
   // About eases in the same way the name left: from a light blur, rising slightly
   const aboutInner = useRef(null);
   // a soft page-coloured shade behind the nav, only while About's text scrolls underneath it
@@ -1750,10 +1774,10 @@ function App() {
 
           {atTop && !intro && <Trail images={PHOTOS} />}
 
-          <HeroFrame scale={heroScale} opacity={heroOp} inner={heroInner} clip={heroClip} frozen={!atTop || intro} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
+          <HeroFrame scale={heroScale} opacity={heroOp} win={heroWin} frozen={!atTop || intro} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
           <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
-            {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clip={exitClip} inner={exitInner} fade={exitFade} blur={exitBlur} />)}
+            {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} />)}
           </motion.div>
 
           <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} mask={nameMask} />
@@ -1772,7 +1796,7 @@ function App() {
               <span className="count">{String(idx + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
               <AnimatePresence mode="wait">
                 <motion.span key={idx} className="title" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                  {w.title} {w.meta && <em>{w.meta}</em>}
+                  {w.title}   {/* the name alone: the client / services line under it muddled the hierarchy */}
                 </motion.span>
               </AnimatePresence>
             </div>

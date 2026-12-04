@@ -98,9 +98,12 @@
 
   /* work */
   .strip { position: absolute; inset: 0; z-index: 2; isolation: isolate; touch-action: pan-y; }
-  .card { position: absolute; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); padding: 0; border: 0; overflow: hidden; background: var(--tile); cursor: pointer; pointer-events: auto; }
+  .card { position: absolute; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); padding: 0; border: 0; overflow: hidden; background: transparent; cursor: pointer; pointer-events: auto; }   /* the tile colour sits on .card-clip */
   .hero-frame { position: absolute; z-index: 2; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); overflow: hidden; background: transparent; pointer-events: none; }
-  .hero-inner { position: absolute; inset: 0; }
+  .hero-clip { position: absolute; inset: 0; overflow: hidden; will-change: transform; }   /* the window: scaled, with the photo counter-scaled inside (app.jsx heroGeo) */
+  .hero-inner { position: absolute; inset: 0; will-change: transform; }
+  .card-clip { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--tile); }   /* each card's window, closed the same way on exit */
+  .card-shade { position: absolute; inset: 0; display: block; background: #000; pointer-events: none; }   /* side cards' darkening (was a brightness filter) */
   .hero-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: scale .9s cubic-bezier(.22,1,.36,1); }
   /* in Work, the centre photo eases in slightly on hover / press: it opens its project (side photos only slide over).
@@ -436,7 +439,7 @@
     .about { min-height: 0; padding-top: 72px; padding-bottom: 56px; }
     .foot-track { height: 150vh; }
     .foot-tag { display: none; }
-    .caption .title em { display: block; margin: 2px 0 0; font-size: var(--fs-ui); opacity: .75; }   /* Work caption: subtitle on its own line, not run on after the title */   /* phones: a plain footer, the word, disciplines and contact only */
+    /* phones: a plain footer, the word, disciplines and contact only */
     .about-grid { gap: 24px; padding-top: 28px; }
     .proj-body { gap: 28px; margin-bottom: 10vh; }
     .proj-hero { margin-bottom: 28px; }
@@ -446,7 +449,8 @@
      starting on a phone. The Work backdrop reaches down under the space the toolbar frees, so no band shows there */
   @media (pointer: coarse) {
     .stage { height: 100svh; overflow: clip visible; }
-    .foot-stage { height: 100svh; }   /* same for the footer: 100dvh resized it when Safari re-showed its toolbar at the page foot, jolting the final state */
+    .foot-stage { height: 100svh; }
+    .nav { mix-blend-mode: normal; }   /* the difference blend made Safari re-blend the nav against everything moving underneath */   /* same for the footer: 100dvh resized it when Safari re-showed its toolbar at the page foot, jolting the final state */
     .work-bg { bottom: calc(-60px - (100lvh - 100svh)); }
   }
   /* the intro (app.jsx, INTRO_S): the corners wait while the name loads, then fade up with the reveal; no scrolling till it's done */
