@@ -1480,10 +1480,18 @@ function App() {
   // in Work: from the photo being full size until the exit starts (the card cursor goes the moment you scroll out).
   // Read from the scroll itself: p stops changing once it reaches 1, so it can't tell when you leave.
   useMotionValueEvent(u, "change", (v) => setInWork(landP(v) > 0.92 && v < LAND_VH + HOLD_VH));
+  const lastP = useRef(0);
   useMotionValueEvent(p, "change", (v) => {
     const top = v < 0.015;
-    if (!top && topRef.current && k.get() < 0.98) { fm.set(1); setFromMorph(true); }
+    if (!top && topRef.current && k.get() < 0.98) { fm.stop(); fm.set(1); setFromMorph(true); }
     if (top && fm.get()) { fm.set(0); setFromMorph(false); }
+    // scrolling back up after opening from the morph: let the morph go, easing the window onto the normal landing path,
+    // so it closes straight to the landing state. It used to shrink to the morph's slit and then reopen at the top.
+    if (fm.get() === 1 && !top && v < lastP.current - 0.001) {
+      animate(fm, 0, { duration: 0.6, ease: [0.4, 0, 0.2, 1] }); animate(k, 1, { duration: 0.6, ease: [0.4, 0, 0.2, 1] });
+      setFromMorph(false);
+    }
+    lastP.current = v;
     topRef.current = top; setAtTop(top);
     if (!top && activeRef.current) { activeRef.current = false; setActive(false); emit(-9999, -9999); }
     if (!top) document.documentElement.removeAttribute("data-hero-hover");
@@ -1514,21 +1522,22 @@ function App() {
   // one scroll value drives both: the window opens (0–65%) while the photo settles 115% → 100% (45–100%)
   const ss = (t) => t * t * (3 - 2 * t);
   const open = useTransform(p, (v) => clamp01(v / 0.86));
-  const heroScale = useTransform([k, fm], ([kk, f]) => (f ? 1 : 0.86 + 0.14 * kk));   // only the cursor morph shrinks it; scrolling never scales the frame
+  const heroScale = useTransform([k, fm], ([kk, f]) => lerp(0.86 + 0.14 * kk, 1, f));   // only the cursor morph shrinks it; scrolling never scales the frame
   // the window: its share of the card (w × h) and corner radius, from the scroll, the cursor morph and the intro
   const heroGeo = (o, kk, f, v) => {
     const s = ss(clamp01(o / 0.65));
     // visible window as a share of the full card; in the intro it grows with the name and opens from a slit
-    const w = lerp(HERO_S, 1, s) * (f ? 1 : lerp(INTRO_S, 1, v));
-    // from the morph the window starts as a closed slit between the lines and opens up: same reveal, no fade-in
-    const h = f ? lerp(0, 1, s) : w * v;
-    return [Math.max(w, 0.002), Math.max(h, 0.002), f ? 10 : 10 / (0.86 + 0.14 * kk)];
+    const w = lerp(HERO_S, 1, s) * lerp(lerp(INTRO_S, 1, v), 1, f);
+    // from the morph (f = 1) the window starts as a closed slit between the lines and opens up: same reveal, no fade-in.
+    // f eases back to 0 when scrolling up, blending onto the normal path
+    const h = lerp(w * v, s, f);
+    return [Math.max(w, 0.002), Math.max(h, 0.002), lerp(10 / (0.86 + 0.14 * kk), 10, f)];
   };
   const heroW = useTransform([open, k, fm, iv], (a) => heroGeo(...a)[0]);
   const heroH = useTransform([open, k, fm, iv], (a) => heroGeo(...a)[1]);
   // the box is scaled, so its radius is divided back out per axis (the same corner the old inset() clip drew)
   const heroR = useTransform([open, k, fm, iv], (a) => { const [w, h, r] = heroGeo(...a); return `${(r / w).toFixed(2)}px / ${(r / h).toFixed(2)}px`; });
-  const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= 0.87 ? 0 : (f ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
+  const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= 0.87 ? 0 : (f > 0.001 ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
   // mask opening: photo starts zoomed in and settles to 1:1 as the frame reaches full size
   const heroInner = useTransform([open, iv], ([o, v]) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))) * lerp(1.12, 1, v));   // in the intro the photo settles as the window opens
   const heroWin = {

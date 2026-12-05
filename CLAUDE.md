@@ -127,3 +127,4 @@ Phones / tablets (the blocks at the end of template.html):
 - Touch: no animated blur on the name fade, the Work UI fade or the strip exit (fade only); `.nav` uses a normal blend instead of difference.
 - Glide veil: images off screen are blanked in the copy (same box, 1px gif), so Safari doesn't decode a whole page of copies (19 → 5 on a project click).
 - Work row caption shows the count and project name only (no client / services line).
+- Scrolling back from a morph-opened window: `fm` is continuous (0..1) in `heroGeo`/`heroScale`. The first upward scroll while `fm` is 1 eases `fm` → 0 and `k` → 1 over 0.6s, so the window blends onto the normal path and closes straight to the landing state (it used to shrink to the slit and reopen at the top). `heroOp` stays 1 while `fm` > 0.
