@@ -137,7 +137,10 @@ function Trail({ images }) {
     if (l.x !== null && Math.hypot(x - l.x, y - l.y) < TRAIL_STEP * k) return;   // the first move drops one at once
     const dx = l.x === null ? 0 : x - l.x, dy = l.y === null ? 0 : y - l.y;
     l.x = x; l.y = y;
-    const src = images[idx.current++ % images.length];
+    // only images already downloaded and decoded: a fresh one would vanish before it arrived (Safari, slow networks)
+    let src = null;
+    for (let n = 0; n < images.length && !src; n++) { const c = images[idx.current++ % images.length]; if (trailReady.has(c)) src = c; }
+    if (!src) return;
     const id = Math.random().toString(36).slice(2);
     setItems((s) => [...s.slice(-14), { id, x, y, src, w: TRAIL_W * k, h: TRAIL_H * k, fx: -dx * 0.25, fy: -dy * 0.25 }]);
     setTimeout(() => setItems((s) => s.filter((it) => it.id !== id)), TRAIL_LIFE);
@@ -149,9 +152,11 @@ function Trail({ images }) {
         {items.map((it) => (
           <motion.img
             key={it.id} src={it.src} alt=""
-            style={{ left: it.x, top: it.y, width: it.w, height: it.h }}
-            initial={reduce ? { opacity: 0, x: "-50%", y: "-50%" } : { opacity: 0, scale: 0.4, x: `calc(-50% + ${it.fx}px)`, y: `calc(-50% + ${it.fy}px)` }}
-            animate={{ opacity: 1, scale: 1, x: "-50%", y: "-50%" }}
+            draggable={false}
+            // centred with margins so the spring animates plain numbers: Safari can't keep calc(-50% + Npx) strings on the GPU
+            style={{ left: it.x, top: it.y, width: it.w, height: it.h, marginLeft: -it.w / 2, marginTop: -it.h / 2 }}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, x: it.fx, y: it.fy }}
+            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] } }}
             transition={{ type: "spring", stiffness: 260, damping: 24, mass: 0.6 }}
           />
@@ -392,15 +397,20 @@ const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({
 const N = WORK.length;
 // landing → Work: the first 69% of the scroll opens the photo to full size (207vh, the pace it always had); the rest is
 // the side cards sliding out, given its own long stretch so they open at the same gentle pace as the photo did (they
-// used to have the last 29vh and shot out). p keeps its old meaning: 0–0.88 the photo, 0.88–1 the cards.
+// used to have the last 29vh and shot out). (Superseded: see landP / W_END / SP0 below.)
 // phones get shorter stretches between sections (Work's hold and close, About's pull-up), same proportions, so a thumb
 // doesn't scroll through screens of near-empty space; read once at load
 const PHONE = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
-const LAND_VH = 300, FRAME_PART = 0.69, HOLD_VH = PHONE ? 35 : 90, EXIT_VH = PHONE ? 110 : 170, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // Work holds, then closes back in before About
-const landP = (u) => { const r = Math.min(1, Math.max(0, u) / LAND_VH); return r < FRAME_PART ? (r / FRAME_PART) * 0.88 : 0.88 + ((r - FRAME_PART) / (1 - FRAME_PART)) * 0.12; };
-const EXIT_OVERLAP = 0.48;   // share of the exit where the window reaches its small size and starts blurring out
-const EXIT_GONE = 0.7;       // the window has fully dissolved by here (eased), well before About's text and portrait reach it
-const ABOUT_PULL_VH = PHONE ? 68 : 105;   // About is pulled up under the pinned stage so its text rises in as the window dissolves and lands just as the stage lets go
+const LAND_VH = 170, HOLD_VH = 10, EXIT_VH = LAND_VH, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // Work holds, then closes back in before About; the exit gets the same scroll length as the entry so both play at one pace
+// one movement, one pace: landing → Work is a single near-linear curve (a touch of ease at both ends), with every part
+// on it overlapping — the window grows while the row already slides out from behind it and the backdrop fades in
+const pace = (r) => 0.75 * r + 0.25 * (0.5 - 0.5 * Math.cos(Math.PI * r));   // the one curve both the entry and the exit run on
+const landP = (u) => pace(Math.min(1, Math.max(0, u) / LAND_VH));
+const W_END = 0.62, SP0 = 0.15;   // the window is full at 62%; the row starts opening at 15% and lands at 100%
+// the exit mirrors the entry on the same curve and length: the row folds in over 0–0.85 while the window, from 0.3,
+// closes at the entry's pace, zooming back in and dissolving over the last stretch as About rises. All overlapping.
+const X_FOLD = 0.85, X_SHRINK = 0.3, X_FADE = 0.62;
+const ABOUT_PULL_VH = 85;   // About is pulled up under the pinned stage so its text rises in as the window dissolves and lands just as the stage lets go
 const wrapD = (d) => ((((d + N / 2) % N) + N) % N) - N / 2;              // shortest way round the loop
 const mod = (v) => (((Math.round(v)) % N) + N) % N;
 
@@ -451,6 +461,8 @@ function whenQuiet(f) {
   setTimeout(tryRun, 120);
 }
 // after load, in idle time: each Work cover decoded (so cards don't stall as the row opens) and its backdrop built
+// the trail's 900px copies come first: they're needed the moment the cursor moves on the landing
+const trailReady = new Set();
 if (typeof window !== "undefined") addEventListener("load", () => {
   const idle = whenQuiet;
   let k = 0;
@@ -463,14 +475,14 @@ function WorkBgImg({ src }) {
   return soft ? <img className="soft" src={soft} alt="" /> : <img src={src} alt="" />;
 }
 
-function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR, inner, fade }) {
+function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR, inner, fade, centreOff }) {
   // fan out from behind the centre over the whole stretch the scroll gives it (nearest pair first, the next pairs a
   // beat later, all landing together), so they open at the same unhurried pace as the photo before them
-  const fan = (sp, d) => { const o = (Math.min(Math.abs(d), 3) - 1) * 0.1, t = clamp01((sp - o) / (1 - o)); return t * t * (3 - 2 * t); };
+  const fan = (sp, d) => { const o = (Math.min(Math.abs(d), 3) - 1) * 0.1, t = clamp01((sp - o) / (1 - o)); return t; };   // linear: the scroll curve itself carries the ease, so the row moves at the window's pace
   const x = useTransform([pos, spread], ([po, sp]) => { const d = wrapD(i - po); return offsetFor(d, dims) * fan(sp, d); });
-  const sc = useTransform([base, pos, spread], ([b, po, sp]) => b * (1 - smooth(wrapD(i - po)) * (1 - SIDE) * fan(sp, wrapD(i - po))));
+  const sc = useTransform([base, pos], ([b, po]) => b * (1 - smooth(wrapD(i - po)) * (1 - SIDE)));   // side tiles are their final size from the start: they slide out from behind the window, never shrink on the way
   // solid cards: further ones stay hidden until they've slid clear; side cards dim with darkness, not transparency
-  const op = useTransform([pos, spread, fade], ([po, sp, f]) => { const d = wrapD(i - po); return (Math.abs(d) < 1.5 || fan(sp, d) > 0.85 ? 1 : 0) * f; });   // never translucent while browsing: fully on or fully off (hidden behind its neighbour); fades only on the way out
+  const op = useTransform([pos, spread, fade, centreOff], ([po, sp, f, co]) => { const d = wrapD(i - po); if (co && Math.abs(d) < 0.5) return 0; return (Math.abs(d) < 1.5 || fan(sp, d) > 0.85 ? 1 : 0) * f; });   // never translucent while browsing: fully on or fully off (hidden behind its neighbour); fades only on the way out
   // side cards darken with a black veil, not a brightness filter (the same look; a filter made Safari repaint the photo)
   const shade = useTransform(pos, (po) => smooth(wrapD(i - po)) * 0.45);
   const imgScale = useTransform([inner, clipW], ([n, cw]) => n / cw);   // counter-scaled inside the closing window
@@ -524,7 +536,10 @@ function CardCursor() {
         lock = null;
       }
       const card = target?.closest?.('.stage[data-home="true"] .card');
-      const empty = !card && target?.closest?.('.stage[data-home="true"]') && !target.closest("button, a, .work-ui");
+      // never over (or within a disc's reach of) the Work caption: the arrow would sit on the project's name
+      const cap = document.querySelector(".work-ui .caption"), cr = cap && cap.getBoundingClientRect(), PAD = 44;
+      const nearCap = cr && cr.width && x > cr.left - PAD && x < cr.right + PAD && y > cr.top - PAD && y < cr.bottom + PAD && +getComputedStyle(cap.parentElement).opacity > 0.05;
+      const empty = !card && !nearCap && target?.closest?.('.stage[data-home="true"]') && !target.closest("button, a, .work-ui");
       setA(empty ? (y < innerHeight / 2 ? "up" : "down") : null);
       if (!card) return set(null);
       if (card.dataset.centre === "true") return set("VIEW");
@@ -798,6 +813,7 @@ function navigate(path, target = null, index = null, push = true) {
 // the photo the new page lands on, decoded before the swap: otherwise the flying photo lands on an empty tile, which
 // then pops in (the blink when going Next / Previous)
 const decodeImg = (src) => { const im = new Image(); im.src = src; return im.decode().catch(() => {}); };
+if (typeof window !== "undefined") TILES.forEach((src) => decodeImg(src).then(() => trailReady.add(src)));   // decodeImg never rejects
 function landingPhoto(path, index) {
   const m = path.match(/^\/work\/([^/]+)\/?$/), q = m && WORK.find((w) => w.slug === m[1]);
   if (q) return q.layout === "photography" ? q.photos[0].tile : (q.body && q.body.length && leadOf(q.body[0])) || q.src;
@@ -1455,24 +1471,24 @@ function App() {
   const pos = useSpring(posTarget, { stiffness: 220, damping: 32, mass: 0.6 });
   // exit (0 → 1 after the hold): the entrance in reverse — caption blurs out, side cards tuck back behind the centre,
   // the mask closes to the small window while the photo zooms back to 115%, then the window blurs away for About
-  const q = useTransform(u, (v) => clamp01((v - LAND_VH - HOLD_VH) / EXIT_VH));
+  const q = useTransform(u, (v) => pace(clamp01((v - LAND_VH - HOLD_VH) / EXIT_VH)));
   const ss0 = (t) => t * t * (3 - 2 * t);
   const seg = (v, a, b) => ss0(clamp01((v - a) / (b - a)));
   const ss2 = (t) => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases in and out with no felt start or stop
   const seg2 = (v, a, b) => ss2(clamp01((v - a) / (b - a)));
-  const spread = useTransform([p, q], ([v, e]) => Math.min(clamp01((v - 0.88) / 0.12), 1 - seg(e, 0.05, 0.3)));   // previews slide out only once the frame is full, and back in first on exit
+  const spread = useTransform([p, q], ([v, e]) => Math.min(clamp01((v - SP0) / (1 - SP0)), 1 - clamp01(e / X_FOLD)));   // linear both ways: the curve (pace) carries the ease
   // on exit each card's window closes to the small landing window, then keeps shrinking gently while it blurs away and
   // About rises underneath: done like the landing window, a scaled rounded box with the photo counter-scaled inside
   const exitGeo = (e) => {
-    const c = seg(e, 0.22, EXIT_OVERLAP + 0.03), d = seg2(e, EXIT_OVERLAP - 0.04, 0.92);
-    return c <= 0 ? [1, 0] : [Math.max(0.002, lerp(1, HERO_S, c) - (HERO_S - 0.3) * d), c];
+    const c = clamp01((e - X_SHRINK) / (1 - X_SHRINK));   // one steady close, past the landing size, as it dissolves
+    return c <= 0 ? [1, 0] : [Math.max(0.002, lerp(1, 0.3, c)), c];
   };
   const exitW = useTransform(q, (e) => exitGeo(e)[0]);
-  const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, 0.22, EXIT_OVERLAP + 0.03)));
-  const exitFade = useTransform(q, (e) => 1 - seg2(e, EXIT_OVERLAP - 0.08, EXIT_GONE));
+  const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, X_SHRINK, 0.85)));
+  const exitFade = useTransform(q, (e) => 1 - seg2(e, X_FADE, 0.97));
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = useTransform(q, (e) => { const b = TOUCH ? 0 : seg2(e, EXIT_OVERLAP - 0.12, EXIT_GONE) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
-  const uiOut = useTransform(q, (e) => seg(e, 0, 0.18));
+  const stripBlur = useTransform(q, (e) => { const b = TOUCH ? 0 : seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
+  const uiOut = useTransform(q, (e) => seg(e, 0, 0.12));
   const [dims, setDims] = useState(() => calcDims());
   const dimsRef = useRef(dims); dimsRef.current = dims;
   useEffect(() => { const r = () => setDims(calcDims()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
@@ -1514,18 +1530,18 @@ function App() {
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); };
   }, []);
   const nameScale = useTransform([k, iv], ([kk, v]) => lerp(1, dimsRef.current.nameIdle, kk) * lerp(INTRO_S, 1, v));   // scroll never moves or resizes the name
-  const cardScaleRaw = useTransform(p, [0, 0.86], [HERO_S, 1]);
+  const cardScaleRaw = useTransform(p, [0, W_END], [HERO_S, 1]);
   // push each line clear of the frame; divided by the name's own scale because the lines live inside it
   const lineShift = useTransform([nameScale, k, iv], ([ns, kk, v]) => (kk * v * (HERO_S * dimsRef.current.ch / 2 + dimsRef.current.margin)) / ns);
   const topY = useTransform(lineShift, (v) => -v);
   const botY = lineShift;
   // one scroll value drives both: the window opens (0–65%) while the photo settles 115% → 100% (45–100%)
   const ss = (t) => t * t * (3 - 2 * t);
-  const open = useTransform(p, (v) => clamp01(v / 0.86));
+  const open = useTransform(p, (v) => clamp01(v / W_END));
   const heroScale = useTransform([k, fm], ([kk, f]) => lerp(0.86 + 0.14 * kk, 1, f));   // only the cursor morph shrinks it; scrolling never scales the frame
   // the window: its share of the card (w × h) and corner radius, from the scroll, the cursor morph and the intro
   const heroGeo = (o, kk, f, v) => {
-    const s = ss(clamp01(o / 0.65));
+    const s = clamp01(o);   // linear in scroll: the whole move shares one curve (landP)
     // visible window as a share of the full card; in the intro it grows with the name and opens from a slit
     const w = lerp(HERO_S, 1, s) * lerp(lerp(INTRO_S, 1, v), 1, f);
     // from the morph (f = 1) the window starts as a closed slit between the lines and opens up: same reveal, no fade-in.
@@ -1537,14 +1553,15 @@ function App() {
   const heroH = useTransform([open, k, fm, iv], (a) => heroGeo(...a)[1]);
   // the box is scaled, so its radius is divided back out per axis (the same corner the old inset() clip drew)
   const heroR = useTransform([open, k, fm, iv], (a) => { const [w, h, r] = heroGeo(...a); return `${(r / w).toFixed(2)}px / ${(r / h).toFixed(2)}px`; });
-  const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= 0.87 ? 0 : (f > 0.001 ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
+  const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= W_END + 0.005 ? 0 : (f > 0.001 ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
   // mask opening: photo starts zoomed in and settles to 1:1 as the frame reaches full size
   const heroInner = useTransform([open, iv], ([o, v]) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))) * lerp(1.12, 1, v));   // in the intro the photo settles as the window opens
   const heroWin = {
     sx: heroW, sy: heroH, r: heroR,
     ix: useTransform([heroInner, heroW], ([i, w]) => i / w), iy: useTransform([heroInner, heroH], ([i, h]) => i / h),   // counter-scale: the photo keeps its size
   };
-  const stripOp = useTransform(p, (v) => (v >= 0.87 ? 1 : 0));   // swaps in exactly under the full-size frame, same photo
+  const stripOp = useTransform(p, (v) => (v >= SP0 ? 1 : 0));   // the row is on early (under the frame), its centre card waits for the swap
+  const centreOff = useTransform(p, (v) => (v < W_END + 0.005 ? 1 : 0));   // swaps in exactly under the full-size frame, same photo
   // name clears quickly as the frame starts to grow: eased fade with a light blur
   const nameFade = useTransform(p, (v) => { const t = clamp01((v - 0.06) / 0.2); return t * t * (3 - 2 * t); });
   const nameOp = useTransform(nameFade, (f) => 1 - f);
@@ -1553,10 +1570,10 @@ function App() {
   const tagOp = useTransform([p, introUI], ([v, u]) => clamp01(1 - v / 0.12) * u);
   const cuePE = useTransform(tagOp, (v) => (v > 0.2 ? "auto" : "none"));
   const cardScale = cardScaleRaw;
-  const cardRadius = useTransform(p, [0, 0.88], [10, 14]);
+  const cardRadius = useTransform(p, [0, W_END], [10, 14]);
   // the card window's corner: the card's own radius, then the closing window's, divided back out of its scale
   const exitR = useTransform([q, cardRadius], ([e, r]) => { const [w, c] = exitGeo(e); return `${((c > 0 ? lerp(14, 10, c) : r) / w).toFixed(2)}px`; });
-  const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - 0.55) / 0.35) * (1 - seg2(e, 0.2, 0.84)));   // the blurred backdrop melts out on the same long curve
+  const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - SP0) / 0.6) * (1 - clamp01((e - 0.25) / 0.6)));   // the blurred backdrop melts out on the same long curve
   const uiOp = useTransform([p, uiOut], ([v, o]) => clamp01((v - 0.86) / 0.11) * (1 - o));
   const uiY = useTransform([p, uiOut], ([v, o]) => lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10);
   const uiBlur = useTransform(uiOut, (o) => (TOUCH || o < 0.01 ? "none" : `blur(${(o * 10).toFixed(2)}px)`));
@@ -1740,6 +1757,43 @@ function App() {
     addEventListener("keydown", key); return () => removeEventListener("keydown", key);
   }, [inWork]);
 
+  // never rest halfway through a transition: when scrolling stops (and no finger is down) between the landing and
+  // Work, or between Work and About, the page glides on to the end it was heading for (or back, if it was scrolling
+  // up). A new touch or wheel takes over at once. Work itself (the hold) and everything else is left alone.
+  useEffect(() => {
+    let timer = 0, touching = false, lastY = scrollY, dir = 0, snapping = false;
+    const geo = () => {
+      const el = track.current; if (!el) return null;
+      const range = el.offsetHeight - innerHeight; if (range <= 0) return null;
+      const uOf = (y) => ((y - el.offsetTop) / range) * (TRACK_VH - 100), yOf = (uu) => el.offsetTop + (uu / (TRACK_VH - 100)) * range;
+      const a = document.getElementById("about"), aboutY = a ? a.getBoundingClientRect().top + scrollY : yOf(TRACK_VH - 100);
+      return { uOf, yOf, aboutY };
+    };
+    const check = () => {
+      if (touching || snapping || introRef.current || document.documentElement.classList.contains("menu-open")) return;
+      const g = geo(); if (!g || !dir) return;
+      const now = g.uOf(scrollY), exitTo = Math.min(TRACK_VH - 100, g.uOf(g.aboutY)), EDGE = 1.5;
+      let to = null;
+      if (now > EDGE && now < LAND_VH - EDGE) to = dir > 0 ? g.yOf(LAND_VH) : g.yOf(0);
+      // past Work (cushion included): any real move down carries on to About, a move up (or a tiny nudge) settles back in Work
+      else if (now > LAND_VH + EDGE && now < exitTo - EDGE) to = dir > 0 && now > LAND_VH + 4 ? g.aboutY : g.yOf(LAND_VH);
+      if (to == null) return;
+      snapping = true;
+      const done = () => { snapping = false; lastY = scrollY; };
+      if (lenis) lenis.scrollTo(to, { duration: GLIDE_S * 0.7, easing: glideEase, onComplete: done });
+      else { scrollTo({ top: to, behavior: "smooth" }); setTimeout(done, 900); }
+    };
+    const onScroll = () => {
+      const y = scrollY; if (!snapping && Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY); lastY = y;
+      clearTimeout(timer); timer = setTimeout(check, TOUCH ? 140 : 180);
+    };
+    const cancel = () => { if (snapping) { snapping = false; lenis?.stop(); lenis?.start(); } };   // the visitor takes over
+    const tStart = () => { touching = true; cancel(); }, tEnd = () => { touching = false; clearTimeout(timer); timer = setTimeout(check, 140); };
+    const wheel = () => cancel();
+    addEventListener("scroll", onScroll, { passive: true }); addEventListener("touchstart", tStart, { passive: true });
+    addEventListener("touchend", tEnd, { passive: true }); addEventListener("touchcancel", tEnd, { passive: true }); addEventListener("wheel", wheel, { passive: true });
+    return () => { clearTimeout(timer); removeEventListener("scroll", onScroll); removeEventListener("touchstart", tStart); removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd); removeEventListener("wheel", wheel); };
+  }, []);
   const toY = (frac) => (e) => { e.preventDefault(); scrollToVh(frac ? LAND_VH : 0); };
   const toContact = (e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); };
   const toAbout = (e) => { e.preventDefault(); const a = document.getElementById("about"); if (a) smoothTo(a); };
@@ -1781,12 +1835,12 @@ function App() {
             </AnimatePresence>
           </motion.div>
 
-          {atTop && !intro && <Trail images={PHOTOS} />}
+          {atTop && !intro && <Trail images={TILES} />}
 
           <HeroFrame scale={heroScale} opacity={heroOp} win={heroWin} frozen={!atTop || intro} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
           <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
-            {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} />)}
+            {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} centreOff={centreOff} />)}
           </motion.div>
 
           <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} mask={nameMask} />
@@ -1803,6 +1857,9 @@ function App() {
             </button>
             <div className="caption" aria-live="polite">
               <span className="count">{String(idx + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
+              <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
+                <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
+                  onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
               <AnimatePresence mode="wait">
                 <motion.span key={idx} className="title" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
                   {w.title}   {/* the name alone: the client / services line under it muddled the hierarchy */}

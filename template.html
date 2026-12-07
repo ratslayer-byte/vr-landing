@@ -99,7 +99,7 @@
   /* work */
   .strip { position: absolute; inset: 0; z-index: 2; isolation: isolate; touch-action: pan-y; }
   .card { position: absolute; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); padding: 0; border: 0; overflow: hidden; background: transparent; cursor: pointer; pointer-events: auto; }   /* the tile colour sits on .card-clip */
-  .hero-frame { position: absolute; z-index: 2; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); overflow: hidden; background: transparent; pointer-events: none; }
+  .hero-frame { position: absolute; z-index: 3; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); overflow: hidden; background: transparent; pointer-events: none; }
   .hero-clip { position: absolute; inset: 0; overflow: hidden; will-change: transform; }   /* the window: scaled, with the photo counter-scaled inside (app.jsx heroGeo) */
   .hero-inner { position: absolute; inset: 0; will-change: transform; }
   .card-clip { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--tile); }   /* each card's window, closed the same way on exit */
@@ -141,6 +141,14 @@
   .work-bg img.soft { filter: blur(40px) saturate(1.2) brightness(var(--bg-bright)); transform: scale(1.15); }
   .work-bg-pic { will-change: opacity; }
   .work-ui { position: absolute; z-index: 4; left: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); margin-left: calc(var(--cw) / -2); bottom: max(3vh, calc(50% - var(--cw) / 3 - 92px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  /* progress line under the count: one hairline segment per project, the current one lit */
+  .pips { display: flex; gap: 0; width: 96px; margin: -4px 0 -2px; }
+  /* each segment is a tall, invisible hit area (easy to tap) around a hairline */
+  .pips button { flex: 1; height: 18px; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; display: flex; align-items: center; -webkit-tap-highlight-color: transparent; }
+  .pips i { display: block; width: 100%; height: 1.5px; border-radius: 1px; background: currentColor; opacity: .25; transition: opacity .35s cubic-bezier(.23,1,.32,1); }
+  .pips button.on i { opacity: 1; }
+  @media (hover: hover) { .pips button:not(.on):hover i { opacity: .55; } }
+  .pips button:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; border-radius: 2px; }
   .caption { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: var(--fs-body); }
   .about { position: relative; z-index: 1; min-height: 100vh; background: transparent; color: var(--fg); display: flex; align-items: center; padding: 14vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2); box-sizing: border-box; }
   .about-inner { max-width: 1100px; margin: 0 auto; }
