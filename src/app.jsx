@@ -469,8 +469,8 @@ const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({
 // projects that live in the code, not in Sanity: Cursair's page embeds its interactive story (cursair/, copied to
 // dist/cursair by build.js). On the public site the phone parts play as demos; on a Mac running PhoneDraw they pair for real.
 WORK.push({
-  src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair", heroName: "Curs-air",   // heroName: how the title spells it
-  headline: "point without touching.", year: "2026",
+  src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair", heroName: "Cursair", sep: ".",   // heroName: how the title spells it; sep: what joins it to the headline
+  headline: "Point without touching.", year: "2026",
   roles: ["Product design", "UI/UX design", "Motion", "Engineering"], services: ["UI/UX design", "Motion", "Digital experiences"],
   description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Cursair, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.",
   meta: "Cursair — Product design", body: [], embed: "/cursair/index.html?embed",
@@ -1112,7 +1112,7 @@ function ProjectPage({ p }) {
       <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); }} />
       <header className="proj-head">
         <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
-        <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>,<br />{p.headline}</> : null}</motion.h1>
+        <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>{p.sep ?? ","}<br />{p.headline}</> : null}</motion.h1>
         {p.description && <motion.div className="proj-desc" {...rise(2)}><Description text={p.description} /></motion.div>}
         {p.services?.length > 0 && <motion.ul className="proj-services" aria-label="Services" {...rise(2.5)}>{p.services.map((x) => <li key={x}>{x}</li>)}</motion.ul>}
       </header>
@@ -1878,16 +1878,19 @@ function App() {
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
   // repeat can land on the gap (which used to glide off to the landing / About) or on the centre card (which opened
-  // it). Within 1.2s of the last pick, any click on that same side of the screen takes another step the same way.
+  // it). Within 1.2s of the last pick, any click on that same side of the screen takes another step the same way —
+  // but only while the row is still sliding. Once it has come to rest, a click does what the cursor says: the View
+  // card opens (RV: "when I click it goes to the next one instead", with the projects standing still).
   const lastPick = useRef(null), lastDown = useRef({ x: -1e4, y: -1e4 });
+  const sliding = () => Math.abs(pos.get() - posTarget.get()) > 0.08;
   const repeatPick = (e) => {
     const l = lastPick.current;
-    if (!l || performance.now() - l.t > 1200 || Math.sign(e.clientX - innerWidth / 2) !== l.d) return false;
+    if (!l || !sliding() || performance.now() - l.t > 1200 || Math.sign(e.clientX - innerWidth / 2) !== l.d) return false;
     l.t = performance.now(); go(l.d); return true;
   };
   const pick = (i) => {
     const d = Math.round(wrapD(i - posTarget.get()));
-    const l = lastPick.current, near = l && performance.now() - l.t < 1200 && Math.sign(lastDown.current.x - innerWidth / 2) === l.d;
+    const l = lastPick.current, near = l && sliding() && performance.now() - l.t < 1200 && Math.sign(lastDown.current.x - innerWidth / 2) === l.d;
     if (inWorkRef.current && near) { l.t = performance.now(); go(l.d); return; }
     if (d !== 0 && inWorkRef.current) lastPick.current = { t: performance.now(), d: Math.sign(d) };
     if (d === 0 && inWorkRef.current) openProject(WORK[i], document.querySelector(`.card[data-i="${i}"]`));   // the centre card opens into its project page
@@ -1901,12 +1904,21 @@ function App() {
 
   // sideways wheel / trackpad swipe moves the row; vertical scroll is left alone for the page
   useEffect(() => {
-    let t, start = null, acc = 0;
+    // one axis per gesture (RV: "the projects are drifting"): a trackpad's up/down swipe carries a little sideways
+    // movement, and its fading tail is often all sideways, which nudged the row off centre and back. A gesture is
+    // sideways only if it starts clearly sideways, and the row doesn't move until it has travelled 12px that way.
+    let t, start = null, acc = 0, axis = null, lastT = 0, travel = 0;
     const wheel = (e) => {
       if (!inWorkRef.current) return;
-      const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
-      if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY) || Math.abs(dx) < 0.5) return;
+      const now = performance.now();
+      if (now - lastT > 180) { axis = null; travel = 0; }
+      lastT = now;
+      const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0), dy = e.shiftKey ? 0 : e.deltaY;
+      if (axis === null && Math.abs(dx) + Math.abs(dy) >= 1) axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
+      if (axis !== "x" || Math.abs(dx) < 0.5) return;
       e.preventDefault();
+      travel += dx;
+      if (Math.abs(travel) < 12) return;
       if (start === null) { start = Math.round(posTarget.get()); acc = 0; }
       acc += dx / step();
       posTarget.set(start + Math.max(-1.15, Math.min(1.15, acc)));        // row follows the swipe live
