@@ -1260,7 +1260,7 @@ function EmbedStory({ src, title }) {
   return (
     <motion.section className="proj-embed" style={{ height: h }} initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
-      <iframe ref={ref} src={src} title={title} />
+      <iframe ref={ref} src={src} aria-label={title} />
     </motion.section>
   );
 }

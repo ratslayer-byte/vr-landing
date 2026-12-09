@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F2F2F7">
+<title>Cursair</title>
+<style>
+  :root {
+    --bg: #F2F2F7; --card: #FFFFFF; --fill: #F5F5F7; --text: #1d1d1f; --soft: #6E6E73; --muted: #8E8E93; --line: #ECECEF;
+    --green: #00963A; --ok: #34C759; --warn: #FF9F0A; --bad: #FF3B30;
+    --expo: cubic-bezier(.19, 1, .22, 1); --in: cubic-bezier(.55, 0, .8, .3); --spring: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; overscroll-behavior: none;
+    font: 14px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; touch-action: none; position: fixed; inset: 0; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  #app { position: absolute; inset: 0; display: grid; place-items: center;
+    padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px); }
+
+  /* one card: the whole card is the pad */
+  #pad { position: relative; border-radius: 24px; background: var(--card); box-shadow: 0 0 0 .5px rgba(0,0,0,.08); overflow: hidden; touch-action: none;
+    transition: background .4s; }
+  body.point #pad, body.aim #pad { background: #F6FBF8; }
+  body.trackpad #pad { background: #F6F7FB; }
+  body.point #pad.held, body.aim #pad.held { background: #E4F4EA; }
+  body.trackpad #pad.held { background: #EBEEF6; }
+  #trail { position: absolute; inset: 0; width: 100%; height: 100%; }
+  body.trackpad #trail, body.point #trail, body.aim #trail { opacity: 0; }
+
+  .pill { position: absolute; left: 12px; top: 12px; z-index: 3; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px;
+    border-radius: 15px; background: var(--fill); font-size: 13px; font-weight: 500; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--bad); flex: none; transition: background .3s; }
+  .dot.ok { background: var(--ok); } .dot.mid { background: var(--warn); }
+
+  /* what the pad does right now, in the middle */
+  #hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+    padding: 0 24px 40px; pointer-events: none; transition: opacity .35s, filter .35s; }
+  #hint b { font-size: 17px; font-weight: 600; color: var(--muted); transition: color .3s; }
+  #hint span { font-size: 13px; color: var(--muted); }
+  body.point #hint b, body.aim #hint b { color: #0b5d2a; } body.trackpad #hint b { color: #2B3A5C; }
+  #hint.off { opacity: 0; filter: blur(4px); }
+
+  /* while choosing a pen, everything else softens */
+  #veil { position: absolute; inset: 0; z-index: 4; background: rgba(242,242,247,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+  #veil.on { opacity: 1; pointer-events: auto; transition: opacity .3s ease; }
+
+  /* one bar, no tabs: it shows only what this screen needs, and folds away when nothing is needed */
+  #bar { position: absolute; z-index: 5; left: 50%; bottom: 12px; display: flex; padding: 4px; border-radius: 22px; background: var(--fill);
+    transform-origin: 50% 100%; transform: translate(-50%, 0) scale(1); opacity: 1;
+    transition: transform .46s var(--expo), opacity .25s ease; }
+  body.trackpad #bar { transform: translate(-50%, 8px) scale(.6); opacity: 0; pointer-events: none; transition: transform .2s var(--in), opacity .15s ease; }
+  .opts { display: flex; align-items: center; gap: 2px; overflow: hidden; white-space: nowrap; max-width: 0; opacity: 0;
+    transition: max-width .2s var(--in), opacity .12s ease; }
+  .opts.on { max-width: 340px; opacity: 1; transition: max-width .46s var(--expo), opacity .25s ease .08s; }
+  .chip { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; border: 0; border-radius: 18px; background: #FFFFFF;
+    font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: background .2s; }
+  .chip.open { background: #E5E5EA; }
+  .chip i { width: 16px; height: 16px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+  .ib { width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent; display: grid; place-items: center; }
+  .ib:active { background: #E5E5EA; }
+  .ib svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .sens { display: flex; align-items: center; gap: 10px; padding-left: 12px; font-size: 12.5px; font-weight: 500; color: var(--soft); }
+  .slider { display: inline-flex; flex-direction: column; width: 120px; }
+  .slider input { width: 120px; margin: 0; accent-color: var(--green); }
+  .ticks { display: flex; justify-content: space-between; padding: 0 6px; margin-top: 3px; }
+  .ticks i { width: 3px; height: 3px; border-radius: 2px; background: #C7C7CC; }
+  .ctr { height: 36px; border: 0; padding: 0 16px; margin-left: 8px; border-radius: 18px; background: #FFFFFF; color: var(--green); font-size: 13px; font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  /* the pen picker grows out of the tool chip, and shrinks back into it */
+  #picker { position: absolute; left: 62px; bottom: calc(100% + 12px); width: 300px; padding: 12px 14px 14px; border-radius: 22px; background: #FFFFFF;
+    box-shadow: 0 16px 40px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.08); transform-origin: 50% 100%;
+    opacity: 0; transform: translate(-50%, 8px) scale(.25); filter: blur(4px); pointer-events: none;
+    transition: transform .18s var(--in), opacity .16s ease, filter .16s ease; }
+  #picker.on { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); pointer-events: auto;
+    transition: transform .46s var(--expo), opacity .22s ease, filter .3s ease; }
+  #picker::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+    background: #FFFFFF; box-shadow: 1px 1px 0 .5px rgba(0,0,0,.06); }
+  .tools { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .tool { width: 50px; height: 84px; border: 0; border-radius: 14px; padding: 8px 0 7px; background: transparent; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between; opacity: .42; transition: opacity .25s ease; }
+  .tool svg { width: 26px; height: 50px; overflow: visible; transition: filter .25s ease; }
+  .tool span { font-size: 11px; font-weight: 500; color: var(--muted); transition: color .2s; }
+  /* the chosen tool's own silhouette lights up */
+  .tool.on { opacity: 1; }
+  .tool.on svg { filter: drop-shadow(1.4px 0 0 var(--green)) drop-shadow(-1.4px 0 0 var(--green)) drop-shadow(0 1.4px 0 var(--green)) drop-shadow(0 -1.4px 0 var(--green)) drop-shadow(0 0 6px rgba(0,150,58,.35)); }
+  .tool.on span { color: var(--green); font-weight: 600; }
+  .swatches { display: flex; justify-content: space-between; margin-top: 12px; }
+  .sw { width: 32px; height: 32px; border-radius: 16px; border: 0; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); transition: box-shadow .2s; }
+  .sw.on { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--green); }
+
+  /* aim guide: point it straight, then learn Center */
+  #guide { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 16px; background: var(--card); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  #guide.on { opacity: 1; pointer-events: auto; transition: opacity .35s ease; }
+  .level { position: relative; width: 150px; height: 150px; border-radius: 75px; background: var(--fill); box-shadow: inset 0 0 0 1px #ECECF0; flex: none; transition: background .4s; }
+  .level::before, .level::after { content: ""; position: absolute; background: #E2E2E8; }
+  .level::before { left: 50%; top: 14px; bottom: 14px; width: 1px; } .level::after { top: 50%; left: 14px; right: 14px; height: 1px; }
+  .ring { position: absolute; left: 53px; top: 53px; width: 44px; height: 44px; border-radius: 22px; border: 3px solid var(--ok); background: rgba(52,199,89,.06); }
+  .bubble { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 12px; background: var(--warn);
+    box-shadow: 0 4px 12px rgba(255,159,10,.4), inset 0 0 0 3px rgba(255,255,255,.55); transition: background .3s; }
+  #guide.ready .level { background: #F1FAF4; }
+  #guide.ready .bubble { background: var(--ok); box-shadow: 0 4px 12px rgba(52,199,89,.4), inset 0 0 0 3px rgba(255,255,255,.55);
+    transition: left .5s var(--spring), top .5s var(--spring), background .3s; }
+  #guide h2 { margin: 14px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+  #guide p { margin: 6px 0 0; max-width: 420px; font-size: 13.5px; color: var(--soft); }
+  #guide p em { display: block; margin-top: 2px; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #guide p b { color: var(--text); font-weight: 600; }
+  .row { display: flex; gap: 12px; margin-top: 16px; }
+  .btn { height: 34px; border: 0; padding: 0 22px; border-radius: 17px; background: var(--green); color: #FFFFFF; font-size: 13.5px; font-weight: 600; }
+  .btn.soft { background: var(--fill); color: var(--green); display: flex; align-items: center; gap: 7px; padding: 0 18px 0 14px; }
+  .btn.soft svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #guide .ready-only { display: none; } #guide.ready .ready-only { display: flex; } #guide.ready .aim-only { display: none; }
+  #guide p.ready-only { display: none; } #guide.ready p.ready-only { display: block; }
+
+  /* motion permission (iPhone asks once) */
+  #perm { position: absolute; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(242,242,247,.9);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); text-align: center; padding: 24px; }
+  #perm.show { display: grid; }
+  #perm h2 { margin: 0; font-size: 20px; font-weight: 600; } #perm p { margin: 6px auto 16px; max-width: 320px; color: var(--soft); font-size: 13.5px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; } }
+</style>
+</head>
+<body class="draw">
+<div id="app">
+  <div id="pad">
+    <canvas id="trail"></canvas>
+    <div class="pill"><span id="dot" class="dot"></span><span id="st">Connecting…</span></div>
+    <div id="hint"><b id="hintT">Draw with your finger</b><span id="hintS">Watch it appear on your Mac’s canvas</span></div>
+    <div id="veil"></div>
+
+    <div id="bar">
+      <div id="picker" role="dialog" aria-label="Pen and colour">
+        <div class="tools">
+          <button class="tool" data-k="pen" aria-label="Pen"><svg viewBox="0 4 40 80" aria-hidden="true"><path d="M9 44 L20 8 L31 44 Z" fill="#F4F4F6" stroke="#D1D1D6"/><path class="tip" d="M17.2 17 L20 8 L22.8 17 Z" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="9" y="44" width="22" height="40" fill="#FFFFFF" stroke="#D1D1D6"/><rect class="tip" x="9" y="62" width="22" height="6" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg><span>Pen</span></button>
+          <button class="tool" data-k="marker" aria-label="Marker"><svg viewBox="0 4 40 80" aria-hidden="true"><path d="M9 44 L11 26 L29 18 L31 44 Z" fill="#F4F4F6" stroke="#D1D1D6"/><path class="tip" d="M11 26 L29 18 L29 24 L11 31 Z" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="9" y="44" width="22" height="40" fill="#FFFFFF" stroke="#D1D1D6"/><rect class="tip" x="9" y="62" width="22" height="6" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg><span>Marker</span></button>
+          <button class="tool on" data-k="chalk" aria-label="Chalk"><svg viewBox="0 4 40 80" aria-hidden="true"><rect class="tip" x="11" y="14" width="18" height="70" rx="6" stroke="rgba(0,0,0,.22)" stroke-width=".8"/><path d="M14 22h3M22 30h3M15 38h4" stroke="rgba(0,0,0,.18)" stroke-width="1.2" stroke-linecap="round"/><rect x="9" y="52" width="22" height="32" fill="#FFFFFF" stroke="#D1D1D6"/></svg><span>Chalk</span></button>
+          <button class="tool" data-k="brush" aria-label="Brush"><svg viewBox="0 4 40 80" aria-hidden="true"><path class="tip" d="M13 32 C13 20 20 9 20 6 C20 9 27 20 27 32 Z" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="12" y="32" width="16" height="14" rx="2" fill="#C7C7CC"/><rect x="9" y="46" width="22" height="38" fill="#FFFFFF" stroke="#D1D1D6"/><rect class="tip" x="9" y="62" width="22" height="6" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg><span>Brush</span></button>
+          <button class="tool" data-k="eraser" aria-label="Eraser"><svg viewBox="0 4 40 80" aria-hidden="true"><rect x="9" y="22" width="22" height="26" rx="6" fill="#FFC9D3" stroke="rgba(0,0,0,.15)" stroke-width=".8"/><rect x="9" y="44" width="22" height="40" fill="#FFFFFF" stroke="#D1D1D6"/></svg><span>Eraser</span></button>
+        </div>
+        <div class="swatches">
+          <button class="sw on" data-c="#FFFFFF" style="background:#FFFFFF" aria-label="White"></button>
+          <button class="sw" data-c="#FFE53B" style="background:#FFE53B" aria-label="Yellow"></button>
+          <button class="sw" data-c="#F0453A" style="background:#F0453A" aria-label="Red"></button>
+          <button class="sw" data-c="#1EA5F0" style="background:#1EA5F0" aria-label="Blue"></button>
+          <button class="sw" data-c="#1D1D1F" style="background:#1D1D1F" aria-label="Black"></button>
+        </div>
+      </div>
+
+      <!-- drawing: the tool chip (opens the picker), undo, clear -->
+      <div class="opts on" id="drawOpts">
+        <button class="chip" id="chip" aria-label="Pen and colour"><i id="chipDot" style="background:#FFFFFF"></i><span id="chipName">Chalk</span></button>
+        <button class="ib" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button class="ib" id="clear" aria-label="Clear the screen"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+      </div>
+      <!-- pointing: sensitivity (four set stops) and Center -->
+      <div class="opts" id="pointOpts">
+        <span class="sens">Sensitivity
+          <span class="slider"><input type="range" id="sens" min="1" max="4" step="1" value="2" aria-label="Sensitivity, four steps"><span class="ticks"><i></i><i></i><i></i><i></i></span></span>
+        </span>
+        <button class="ctr" id="center">Center</button>
+      </div>
+    </div>
+
+    <div id="guide" aria-live="polite">
+      <div class="level"><div class="ring"></div><div class="bubble" id="bubble"></div></div>
+      <h2 id="gTitle">Point it straight</h2>
+      <p class="aim-only">Aim the top of the phone at the screen, like a remote. <em id="gAngles"></em></p>
+      <p class="ready-only">Lost the cursor? Tap <b>Center</b> and it comes straight back to wherever you’re pointing.</p>
+      <div class="row aim-only"><button class="btn" id="gSet">Set as straight</button></div>
+      <div class="row ready-only">
+        <button class="btn soft" id="gCenter"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Center</button>
+        <button class="btn" id="gGot">Got it</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="perm"><div>
+  <h2>Point with your phone</h2>
+  <p>Allow motion so the phone can aim like a remote. Hold it flat and point its top edge at the middle of the screen, then tap.</p>
+  <button class="btn" id="permBtn">Allow motion</button>
+</div></div>
+
+<script type="module">
+import { encodeSample, encodeAir, RATE_HZ, RTC_CONFIG, wsUrl } from './protocol.js';
+import { cloudSocket, CLOUD_RTC } from './cloud.js';
+const CLOUD = new URLSearchParams(location.search).has('cloud'); // scanned from the public website: no Mac server, pair through the cloud
+
+const $ = (id) => document.getElementById(id);
+let ws, pc, input, ctrl, relay = false, relayTimer;
+const room = (new URLSearchParams(location.search).get('room') || '').replace(/[^a-f0-9]/g, '').slice(0, 64);
+const pad = $('pad'), trail = $('trail'), tctx = trail.getContext('2d');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// text that changes morphs: the old words blur out, the new ones blur in, and the box around them glides to its new size
+function morphText(el, text, host) {
+  if (!el || (el.dataset.morphTo ?? el.textContent) === text) return;
+  el.dataset.morphTo = text;
+  if (reduceMotion) { el.textContent = text; return; }
+  const out = el.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(3px)' }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+  out.onfinish = () => {
+    if (el.dataset.morphTo !== text) return;
+    const w0 = host ? host.getBoundingClientRect().width : 0;
+    el.textContent = text; out.cancel();
+    if (host) { const w1 = host.getBoundingClientRect().width; if (Math.abs(w1 - w0) > 0.5) host.animate([{ width: w0 + 'px' }, { width: w1 + 'px' }], { duration: 420, easing: 'cubic-bezier(.19,1,.22,1)' }); }
+    el.animate([{ opacity: 0, filter: 'blur(3px)', transform: 'translateY(2px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+  };
+}
+
+// ---------- Block iOS scroll / zoom / callouts ----------
+for (const t of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange', 'dblclick'])
+  document.addEventListener(t, (e) => { if (!e.target.closest('button, input')) e.preventDefault(); }, { passive: false });
+try { navigator.wakeLock?.request('screen'); } catch {}
+
+// ---------- Modes: the screen in front of you decides ----------
+// draw     the pad is a drawing surface mapped 1:1 onto the canvas (touch)
+// point    the phone is an air mouse; hold the pad to click (motion)
+// aim      the phone is an air mouse; hold the pad to draw (motion)
+// trackpad slide to move the cursor, tap to click (touch)
+// The canvas app never says, so it stays on draw. The about page tells the pad as you scroll.
+const HINTS = {
+  draw: ['Draw with your finger', 'Watch it appear on your Mac’s canvas'],
+  point: ['Hold to click', 'Point the top of the phone at the screen'],
+  aim: ['Hold to draw', 'Point the top of the phone at the screen'],
+  trackpad: ['Trackpad', 'Slide to move the cursor, tap to click'],
+};
+let surface = 'draw', mode = 'touch', aspect = 16 / 10;
+const isAir = () => mode === 'air';
+function setSurface(kind) {
+  if (!HINTS[kind]) kind = 'draw';
+  surface = kind;
+  for (const k of Object.keys(HINTS)) document.body.classList.toggle(k, k === kind);
+  mode = kind === 'point' || kind === 'aim' ? 'air' : 'touch';
+  morphText($('hintT'), HINTS[kind][0]); morphText($('hintS'), HINTS[kind][1]); $('hint').classList.remove('off');
+  $('drawOpts').classList.toggle('on', kind === 'draw');
+  $('pointOpts').classList.toggle('on', isAir());
+  if (kind !== 'draw') openPicker(false);
+  down = false; activeId = null; pad.classList.remove('held');
+  if (isAir()) { if (!motionOn) $('perm').classList.add('show'); else maybeGuide(); }
+  else { $('perm').classList.remove('show'); showGuide(false); }
+  layout();
+}
+
+// ---------- Layout: draw mode keeps the canvas's shape so touches map 1:1 ----------
+function layout() {
+  const a = $('app'), cs = getComputedStyle(a);
+  const maxW = a.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const maxH = a.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let w = maxW, h = maxH;
+  if (surface === 'draw') { w = Math.min(maxW, maxH * aspect); h = w / aspect; }
+  pad.style.width = Math.floor(w) + 'px'; pad.style.height = Math.floor(h) + 'px';
+  trail.width = Math.floor(w) * devicePixelRatio; trail.height = Math.floor(h) * devicePixelRatio;
+}
+addEventListener('resize', () => setTimeout(layout, 50));
+
+// ---------- Tools: one chip opens the picker ----------
+let color = '#FFFFFF', kind = 'chalk', eraser = false, picking = false;
+const NAMES = { pen: 'Pen', marker: 'Marker', chalk: 'Chalk', brush: 'Brush', eraser: 'Eraser' };
+function paintTips() { // the tools' coloured tips show the chosen colour
+  const tip = color === '#FFFFFF' ? '#F7F7F7' : color;
+  document.querySelectorAll('.tool .tip').forEach((el) => el.setAttribute('fill', tip));
+  $('chipDot').style.background = color;
+}
+function openPicker(on) {
+  picking = on;
+  $('picker').classList.toggle('on', on); $('veil').classList.toggle('on', on); $('chip').classList.toggle('open', on);
+}
+$('chip').onclick = () => openPicker(!picking);
+$('veil').addEventListener('pointerdown', (e) => { e.stopPropagation(); openPicker(false); });
+document.querySelectorAll('.tool').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('on', x === b));
+  if (b.dataset.k === 'eraser') eraser = true; else { eraser = false; kind = b.dataset.k; }
+  morphText($('chipName'), NAMES[b.dataset.k], $('chip')); sendBrush();
+});
+document.querySelectorAll('.sw').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.sw').forEach((x) => x.classList.toggle('on', x === b));
+  color = b.dataset.c; paintTips(); sendBrush();
+});
+$('undo').onclick = () => sendCtrl({ type: 'undo' });
+$('clear').onclick = () => { sendCtrl({ type: 'clear' }); tctx.clearRect(0, 0, trail.width, trail.height); };
+function sendBrush() { sendCtrl({ type: 'brush', color, kind, size: eraser ? 36 : 12 }); } // each brush sets its own width
+paintTips();
+
+// ---------- Pointing: sensitivity and Center ----------
+// Sensitivity = degrees of turn from the middle of the screen to its edge (smaller = more sensitive).
+const RANGES = [32, 24, 18, 13];
+let motionOn = false, speedIdx = 1, refAz = 0, refEl = 0;
+$('sens').addEventListener('input', () => { speedIdx = +$('sens').value - 1; sendCtrl({ type: 'range', deg: RANGES[speedIdx] }); });
+function recentre() { refAz = az; refEl = el; sendCtrl({ type: 'recentre' }); }
+$('center').onclick = recentre;
+
+$('permBtn').onclick = async () => {
+  const say = (t) => { $('perm').querySelector('p').textContent = t; };
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { say('Motion access was denied. Close this tab and scan the QR code again, then tap Allow.'); return; }
+    }
+    if (!window.isSecureContext) { say('Motion sensors need the https:// link. Rescan the QR code.'); return; }
+    startMotion();
+    motionOn = true; $('perm').classList.remove('show');
+    sendCtrl({ type: 'range', deg: RANGES[speedIdx] });
+    setTimeout(() => { recentre(); maybeGuide(true); }, 350); // you were pointing at the middle when you tapped
+    try { navigator.wakeLock?.request('screen'); } catch {}
+  } catch (err) { say('Could not start motion: ' + err.message); }
+};
+
+// ---------- Aim guide ----------
+// Off the screen for over a second: a level shows where you're pointing and how far off.
+// The first time you're straight, it teaches Center once.
+let guideOn = false, guideReady = false, offSince = 0, onSince = 0, lessonSeen = false;
+try { lessonSeen = localStorage.getItem('pd-center-lesson') === '1'; } catch {}
+function showGuide(on, ready = false) {
+  guideOn = on; guideReady = ready;
+  $('guide').classList.toggle('on', on); $('guide').classList.toggle('ready', ready);
+  morphText($('gTitle'), ready ? 'You’re pointing straight' : 'Point it straight');
+  if (on) { openPicker(false); down = false; activeId = null; pad.classList.remove('held'); }
+}
+function maybeGuide(first) { if (first && !lessonSeen) showGuide(true, false); }
+function offsets() {
+  let dAz = az - refAz; dAz -= 360 * Math.round(dAz / 360);
+  return { x: -dAz, y: el - refEl }; // right and up of straight, in degrees
+}
+function guideFrame() {
+  requestAnimationFrame(guideFrame);
+  if (!isAir() || !motionOn || !aimTs) return;
+  const o = offsets(), r = RANGES[speedIdx], now = performance.now();
+  const off = Math.abs(o.x) > r * 1.15 || Math.abs(o.y) > r / 1.6 * 1.15;
+  if (off) { onSince = 0; if (!offSince) offSince = now; } else { offSince = 0; if (!onSince) onSince = now; }
+  if (!guideOn && off && now - offSince > 1200) showGuide(true, false);
+  if (guideOn && !guideReady && !off && now - onSince > 500 && lessonSeen) showGuide(false);
+  if (guideOn) {
+    const lim = r * 1.6, k = 52, nx = Math.max(-1, Math.min(1, o.x / lim)), ny = Math.max(-1, Math.min(1, o.y / lim));
+    const b = $('bubble');
+    if (guideReady) { b.style.left = '75px'; b.style.top = '75px'; }
+    else { b.style.left = 75 + nx * k + 'px'; b.style.top = 75 - ny * k + 'px'; }
+    const v = Math.round(Math.abs(o.y)), h = Math.round(Math.abs(o.x));
+    $('gAngles').textContent = `${v}° ${o.y < 0 ? 'low' : 'high'} · ${h}° ${o.x < 0 ? 'left' : 'right'}`;
+  }
+}
+$('gSet').onclick = () => { recentre(); if (!lessonSeen) showGuide(true, true); else showGuide(false); };
+$('gCenter').onclick = () => recentre();
+$('gGot').onclick = () => { lessonSeen = true; try { localStorage.setItem('pd-center-lesson', '1'); } catch {} showGuide(false); };
+
+// ---------- Air aim (SkyShot's method) ----------
+// The phone only measures two angles and sends them with their timestamps:
+//   el = how far the top edge points above the horizon (absolute, from gravity → never drifts)
+//   az = turning about true "up", integrated from the gyroscope (positive = turning left)
+// The screen lines the readings up in time, filters them and projects them like a laser pointer.
+// iPhone browsers (WebKit) don't follow the standard's labels: they fill rotationRate
+// alpha/beta/gamma with the phone's x/y/z rates, and report gravity with the opposite sign.
+// The gravity sign is double-checked against deviceorientation's tilt and flipped if wrong.
+const isWebKitPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const rad = Math.PI / 180;
+let az = 0, el = 0, aimTs = 0, lastMotion = null, lastAlpha = null, haveGyro = false;
+let gravitySign = isWebKitPhone ? -1 : 1, signVotes = 0, tiltSin = null, smoothG = null;
+
+function startMotion() {
+  addEventListener('deviceorientation', (e) => {
+    if (e.beta == null) return;
+    tiltSin = Math.sin(e.beta * rad);
+    if (!haveGyro && e.alpha != null) { // no gyroscope: fall back to heading + tilt
+      if (lastAlpha != null) { let d = e.alpha - lastAlpha; d -= 360 * Math.round(d / 360); az += d; }
+      lastAlpha = e.alpha;
+      el = Math.asin(Math.max(-1, Math.min(1, tiltSin))) / rad;
+      aimTs = e.timeStamp / 1000;
+    }
+  });
+  addEventListener('devicemotion', (e) => {
+    const r = e.rotationRate, g = e.accelerationIncludingGravity, a = e.acceleration;
+    if (!r || r.alpha == null || !g || g.x == null) return;
+    haveGyro = true;
+    const dt = lastMotion == null ? 0 : Math.min(Math.max((e.timeStamp - lastMotion) / 1000, 0), 0.05);
+    lastMotion = e.timeStamp;
+    // Gravity alone: subtract the hand's own acceleration, else smooth so a tap's jolt isn't tilt
+    let gx, gy, gz;
+    if (a && a.x != null) { gx = g.x - a.x; gy = g.y - a.y; gz = g.z - a.z; }
+    else {
+      const k = smoothG ? 1 - Math.exp(-dt / 0.08) : 1;
+      smoothG = smoothG ? { x: smoothG.x + (g.x - smoothG.x) * k, y: smoothG.y + (g.y - smoothG.y) * k, z: smoothG.z + (g.z - smoothG.z) * k } : { x: g.x, y: g.y, z: g.z };
+      ({ x: gx, y: gy, z: gz } = smoothG);
+    }
+    const n = Math.hypot(gx, gy, gz);
+    if (n < 1) return;
+    let ux = gravitySign * gx / n, uy = gravitySign * gy / n, uz = gravitySign * gz / n;
+    if (tiltSin != null && Math.abs(tiltSin) > 0.35 && Math.abs(uy) > 0.35) {
+      signVotes += Math.sign(tiltSin) === Math.sign(uy) ? -1 : 1;
+      signVotes = Math.max(-30, Math.min(30, signVotes));
+      if (signVotes >= 15) { gravitySign = -gravitySign; signVotes = 0; ux = -ux; uy = -uy; uz = -uz; }
+    }
+    const wx = isWebKitPhone ? r.alpha : r.beta;
+    const wy = isWebKitPhone ? r.beta : r.gamma;
+    const wz = isWebKitPhone ? r.gamma : r.alpha;
+    az += (wx * ux + wy * uy + wz * uz) * dt;
+    el = Math.asin(Math.max(-1, Math.min(1, uy))) / rad;
+    aimTs = e.timeStamp / 1000;
+  });
+}
+
+// ---------- Touch capture ----------
+// Raw pointer events arrive at the display rate (60 or 120 Hz). A fixed 100 Hz clock
+// samples the latest position, so the screen always gets a steady 100 inputs/second.
+let activeId = null, down = false, stroke = 0, pos = { x: 0.5, y: 0.5, p: 0.5 }, rect = null;
+function toNorm(e) {
+  const x = (e.clientX - rect.left) / rect.width, y = (e.clientY - rect.top) / rect.height;
+  const p = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
+  return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)), p };
+}
+const onControls = (e) => e.target.closest('#bar, #veil, #guide, .pill');
+pad.addEventListener('pointerdown', (e) => {
+  if (activeId !== null || onControls(e) || guideOn) return;
+  activeId = e.pointerId; pad.setPointerCapture(e.pointerId);
+  down = true; stroke = (stroke + 1) & 255;
+  if (isAir()) { pad.classList.add('held'); return; } // position comes from the gyro
+  rect = pad.getBoundingClientRect(); pos = toNorm(e);
+  if (surface === 'draw') $('hint').classList.add('off');
+  lastTrail = pos;
+});
+pad.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== activeId || isAir()) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ce of (evs.length ? evs : [e])) { pos = toNorm(ce); if (surface === 'draw') drawTrail(pos); }
+});
+const lift = (e) => {
+  if (e.pointerId !== activeId) return;
+  if (!isAir()) pos = toNorm(e);
+  down = false; activeId = null; pad.classList.remove('held');
+};
+pad.addEventListener('pointerup', lift);
+pad.addEventListener('pointercancel', lift);
+
+// a faint local trail, so you can see what you're doing on the phone too
+let lastTrail = null;
+function drawTrail(p) {
+  if (!lastTrail) { lastTrail = p; return; }
+  const d = devicePixelRatio;
+  tctx.strokeStyle = eraser ? 'rgba(0,0,0,.08)' : 'rgba(29,29,31,.28)';
+  tctx.lineWidth = 2 * d; tctx.lineCap = 'round';
+  tctx.beginPath(); tctx.moveTo(lastTrail.x * trail.width, lastTrail.y * trail.height);
+  tctx.lineTo(p.x * trail.width, p.y * trail.height); tctx.stroke();
+  lastTrail = p;
+}
+setInterval(() => { // fade the local trail
+  tctx.save(); tctx.globalCompositeOperation = 'destination-out'; tctx.fillStyle = 'rgba(0,0,0,.08)';
+  tctx.fillRect(0, 0, trail.width, trail.height); tctx.restore();
+}, 50);
+
+// ---------- 100 Hz sender (self-correcting clock) ----------
+let seq = 0;
+const PERIOD = 1000 / RATE_HZ;
+let next = performance.now();
+function tick() {
+  const now = performance.now();
+  // If the timer fired late, emit the missed ticks so the rate stays at 100/s
+  let n = 0;
+  while (next <= now && n < 5) { sendSample(); next += PERIOD; n++; }
+  if (now - next > 100) next = now + PERIOD; // after a long stall (backgrounded), don't burst
+  setTimeout(tick, Math.max(0, next - performance.now()));
+}
+function sendSample() {
+  if (isAir() && (!aimTs || guideOn)) return; // no sensor reading yet, or the guide is up
+  const buf = isAir()
+    ? encodeAir({ down, eraser, stroke, seq: seq++, ts: aimTs, az, el })
+    : encodeSample({ down, eraser, stroke, seq: seq++, x: pos.x, y: pos.y, p: pos.p });
+  // WebRTC when it's up; otherwise straight over the WebSocket, so drawing never pauses
+  // while WebRTC is (re)negotiating or if it can't connect on this network.
+  if (input && input.readyState === 'open') { if (input.bufferedAmount < 4096) input.send(buf); }
+  else if (ws && ws.readyState === 1) ws.send(buf);
+}
+setSurface('draw');
+tick();
+requestAnimationFrame(guideFrame);
+
+// ---------- Signaling + WebRTC ----------
+function status(text, level) { morphText($('st'), text, $('st').parentElement); $('dot').className = 'dot ' + (level || ''); }
+function sendCtrl(m) {
+  if (ctrl && ctrl.readyState === 'open') ctrl.send(JSON.stringify(m));
+  else if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'relay-ctrl', msg: m }));
+}
+function onCtrl(m) {
+  if (m.type === 'setup') { aspect = m.aspect; layout(); }
+  if (m.type === 'surface') setSurface(m.kind);
+  if (m.type === 'cleared') tctx.clearRect(0, 0, trail.width, trail.height);
+}
+function useRelay() {
+  if (relay || (ctrl && ctrl.readyState === 'open')) return;
+  relay = true; status('Connected', 'ok');
+  sendCtrl({ type: 'hello' }); sendBrush();
+}
+
+function connect() {
+  if (!room) { status('No room — rescan the code'); return; }
+  ws = CLOUD ? cloudSocket(room, 'pad') : new WebSocket(wsUrl(room, 'pad'));
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => {
+    status('Pairing…', 'mid');
+    sendCtrl({ type: 'hello' }); sendBrush();
+    clearTimeout(relayTimer);
+    relayTimer = setTimeout(useRelay, 5000); // if WebRTC can't connect, keep drawing over the WebSocket
+  };
+  ws.onmessage = async (e) => {
+    if (typeof e.data !== 'string') return;
+    const m = JSON.parse(e.data);
+    if (m.type === 'offer') await answer(m.sdp);
+    else if (m.type === 'ice' && pc) { try { await pc.addIceCandidate(m.candidate); } catch {} }
+    else if (m.type === 'use-relay') useRelay();
+    else if (m.type === 'relay-ctrl') onCtrl(m.msg);
+    else if (m.type === 'peer-left') { status('Screen closed', ''); setSurface('draw'); }
+  };
+  ws.onclose = (e) => {
+    relay = false;
+    if (e.code === 4000) { status('Open in another tab', ''); return; } // don't fight the newer tab
+    if (e.code === 4001) { status('Old page — reload', ''); return; }
+    status('Reconnecting…', ''); setTimeout(connect, 1000);
+  };
+}
+
+async function answer(sdp) {
+  if (pc) pc.close();
+  relay = false;
+  pc = new RTCPeerConnection(CLOUD ? CLOUD_RTC : RTC_CONFIG);
+  pc.ondatachannel = (e) => {
+    const ch = e.channel;
+    if (ch.label === 'input') { input = ch; ch.binaryType = 'arraybuffer'; }
+    if (ch.label === 'ctrl') {
+      ctrl = ch;
+      ch.onmessage = (ev) => onCtrl(JSON.parse(ev.data));
+      ch.onopen = () => { clearTimeout(relayTimer); relay = false; status('Connected', 'ok'); sendCtrl({ type: 'hello' }); sendBrush(); };
+      ch.onclose = () => status('Disconnected', '');
+    }
+  };
+  pc.onicecandidate = (e) => { if (e.candidate) ws.send(JSON.stringify({ type: 'ice', candidate: e.candidate })); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') useRelay(); };
+  await pc.setRemoteDescription(sdp);
+  await pc.setLocalDescription(await pc.createAnswer());
+  ws.send(JSON.stringify({ type: 'answer', sdp: pc.localDescription }));
+}
+// Coming back from the lock screen / another app: iOS may have dropped the socket.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  try { navigator.wakeLock?.request('screen'); } catch {}
+  if (!ws || ws.readyState > 1) connect();
+  else if (!input || input.readyState !== 'open') sendCtrl({ type: 'hello' });
+});
+connect();
+</script>
+</body>
+</html>

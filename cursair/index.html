@@ -247,6 +247,11 @@
   .scan > :not(.on) { opacity: 0; filter: blur(6px); transform: scale(.96); pointer-events: none; transition: opacity .12s ease, filter .15s ease, transform .3s ease; }
   .scanpill { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 11px; border: 0; background: transparent; color: #1d1d1f;
     font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  /* one bar: pen, undo, clear and the phone button sit together as one capsule (JS places the two halves);
+     the scan card grows out of its phone end, and the pen controls blur behind it */
+  #hero .penbar { transform: none; border-radius: 22px 0 0 22px; }
+  #hero .scan[data-state="pill"] { border-radius: 0 22px 22px 0; clip-path: inset(-40px -40px -40px 0); }
+  #hero .scanpill { height: 44px; padding: 0 16px 0 13px; box-shadow: inset 1px 0 0 #E5E5EA; }
   .scanpill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .scanpill.live svg { display: none; }
   .scanpill.live::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #34C759; }
@@ -309,7 +314,7 @@
     .penbar { left: 8px; bottom: 8px; transform: none; } .picker { --px: 0px; left: -4px; transform-origin: 40px 100%; width: 270px; padding: 8px 10px 10px; }
     .picker::after { left: 40px; } .picker .tool { height: 62px; padding: 4px 0; } .picker .tool svg { width: 20px; height: 36px; }
     .picker .sw { width: 26px; height: 26px; } .picker .swatches { margin-top: 8px; }
-    .scan { right: 8px; bottom: 8px; } .scanpill { height: 32px; font-size: 11.5px; padding: 0 12px 0 9px; } .scanpill .sp-label { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+    .scan { bottom: 8px; } #hero .scanpill { padding: 0 14px 0 13px; } .scanpill .sp-label { display: none; } /* narrow: the phone button is just its icon */
     .scancard { width: min(300px, calc(100vw - 72px)); display: grid; grid-template-columns: 92px 1fr; gap: 2px 12px; align-items: center; padding: 10px; }
     .scancard .sc-head { grid-column: 2; font-size: 13px; } .scancard .sc-sub { grid-column: 2; font-size: 11px; } .scancard .tb-qr { grid-row: 1 / span 4; grid-column: 1; width: 92px; height: 92px; padding: 5px; margin: 0; }
     .scancard .tb-steps { grid-column: 2; margin: 4px 0 0; } .scancard .tb-st { grid-column: 2; justify-content: flex-start; margin-top: 2px; font-size: 11px; } .scancard .tb-off { grid-column: 1 / -1; }
@@ -337,7 +342,7 @@
   <h1>Cursair</h1>
   <div class="date">27 November 2026</div>
 
-  <p>Cursair turns your iPhone into a pointer for the big screen: point without touching. Scan a QR code on your Mac, and the phone points, clicks, draws and plays the trackpad, live, as white chalk on green. There's no app to install and no account, and nothing leaves your Wi‑Fi.</p>
+  <p>Cursair turns your iPhone into a pointer for the big screen: point without touching. Scan a QR code on your Mac, and the phone points, clicks, draws and plays the trackpad, live, as white chalk on green. There's no app to install and no account.</p>
   <p id="introTry">Try it right here: draw on the screen below with your mouse or finger. Better still, press <strong>Draw with your phone</strong> and scan the code. The phone opens a web page, not an app, and talks to the Mac directly over Wi‑Fi. From then on it drives every screen on this page, whichever one you’ve scrolled to.</p>
 
   <!-- 1 · draw -->
@@ -491,7 +496,7 @@
 
   <!-- 6 · private -->
   <h2><span class="num">06</span>Nothing leaves your Wi‑Fi</h2>
-  <ul class="plain">
+  <ul class="plain" id="privacy">
     <li><strong>No outside servers.</strong> The connection uses only local Wi‑Fi addresses, with no STUN or TURN, so not even your public IP goes to a third party.</li>
     <li><strong>No outside relay.</strong> If the direct link fails, drawing falls back to the server on your own Mac.</li>
     <li><strong>HTTPS on the phone,</strong> because iPhone Safari only allows motion sensors on secure pages. The Mac makes its own certificate for its Wi‑Fi address.</li>
@@ -776,18 +781,26 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     const stage = document.querySelector('#hero .stage'), scan = stage.querySelector('.scan');
     const card = scan.querySelector('.scancard'), pill = scan.querySelector('.scanpill'), label = pill.querySelector('.sp-label');
     let open = false, connected = false, live = false, demoGo = 0;
+    const penbar = stage.querySelector('.penbar');
+    const dock = () => { // pen controls + phone button = one capsule, centred on the screen
+      const sw = stage.clientWidth, pw = penbar.offsetWidth, qw = pill.offsetWidth;
+      const left = Math.max(8, Math.round((sw - pw - qw) / 2));
+      penbar.style.left = left + 'px'; scan.style.right = Math.max(8, sw - left - pw - qw) + 'px';
+    };
     const fit = (instant) => { // the one element takes the size of whichever face is showing
       const face = open ? card : pill;
       if (instant) scan.style.transition = 'none';
       scan.style.width = face.offsetWidth + 'px'; scan.style.height = face.offsetHeight + 'px';
       if (instant) { void scan.offsetWidth; scan.style.transition = ''; }
+      if (!open) dock();
     };
+    new ResizeObserver(() => dock()).observe(stage); new ResizeObserver(() => dock()).observe(penbar);
     const set = (on) => {
       open = on; scan.dataset.state = on ? 'card' : 'pill';
       card.classList.toggle('on', on); pill.classList.toggle('on', !on); stage.classList.toggle('focus', on);
       fit();
       if (on && window.PhoneDrawLive) window.PhoneDrawLive.ensure();
-      if (on && !live) demo();
+      if (on && !live && TOUCH) demo(); // phones keep the demo; desktops pair for real
     };
     async function demo() { // no PhoneDraw server behind this page: a pretend phone scans, joins, connects and draws
       const go = ++demoGo, alive = () => go === demoGo;
@@ -800,7 +813,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     pill.addEventListener('click', () => set(true));
     const close = () => { demoGo++; set(false); }; // closing by hand stops the demo; the card closing itself after Connected doesn't
     card.querySelector('[data-scan=close]').addEventListener('click', close);
-    { // demo face: steps and status show, the QR stays hidden (a code that pairs nothing would only confuse)
+    if (TOUCH) { // demo face (phones): steps and status show, the QR stays hidden (a code that pairs nothing would only confuse)
       const off = card.querySelector('.tb-off');
       off.innerHTML = 'A demo phone pairs and draws here. With Cursair on your Mac, scan the code and it’s your phone.';
       card.querySelector('.tb-steps').hidden = false; card.querySelector('.tb-st').hidden = false;
@@ -1197,16 +1210,32 @@ if (document.documentElement.classList.contains('embed')) (() => {
 <script type="module">
 async function main() {
   if (!location.protocol.startsWith('http')) return;
-  let info;
-  try { const r = await fetch('/info', { cache: 'no-store' }); if (!r.ok) return; info = await r.json(); } catch { return; }
-  const { decodeSample, decodeAir, AIR_BYTES, RTC_CONFIG, wsUrl } = await import('/protocol.js');
-  const { AimTracker, OneEuroFilter, AimCentre } = await import('/aim.js');
+  let info = null; // served by Cursair on this Mac: pair over the Wi-Fi through it
+  try { const r = await fetch('/info', { cache: 'no-store' }); if (r.ok && /json/.test(r.headers.get('content-type') || '')) info = await r.json(); } catch {}
+  const cloud = !info; // the public website: pair through the cloud instead
+  if (cloud && matchMedia('(pointer: coarse)').matches) return; // on a phone there's no second phone to scan with: the demo stays
+  const here = (f) => new URL(f, location.href).href;
+  const { decodeSample, decodeAir, AIR_BYTES, RTC_CONFIG, wsUrl } = await import(here('protocol.js'));
+  const { AimTracker, OneEuroFilter, AimCentre } = await import(here('aim.js'));
+  const { cloudSocket, CLOUD_RTC } = cloud ? await import(here('cloud.js')) : {};
   const hero = window.PhoneDrawHero, TB = window.PhoneDrawTB, Surf = window.PhoneDrawSurfaces;
   if (!hero || !TB || !Surf) return;
 
-  const qrSrc = '/qr.svg';
+  const room = cloud ? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('') : info.room;
+  let qrSrc = '/qr.svg';
+  if (cloud) {
+    const { toString } = await import(here('qr.js'));
+    const svg = await toString(here('pad.html') + '?cloud&room=' + room, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
+    qrSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    const priv = document.getElementById('privacy');
+    const intro = document.getElementById('introTry');
+    if (intro) intro.innerHTML = 'Try it right here: draw on the screen below with your mouse. Better still, press <strong>Draw with your phone</strong> and scan the code. The phone opens a web page, not an app, and connects straight to this page. From then on it drives every screen here, whichever one you’ve scrolled to.';
+    if (priv) priv.insertAdjacentHTML('afterend', '<p class="note2">On this website there’s no Mac server, so a free matchmaker (PeerJS) introduces your phone to this page and a public STUN server helps them find each other. After that, everything you do goes straight between the two.</p>');
+  }
   TB.enableLive(qrSrc);
-  const ASPECT = 16 / 10, room = info.room, nowS = () => performance.now() / 1000;
+  const idle = cloud ? 'no phone yet' : 'demo phone';
+  hero.status(idle, '', '');
+  const ASPECT = 16 / 10, nowS = () => performance.now() / 1000;
   let ws = null, pc = null, ctrl = null, connected = false, lastSeq = -1, gaveUp = false;
   let tracker = new AimTracker(), calib = null, filt = new OneEuroFilter(3, 1);
   let air = { down: false, stroke: -1, eraser: false, firstAt: 0 };
@@ -1214,7 +1243,8 @@ async function main() {
   // join the room when the scan card opens
   window.PhoneDrawLive = {
     ensure() { gaveUp = false; if (!ws) connectWs(); },
-    surface(kind) { sendCtrl({ type: 'surface', kind }); }, // the phone's pad changes to suit (a trackpad on the trackpad screen)
+    surface(kind) { sendCtrl({ type: 'surface', kind }); },
+    padUrl: cloud ? here('pad.html') + '?cloud&room=' + room : null, // what the QR code holds // the phone's pad changes to suit (a trackpad on the trackpad screen)
   };
 
   function sendCtrl(m) {
@@ -1222,14 +1252,14 @@ async function main() {
     if (ctrl && ctrl.readyState === 'open') ctrl.send(s);
     else if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'relay-ctrl', msg: m }));
   }
-  const transport = () => (ctrl && ctrl.readyState === 'open' ? 'WebRTC P2P (Wi‑Fi)' : 'via the Mac (WebSocket)');
+  const transport = () => (ctrl && ctrl.readyState === 'open' ? (cloud ? 'direct (WebRTC)' : 'WebRTC P2P (Wi‑Fi)') : (cloud ? 'direct (backup link)' : 'via the Mac (WebSocket)'));
   function linked() {
     if (connected) return;
     connected = true; hero.live(true); Surf.phone(true); sendCtrl({ type: 'surface', kind: Surf.kind });
     hero.status('your phone', transport()); TB.connected(true, transport());
   }
   function unlinked() {
-    connected = false; hero.live(false); Surf.phone(false); hero.status('demo phone', '', 'ok'); TB.connected(false); TB.status('Waiting for your phone');
+    connected = false; hero.live(false); Surf.phone(false); hero.status(idle, '', ''); TB.connected(false); TB.status('Waiting for your phone');
   }
   function onCtrl(m) {
     if (m.type === 'brush') Surf.brush(m.color, m.size, m.kind);
@@ -1284,7 +1314,7 @@ async function main() {
     air = { down: false, stroke: -1, eraser: false, firstAt: 0 }; lastSeq = -1;
   }
   function connectWs() {
-    ws = new WebSocket(wsUrl(room, 'screen'));
+    ws = cloud ? cloudSocket(room, 'screen') : new WebSocket(wsUrl(room, 'screen'));
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => { TB.status('Waiting for your phone'); TB.steps(0, 1); };
     ws.onmessage = async (e) => {
@@ -1307,7 +1337,7 @@ async function main() {
     if (pc) pc.close();
     resetAim();
     TB.status('Phone found, connecting…', 'mid'); TB.steps(2, 3); hero.status('connecting…', '', 'mid');
-    pc = new RTCPeerConnection(RTC_CONFIG);
+    pc = new RTCPeerConnection(cloud ? CLOUD_RTC : RTC_CONFIG);
     const input = pc.createDataChannel('input', { ordered: false, maxRetransmits: 0 });
     input.binaryType = 'arraybuffer';
     input.onmessage = (e) => onSample(e.data);

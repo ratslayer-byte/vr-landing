@@ -7,7 +7,7 @@
     "build": "node sanity-fetch.js && npm run bundle && node build.js",
     "serve": "npx serve dist -s",
     "content": "node sanity-fetch.js",
-    "cursair": "node -e \"const fs=require('fs'),s='../PhoneDraw/public/';fs.writeFileSync('cursair/index.html',fs.readFileSync(s+'about.html','utf8').replace('<script src=\\\"ink.js\\\">','<script src=\\\"/cursair/ink.js\\\">'));fs.copyFileSync(s+'ink.js','cursair/ink.js')\""
+    "cursair": "node cursair-sync.js"
   },
   "dependencies": {
     "@fontsource/grenze-gotisch": "^5.3.0",
