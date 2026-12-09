@@ -35,22 +35,72 @@ function useTouchSoft(mv) { const s = useSpring(mv, SOFT); return TOUCH ? s : mv
 
 // smooth scrolling for the whole page. Sideways swipes are left alone so the Work row keeps them.
 // Touch keeps native scrolling; reduced-motion users get plain scrolling (lenis respects the setting).
+const wheelGate = { fn: null };   // App installs the one-stop-per-flick hold here (it needs the page geometry)
+// the footer registers lift() here: starts the letters rising and returns how long (ms) the page should wait before it
+// glides away, so going up leads with the letters, the mirror of coming down (page arrives, then letters fall)
+const footerCtl = { lift: null };
 const lenis = typeof window !== "undefined" ? new Lenis({
   autoRaf: true, lerp: 0.09,
-  virtualScroll: ({ deltaX, deltaY, event }) => !(event.shiftKey || Math.abs(deltaX) > Math.abs(deltaY)),
+  virtualScroll: (data) => !(data.event.shiftKey || Math.abs(data.deltaX) > Math.abs(data.deltaY)) && (wheelGate.fn ? wheelGate.fn(data) : true),
 }) : null;
 if (typeof history !== "undefined") history.scrollRestoration = "manual";   // the app places the scroll itself on every page change
-// one timing for every click-driven trip (the up / down arrows, clicking the photo into Work, the scroll cue): a fixed
-// 1.8s on a soft sine in-out, the same unhurried glide as the page and card openings and closings, so opening Work
-// neither crawls (it was ~3s) nor rushes; longer trips move a little quicker rather than taking longer
-const GLIDE_S = 1.8;
-const glideEase = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+// ONE glide for every in-page trip (site principle, decided with RV): scrolled or clicked, landing ↔ Work ↔ About ↔
+// footer, the nav jumps and back to top all take the same unhurried 1.8s (3s felt slow, 1.1–1.6s felt rushed).
+// The curve is the detail-page glide's S (cubic-bezier .65,0,.35,1: build, rush, soft settle) with a small steady lead
+// mixed in, so it moves on the very first frame instead of pausing before the build.
+const bezier = (x1, y1, x2, y2) => {
+  const c = (a, b, t) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+  const dc = (a, b, t) => 3 * a * (1 - t) * (1 - t) + 6 * (b - a) * t * (1 - t) + 3 * (1 - b) * t * t;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const d = dc(x1, x2, t); if (Math.abs(d) < 1e-6) break; t -= (c(x1, x2, t) - x) / d; t = Math.min(1, Math.max(0, t)); }
+    return c(y1, y2, t);
+  };
+};
+const pageS = bezier(0.65, 0, 0.35, 1);
+const LEAD = 0.18;   // share of steady motion mixed in: starts at ~0.2x the average speed, no dead pause
+const GLIDE_S = 1.8, OPEN_S = GLIDE_S;
+const openEase = (t) => (1 - LEAD) * pageS(t) + LEAD * t, glideEase = openEase;
+// touch: the glide starts at the finger's speed (s0: start speed as a multiple of the average) and settles softly.
+// A cubic from 0 to 1 that leaves at s0 and arrives at rest: a gentle swipe gets an S like the rest, a fast flick
+// carries straight on and slows into place. Never overshoots (s0 is kept to 3 or less).
+const openEaseFrom = (s0) => { const m = Math.min(3, s0); return (t) => (3 - 2 * t) * t * t + m * t * (1 - t) * (1 - t); };
+// a clicked trip is never second-guessed by the scroll settle: `clickGlide.on` holds it off until the glide lands
+// (or the visitor scrolls / touches, which takes over)
+const clickGlide = { on: false };
 const glideTo = (y) => {
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
-  lenis.scrollTo(y, { duration: GLIDE_S, easing: glideEase });
+  clickGlide.on = true;
+  lenis.scrollTo(y, { duration: OPEN_S, easing: openEase, onComplete: () => { clickGlide.on = false; } });
+};
+// where About rests: its content (.about-inner) in full view, centred in the screen below the nav. About runs a little
+// taller than a laptop screen with its padding, so resting at its very top cut off the last row (RV: "About should not
+// be cut off when it's in view"). Never above About's top, never past where the footer starts to show; if the content
+// itself is taller than the screen, its top sits just under the nav and the rest is read by scrolling.
+const NAV_BAND = 64;
+function aboutRest() {
+  const ab = document.getElementById("about"); if (!ab) return null;
+  const a = ab.getBoundingClientRect().top + scrollY, c = (ab.querySelector(".about-inner") || ab).getBoundingClientRect();
+  const ft = document.getElementById("contact"), endA = (ft ? ft.getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight) - innerHeight;
+  const cTop = c.top + scrollY, free = innerHeight - NAV_BAND - c.height;
+  const y = cTop - NAV_BAND - Math.max(0, free / 2);
+  return Math.round(Math.max(a, Math.min(endA, y)));
+}
+// the photo opening into Work from a click: it answers on the first frame and spends its time slowing into place
+// (RV: the 1.8s S felt too slow from a click — its gentle start read as a pause). 1.3s, no slow start.
+const openS = bezier(0.22, 0.12, 0.12, 1), OPEN_CLICK_S = 1.3;
+const openWorkTo = (y) => {
+  if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
+  clickGlide.on = true;
+  lenis.scrollTo(y, { duration: OPEN_CLICK_S, easing: openS, onComplete: () => { clickGlide.on = false; } });
 };
 // the nav links (WORK / ABOUT / CONTACT) and the footer's back-to-top ride the same 1.8s glide as the clicks
-const smoothTo = (target) => (lenis ? lenis.scrollTo(target, { duration: GLIDE_S, easing: glideEase }) : scrollTo({ top: typeof target === "number" ? target : 0, behavior: "smooth" }));
+const smoothTo = (target) => {
+  if (!lenis) return scrollTo({ top: typeof target === "number" ? target : 0, behavior: "smooth" });
+  clickGlide.on = true;
+  lenis.scrollTo(target, { duration: GLIDE_S, easing: glideEase, onComplete: () => { clickGlide.on = false; } });
+};
 
 /* ---------- shared pointer bus (no re-renders) ---------- */
 const listeners = new Set();
@@ -401,7 +451,7 @@ const N = WORK.length;
 // phones get shorter stretches between sections (Work's hold and close, About's pull-up), same proportions, so a thumb
 // doesn't scroll through screens of near-empty space; read once at load
 const PHONE = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
-const LAND_VH = 170, HOLD_VH = 10, EXIT_VH = LAND_VH, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // Work holds, then closes back in before About; the exit gets the same scroll length as the entry so both play at one pace
+const LAND_VH = 100, HOLD_VH = 0, EXIT_VH = LAND_VH, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // no dead hold after Work (RV: "freezing frames in and out of Work": 10vh where scrolling moved nothing read as a freeze); Work closes back in before About; the exit gets the same scroll length as the entry so both play at one pace
 // one movement, one pace: landing → Work is a single near-linear curve (a touch of ease at both ends), with every part
 // on it overlapping — the window grows while the row already slides out from behind it and the backdrop fades in
 const pace = (r) => 0.75 * r + 0.25 * (0.5 - 0.5 * Math.cos(Math.PI * r));   // the one curve both the entry and the exit run on
@@ -410,7 +460,10 @@ const W_END = 0.62, SP0 = 0.15;   // the window is full at 62%; the row starts o
 // the exit mirrors the entry on the same curve and length: the row folds in over 0–0.85 while the window, from 0.3,
 // closes at the entry's pace, zooming back in and dissolving over the last stretch as About rises. All overlapping.
 const X_FOLD = 0.85, X_SHRINK = 0.3, X_FADE = 0.62;
-const ABOUT_PULL_VH = 85;   // About is pulled up under the pinned stage so its text rises in as the window dissolves and lands just as the stage lets go
+const ABOUT_PULL_VH = 85;   // About is pulled up under the pinned stage so its first line follows ~12vh below the dissolving window
+// the scroll point (vh) where the window starts to dissolve: from here the row rides up with the page, so About follows it
+// at a steady gap like one section passing on to the next, never sliding under it and never leaving a blank screen
+const U_FADE = (() => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (pace(m) < X_FADE) lo = m; else hi = m; } return LAND_VH + HOLD_VH + lo * EXIT_VH; })();
 const wrapD = (d) => ((((d + N / 2) % N) + N) % N) - N / 2;              // shortest way round the loop
 const mod = (v) => (((Math.round(v)) % N) + N) % N;
 
@@ -1222,7 +1275,7 @@ function ThemeToggle() {
 }
 
 /* ---------- footer: VIGNESH falls in letter by letter and lands as one word, cut through a dark wash onto the blurred photo rotation ---------- */
-const FOOT_VH = 200;   // footer scroll track: the letters fall as it arrives and land while it's pinned
+// the footer is its own full screen; the letters drop by themselves when it shows (time-based, not scroll-linked)
 // when each letter starts falling (share of the footer progress, scattered order) and the swing it falls from
 const FOOT_WORD = [
   { ch: "V", d: 0.0, r: -34 },
@@ -1236,6 +1289,13 @@ const FOOT_WORD = [
 const FOOT_FALL = 0.42;     // share of footer progress each letter spends falling; the last one lands at ~0.58
 const FOOT_SQUASH = 0.08;   // a soft plastic settle as it arrives, easing straight to rest (no bounce)
 const FOOT_SETTLED = 0.16 + FOOT_FALL + FOOT_SQUASH;   // everything (letters + text) is at rest from here
+// the site's rhythm (RV: "don't forget about rhythm across the site"): every section arrives in ~1.5s, so the word's
+// fall and lift take ~1.1s of visible motion (FOOT_SETTLED × FOOT_RUN), and going up the page follows once the letters
+// are half up on a 1.1s glide: ~1.6s in all, like every other trip. (It was 2.2s per run + a 1.8s glide: ~2.5s.)
+// the page's way back up runs at the same even pace as the way down (a scroll that eases out): mostly steady, softened
+// at both ends. The S alone peaked at nearly twice the downward speed (RV: "going up is not the same speed").
+const footBackEase = (t) => 0.6 * t + 0.4 * pageS(t);
+const FOOT_RUN = 1.6, FOOT_BACK_S = 1.5;   // going up mirrors coming down in time: down = page 1.5s, letters land ~0.25s after it; up = letters lead by ~0.25s, page 1.5s
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);   // decelerates into place and stops exactly there: no overshoot
 const segF = (v, a, b) => clamp01((v - a) / (b - a));
 // the word, laid out from the baked Libre Baskerville outlines (its hover state) (units: 1000 = font size): each letter's centre and the width
@@ -1268,7 +1328,8 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
   // scroll-linked fall: drops from above the frame, swinging in and settling upright in its place in the word
   useEffect(() => {
     const blPx = LBOX.bl * fs, mid = fs * 0.36, half = (LBOX.w * fs) / 2;
-    const set = (v) => {
+    const set = () => {
+      const v = f.get();
       const t = segF(v, l.d, l.d + FOOT_FALL);
       const e = easeOut(t);                                        // eases into its exact spot, never passes it
       let y = lerp(-fs * 0.3 - vh * 0.1, base, e);
@@ -1282,7 +1343,7 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
       if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)}, ${(1 - 0.07 * k).toFixed(4)})`;
       if (el.current) el.current.style.transform = tf;
     };
-    set(f.get());
+    set();
     return f.on("change", set);
   }, [f, x, base, fs, vh]);
   // hover / press morph: the outline flows into its cut-paper shape and slides to its new spot in the word
@@ -1307,15 +1368,47 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
 }
 function Footer({ toTop }) {
   const ref = useRef(null);
-  const { scrollYProgress: fRaw } = useScroll({ target: ref, offset: ["start 0.5", "end end"] });
-  const f = useTouchSoft(fRaw);
+  // The drop plays at the site's pace (~1.1s of visible fall, FOOT_RUN), never scrubbed by the scroll: tied to the
+  // glide it fell in ~0.25s during the rush, mostly below the fold. It starts once the word's resting place is on
+  // screen, so the whole fall is seen; scrolling back up lifts the letters out the way they came (1.1s), starting at
+  // once. Reversals mid-way continue from where the word is.
+  const f = useMotionValue(0);
+  const wordAt = useRef(0.6);   // share of the footer that must be in view before the word's spot shows (set below)
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    let run = null, to = 0, lastY = scrollY, dir = 1, raf = 0;
+    const go = (target, full) => {
+      if (to === target) return;
+      to = target; run?.stop();
+      if (target === 0 && f.get() > FOOT_SETTLED) f.set(FOOT_SETTLED);   // past this everything is at rest: skip the dead stretch
+      const d = Math.abs(target - f.get()) * full;
+      run = d > 0.01 ? animate(f, target, { duration: d, ease: "linear" }) : (f.set(target), null);
+    };
+    const tick = () => {
+      raf = 0;
+      const y = scrollY, dy = y - lastY; lastY = y;
+      if (dy) dir = Math.sign(dy);   // sticky: a glide's still last frames don't count as "down"
+      const ratio = (innerHeight - el.getBoundingClientRect().top) / el.offsetHeight;
+      if (ratio < 0.3 || (dir < 0 && ratio < 0.97)) go(0, FOOT_RUN);
+      else if (dir > 0 && ratio >= wordAt.current) go(1, FOOT_RUN);
+    };
+    // going up: the letters rise at the same pace they fell, and the page waits until they're half up
+    footerCtl.lift = () => { const v = Math.min(f.get(), FOOT_SETTLED); dir = -1; go(0, FOOT_RUN); return v > 0.05 ? v * FOOT_RUN * 250 : 0; };   // the page sets off once the letters are a quarter up (the mirror of the way down)
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll); tick();
+    return () => { footerCtl.lift = null; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); cancelAnimationFrame(raf); run?.stop(); };
+  }, [f]);
   const [vp, setVp] = useState(() => ({ w: innerWidth, h: innerHeight }));
   useEffect(() => { const r = () => setVp({ w: innerWidth, h: innerHeight }); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   const lay = FOOT_LAY;
   const fs = Math.min((Math.min(vp.w, MAX_W) * (vp.w < 700 ? 0.88 : 0.76)) / lay.width, vp.h * 0.5);   // word spans ~76% of the content width (88% on phones)
   const left = (vp.w - lay.width * fs) / 2, mid = vp.w / 2;
+  // its own full screen: the words sit where they always have and move with the page (no drift)
   const base = vp.h * 0.48 + fs * 0.36;   // word centred just above the middle
   const wordW = lay.width * fs, capTop = base - fs * 0.72;
+  const tagTop = Math.max(vp.h * 0.12, capTop - vp.h * 0.12);
+  const linksTop = base + vp.h * 0.05;
+  wordAt.current = Math.min(0.95, (base + fs * 0.1) / vp.h);   // the word's baseline is on screen
   // backdrop: the landing rotation, heavily blurred. Every photo stays mounted; the next one fades in over the
   // previous (which stays fully opaque underneath), so there's never a dip between photos
   const [n, setN] = useState(0);
@@ -1324,11 +1417,11 @@ function Footer({ toTop }) {
   // the text arrives with the word: it comes into focus as the letters land and settles on the same beat
   const reveal = (from, blur) => {
     const op = useTransform(f, [from, FOOT_SETTLED], [0, 1]);
-    const y = useTransform(f, [from, FOOT_SETTLED], [14, 0]);
+    const y = 0;   // no drift: the text fades and focuses in place, moving only with the page
     const filter = useTransform(f, (v) => { const b = blur ? (1 - segF(v, from, FOOT_SETTLED)) * 6 : 0; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
     return { opacity: op, y, filter };
   };
-  const tagIn = reveal(0.3, true), linksIn = reveal(0.36), bottomIn = reveal(0.4);
+  const tagIn = reveal(0.04, true), linksIn = reveal(0.3), bottomIn = reveal(0.4);   // the line leads, so the footer never arrives blank
   // the word drops in and rests as the cut-paper letters (no morphing while it falls); once it has landed,
   // hover (mouse) or press-and-hold (touch) morphs it into Libre Baskerville, release morphs it back to paper
   const morph = useMotionValue(1);
@@ -1377,8 +1470,8 @@ function Footer({ toTop }) {
         </div>
         <div className="foot-seam" aria-hidden="true" />
 
-        <div className="foot-ui">
-          <motion.p className="foot-tag" style={{ top: Math.max(vp.h * 0.12, capTop - vp.h * 0.12), ...tagIn }}>Great ideas rarely come from just one discipline.</motion.p>
+        <motion.div className="foot-ui">
+          <motion.p className="foot-tag" style={{ top: tagTop, ...tagIn }}>Great ideas rarely come from just one discipline.</motion.p>
           <div className="foot-hit" aria-hidden="true"
             style={{ left: left - 12, top: base - fs * 0.85, width: wordW + 24, height: fs * 0.95 }}
             onPointerEnter={(e) => { if (e.pointerType === "mouse") heat(); }}
@@ -1386,7 +1479,7 @@ function Footer({ toTop }) {
             onPointerDown={() => { downAt.current = performance.now(); heat(); }}
             onClick={keep}
             onContextMenu={(e) => e.preventDefault()} />
-          <motion.ul className="foot-links" aria-label="Disciplines" style={{ top: base + vp.h * 0.05, left: Math.max(16, left), width: Math.min(vp.w - 32, wordW), ...linksIn }}>
+          <motion.ul className="foot-links" aria-label="Disciplines" style={{ top: linksTop, left: Math.max(16, left), width: Math.min(vp.w - 32, wordW), ...linksIn }}>
             <li>/ Art direction</li><li>/ Creative strategy</li><li>/ UI/UX design</li><li>/ Motion</li><li>/ Digital experiences</li>
           </motion.ul>
           <motion.div className="foot-bottom" style={bottomIn}>
@@ -1394,7 +1487,7 @@ function Footer({ toTop }) {
             <a className="foot-mail" href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
             <p className="foot-year">2026</p>
           </motion.div>
-        </div>
+        </motion.div>
       </div>
     </footer>
   );
@@ -1489,13 +1582,14 @@ function App() {
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
   const stripBlur = useTransform(q, (e) => { const b = TOUCH ? 0 : seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
   const uiOut = useTransform(q, (e) => seg(e, 0, 0.12));
+  const stripUp = useTransform(u, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
   const [dims, setDims] = useState(() => calcDims());
   const dimsRef = useRef(dims); dimsRef.current = dims;
   useEffect(() => { const r = () => setDims(calcDims()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   useMotionValueEvent(posTarget, "change", (v) => setIdx(mod(v)));
   // in Work: from the photo being full size until the exit starts (the card cursor goes the moment you scroll out).
   // Read from the scroll itself: p stops changing once it reaches 1, so it can't tell when you leave.
-  useMotionValueEvent(u, "change", (v) => setInWork(landP(v) > 0.92 && v < LAND_VH + HOLD_VH));
+  useMotionValueEvent(u, "change", (v) => setInWork(landP(v) > 0.92 && v < LAND_VH + HOLD_VH + 0.5));
   const lastP = useRef(0);
   useMotionValueEvent(p, "change", (v) => {
     const top = v < 0.015;
@@ -1588,7 +1682,10 @@ function App() {
   useEffect(() => {
     const check = () => {
       const a = document.getElementById("about"), f = document.getElementById("contact"); if (!a) return;
-      const r = a.getBoundingClientRect(); setShade(r.top < 64 && r.bottom > 64);
+      // the shade under the nav only once About's text actually reaches the nav: at rest (all of it in view, just below
+      // the nav) it stays off, so the ABOUT label isn't washed out by the fade
+      const r = a.getBoundingClientRect(), c = (a.querySelector(".about-inner") || a).getBoundingClientRect();
+      setShade(c.top < 76 && r.bottom > 64);
       const mid = innerHeight * 0.5;
       setSection(f && f.getBoundingClientRect().top < mid ? "contact" : r.top < mid ? "about" : inWorkNow.current ? "work" : null);
     };
@@ -1631,7 +1728,7 @@ function App() {
   const aboutOp = useTransform(aboutIn, (v) => ab(v));
   // touch: no rise. Safari scrolls the page on its own thread and a scroll-linked offset lands a frame behind it, so
   // the text visibly shook against the page when scrolling up and down here; the fade alone carries the entrance
-  const aboutY = useTransform(aboutIn, (v) => (TOUCH ? 0 : (1 - ab(v)) * 24));
+  const aboutY = 0;   // no extra rise: About moves exactly with the page, so the hand-over gap stays even
   // touch: no blur (re-drawn every frame over the whole section, it stuttered in Safari); the fade and rise stay
   const aboutBlur = useTransform(aboutIn, (v) => { const b = TOUCH ? 0 : (1 - ab(v)) * 8; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
   // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),
@@ -1639,12 +1736,12 @@ function App() {
   const split = useRef(null);
   const { scrollYProgress: pInRaw } = useScroll({ target: split, offset: ["start end", "start 0.25"] });
   const pIn = useTouchSoft(pInRaw);
-  const portraitClip = useTransform(pIn, (v) => {
-    if (v >= 0.65) return "inset(0% round 10px)";
-    const inset = ((1 - lerp(HERO_S, 1, ss(clamp01(v / 0.65)))) / 2) * 100;
-    return `inset(${inset.toFixed(3)}% round 10px)`;
-  });
-  const portraitZoom = useTransform(pIn, (v) => lerp(HERO_ZOOM, 1, ss(clamp01((v - 0.45) / 0.55))));
+  // done like the landing window: an inner window scaled to the visible share, with the photo counter-scaled inside, so
+  // it all runs on the GPU. (An animated clip-path re-drew the portrait, and with it the whole blurred About block,
+  // every frame: the pause near the end of Work → About.) The figure itself stays unscaled: the story is measured off it.
+  const portraitS = useTransform(pIn, (v) => (v >= 0.65 ? 1 : lerp(HERO_S, 1, ss(clamp01(v / 0.65)))));
+  const portraitR = useTransform(portraitS, (s) => `${(10 / s).toFixed(2)}px`);   // corners stay 10px on screen while it grows
+  const portraitZoom = useTransform([pIn, portraitS], ([v, s]) => lerp(HERO_ZOOM, 1, ss(clamp01((v - 0.45) / 0.55))) / s);
 
   // the calm landing window (the photo between the two name lines): its visible part is the frame's middle HERO_S
   const heroHit = (x, y) => {
@@ -1677,7 +1774,7 @@ function App() {
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) glideTo(el.offsetTop + (vh / 100) * innerHeight); };
+  const scrollToVh = (vh) => { const el = track.current; if (el) (vh === LAND_VH && scrollY < el.offsetTop + (vh / 100) * innerHeight ? openWorkTo : glideTo)(el.offsetTop + (vh / 100) * innerHeight); };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -1745,8 +1842,7 @@ function App() {
     if (e.target.closest("button, a, .work-ui")) return;
     if (repeatPick(e)) return;   // a quick repeat of PREV / NEXT that landed in the gap
     if (e.clientY >= innerHeight / 2) {   // bottom half (the down arrow): on to About, at the same gentle pace
-      const a = document.getElementById("about"); if (!a) return;
-      const y = a.getBoundingClientRect().top + scrollY;
+      const y = aboutRest(); if (y == null) return;
       return glideTo(y);
     }
     glideTo(0);
@@ -1757,52 +1853,132 @@ function App() {
     addEventListener("keydown", key); return () => removeEventListener("keydown", key);
   }, [inWork]);
 
-  // never rest halfway through a transition: when scrolling stops (and no finger is down) between the landing and
-  // Work, or between Work and About, the page glides on to the end it was heading for (or back, if it was scrolling
-  // up). A new touch or wheel takes over at once. Work itself (the hold) and everything else is left alone.
+  // Apple-style scroll (decided with RV: "natural, not forced anywhere"). The page always follows the wheel or finger
+  // exactly; nothing is ignored or delayed. Only when it comes to rest between two stops (landing, Work, About's top,
+  // About's end, the footer) does it ease onto one: wheel — a real scroll (12%+ of the way) carries on, a nudge settles
+  // back; touch — like iOS paging, where the release momentum would coast decides, and the settle carries the finger's
+  // speed. One flick moves one stop: a gesture that crosses a stop it didn't start at comes to rest there (its fading
+  // inertia is absorbed); a fresh gesture passes freely. Any new wheel or touch takes over a settle at once.
+  // Reading About (its top to where the footer appears) never settles.
   useEffect(() => {
     let timer = 0, touching = false, lastY = scrollY, dir = 0, snapping = false;
+    let lastWheel = 0, origin = null, held = false, lastAbs = 0, flingFrom = null, peak = 0;
     const geo = () => {
       const el = track.current; if (!el) return null;
       const range = el.offsetHeight - innerHeight; if (range <= 0) return null;
-      const uOf = (y) => ((y - el.offsetTop) / range) * (TRACK_VH - 100), yOf = (uu) => el.offsetTop + (uu / (TRACK_VH - 100)) * range;
-      const a = document.getElementById("about"), aboutY = a ? a.getBoundingClientRect().top + scrollY : yOf(TRACK_VH - 100);
-      return { uOf, yOf, aboutY };
+      const yOf = (uu) => el.offsetTop + (uu / (TRACK_VH - 100)) * range;
+      const a = aboutRest() ?? yOf(TRACK_VH - 100);   // About's resting point: all of it in view
+      const ft = document.getElementById("contact"), f = document.documentElement.scrollHeight - innerHeight;
+      const footTop = ft ? ft.getBoundingClientRect().top + scrollY : f;
+      const endA = footTop - innerHeight, e = endA - a < innerHeight * 0.25 ? a : endA;   // About's end (or its top, if About fits)
+      const stops = [0, yOf(LAND_VH), a]; if (e > a + 2) stops.push(e); if (f > stops[stops.length - 1] + 2) stops.push(f);
+      return { a, e, f, stops };
     };
-    const check = () => {
-      if (touching || snapping || introRef.current || document.documentElement.classList.contains("menu-open")) return;
-      const g = geo(); if (!g || !dir) return;
-      const now = g.uOf(scrollY), exitTo = Math.min(TRACK_VH - 100, g.uOf(g.aboutY)), EDGE = 1.5;
-      let to = null;
-      if (now > EDGE && now < LAND_VH - EDGE) to = dir > 0 ? g.yOf(LAND_VH) : g.yOf(0);
-      // past Work (cushion included): any real move down carries on to About, a move up (or a tiny nudge) settles back in Work
-      else if (now > LAND_VH + EDGE && now < exitTo - EDGE) to = dir > 0 && now > LAND_VH + 4 ? g.aboutY : g.yOf(LAND_VH);
-      if (to == null) return;
+    // the two stops around y, or null when y sits on a stop or in About's free reading stretch
+    const segOf = (g, y) => {
+      for (let i = 0; i < g.stops.length - 1; i++) {
+        const A = g.stops[i], B = g.stops[i + 1];
+        if (y > A + 2 && y < B - 2) return A === g.a && B === g.e ? null : [A, B];
+      }
+      return null;
+    };
+    const settle = (to, v0, seg, fixed, ease) => {
+      const y = scrollY, dist = to - y; if (Math.abs(dist) < 2) return;
+      const moving = v0 && Math.sign(v0) === Math.sign(dist) && Math.abs(v0) > 0.08;
+      // already moving: a plain ease-out that starts at exactly that speed (1-(1-t)³ starts at 3× its average speed),
+      // so the page never slows and picks up again, and never drags; 0.6–1.4s. From rest (or turning back): the S.
+      const dur = fixed || moving ? fixed || Math.min(1.4, Math.max(0.6, (3 * Math.abs(dist)) / Math.abs(v0) / 1000))
+        : Math.max(0.7, GLIDE_S * Math.sqrt(Math.min(1, Math.abs(dist) / (seg[1] - seg[0]))));   // a short way home is shorter
+      const s0 = moving ? (v0 * dur * 1000) / dist : 0;
       snapping = true;
       const done = () => { snapping = false; lastY = scrollY; };
-      if (lenis) lenis.scrollTo(to, { duration: GLIDE_S * 0.7, easing: glideEase, onComplete: done });
-      else { scrollTo({ top: to, behavior: "smooth" }); setTimeout(done, 900); }
+      if (lenis) lenis.scrollTo(to, { duration: dur, easing: moving ? openEaseFrom(s0) : ease || openEase, force: true, onComplete: done });
+      else { scrollTo({ top: to, behavior: "smooth" }); setTimeout(done, dur * 1000); }
     };
+    wheelGate.fn = (d) => {
+      if (!d.event.type.includes("wheel")) return true;
+      const t = performance.now(), dy = d.deltaY, ad = Math.abs(dy);
+      const swallow = () => { if (d.event.cancelable) d.event.preventDefault(); return false; };
+      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; peak = 0; }   // a new gesture
+      lastWheel = t;
+      if (held) {
+        if (ad > lastAbs * 1.15 + 1) { held = false; peak = ad; cancel(); origin = lenis.targetScroll; }   // a fresh push: it takes over
+        else { lastAbs = ad; return swallow(); }                                       // the flick's fading tail
+      }
+      const g = geo(); if (!g || introRef.current || !dy) return true;
+      const from = lenis.targetScroll, to = from + dy;
+      // leaving the footer upward: as before, the letters lead (they rise first, the way they came down) and the page
+      // then glides back to About on the one 1.8s glide. The rest of that gesture is absorbed.
+      if (dy < 0 && from >= g.f - 2 && !snapping) {
+        const back = g.stops[g.stops.length - 2], wait = footerCtl.lift?.() || 0;
+        held = true; lastAbs = ad; snapping = true;
+        setTimeout(() => { snapping = false; settle(back, 0, [back, g.f], FOOT_BACK_S, footBackEase); }, wait);
+        return swallow();
+      }
+      for (const st of g.stops) {
+        if (Math.abs(origin - st) <= 2) continue;   // the stop this gesture set off from never holds it
+        if ((from < st - 0.5 && to >= st) || (from > st + 0.5 && to <= st)) { held = true; lastAbs = ad; lenis.scrollTo(st); return swallow(); }
+      }
+      // a trackpad flick hands over while it's still moving: once its deltas have faded below half their peak, the
+      // settle takes over at the page's current speed and the rest of the fading tail is absorbed. (Waiting for the
+      // tail to end let the page slow almost to a stop and then pick up again: the freeze between sections.) A fresh
+      // push takes back over at once. Mouse-wheel notches don't fade, so they keep the quiet-wheel hand-off.
+      peak = Math.max(peak, ad);
+      if (!snapping && !clickGlide.on && peak > 6 && ad < peak * 0.5 && segOf(g, scrollY)) {
+        dir = Math.sign(dy); check();
+        if (snapping) { held = true; lastAbs = ad; return swallow(); }
+      }
+      return true;
+    };
+    const check = () => {
+      if (touching || snapping || clickGlide.on || introRef.current || document.documentElement.classList.contains("menu-open")) return;
+      const g = geo(); if (!g || !dir) return;
+      const y = scrollY, seg = segOf(g, y); if (!seg) return;
+      const rest = lenis ? lenis.targetScroll : y;   // where the scroll is already heading
+      const p = (rest - seg[0]) / (seg[1] - seg[0]);
+      const t0 = trail[0], now = performance.now();
+      const v = t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;   // its speed right now, px/ms
+      settle(dir > 0 ? (p > 0.12 ? seg[1] : seg[0]) : (p < 0.88 ? seg[0] : seg[1]), v, seg);
+    };
+    const trail = [];   // recent scroll positions, to read a swipe's speed as the finger lifts
     const onScroll = () => {
-      const y = scrollY; if (!snapping && Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY); lastY = y;
+      const y = scrollY, now = performance.now();
+      trail.push([now, y]); while (trail.length && now - trail[0][0] > 100) trail.shift();
+      if (!snapping && Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY); lastY = y;
       clearTimeout(timer); timer = setTimeout(check, TOUCH ? 140 : 180);
+      // a notched mouse wheel can finish its smoothing before the wheel counts as quiet: hand over just before it
+      // arrives, so the settle continues the motion instead of starting after a stop
+      if (!snapping && !touching && lenis && now - lastWheel > 40 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
     const cancel = () => { if (snapping) { snapping = false; lenis?.stop(); lenis?.start(); } };   // the visitor takes over
-    const tStart = () => { touching = true; cancel(); }, tEnd = () => { touching = false; clearTimeout(timer); timer = setTimeout(check, 140); };
-    const wheel = () => cancel();
+    const tStart = () => { touching = true; flingFrom = scrollY; clickGlide.on = false; cancel(); };
+    const tEnd = () => {
+      touching = false; clearTimeout(timer);
+      const g = geo(), y = scrollY, t0 = trail[0], now = performance.now();
+      const v = t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;   // px/ms over the last ~100ms
+      const seg = g && !introRef.current ? segOf(g, y) : null;
+      if (seg && Math.abs(y - (flingFrom ?? y)) > 4) {
+        const proj = y + v * 500;   // where the release momentum would coast to (iOS-style projection)
+        lenis?.stop(); lenis?.start();   // the settle takes over from the fling, at the same speed
+        settle(Math.abs(proj - seg[0]) < Math.abs(proj - seg[1]) ? seg[0] : seg[1], v, seg); return;
+      }
+      timer = setTimeout(check, 140);
+    };
+    let wTimer = 0;
+    const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
     addEventListener("scroll", onScroll, { passive: true }); addEventListener("touchstart", tStart, { passive: true });
     addEventListener("touchend", tEnd, { passive: true }); addEventListener("touchcancel", tEnd, { passive: true }); addEventListener("wheel", wheel, { passive: true });
-    return () => { clearTimeout(timer); removeEventListener("scroll", onScroll); removeEventListener("touchstart", tStart); removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd); removeEventListener("wheel", wheel); };
+    return () => { wheelGate.fn = null; clearTimeout(timer); clearTimeout(wTimer); removeEventListener("scroll", onScroll); removeEventListener("touchstart", tStart); removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd); removeEventListener("wheel", wheel); };
   }, []);
   const toY = (frac) => (e) => { e.preventDefault(); scrollToVh(frac ? LAND_VH : 0); };
   const toContact = (e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); };
-  const toAbout = (e) => { e.preventDefault(); const a = document.getElementById("about"); if (a) smoothTo(a); };
+  const toAbout = (e) => { e.preventDefault(); const y = aboutRest(); if (y != null) smoothTo(y); };
   const stop = (e) => e.preventDefault();
   // arriving back from a project page: jump straight to the section that was asked for
   useLayoutEffect(() => {   // before paint, so the page never shows its top first
     const t = pendingTarget; pendingTarget = null; if (!t) return;
     const at = () => { const el = track.current; return t === "work" ? el.offsetTop + (LAND_VH / 100) * innerHeight
-      : t === "about" ? document.getElementById("about").getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight; };
+      : t === "about" ? aboutRest() : document.documentElement.scrollHeight; };
     const land = () => { const y = at(); lenis?.resize(); scrollTo(0, y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
     land();
     // hold it there for a moment: a late layout change, the browser's scroll restoration or leftover smooth-scroll
@@ -1838,7 +2014,7 @@ function App() {
           {atTop && !intro && <Trail images={TILES} />}
 
           <HeroFrame scale={heroScale} opacity={heroOp} win={heroWin} frozen={!atTop || intro} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
-          <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur }}
+          <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur, y: stripUp }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
             {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} centreOff={centreOff} />)}
           </motion.div>
@@ -1897,8 +2073,10 @@ function App() {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
             </div>
-            <motion.figure ref={portraitEl} className="about-portrait" style={{ clipPath: portraitClip }}>
-              <motion.img src={portrait} alt="Vignesh Ravichandran, seated, looking off to the side" style={{ scale: portraitZoom }} />
+            <motion.figure ref={portraitEl} className="about-portrait">
+              <motion.span className="about-portrait-win" style={{ scale: portraitS, borderRadius: portraitR }}>
+                <motion.img src={portrait} decoding="async" alt="Vignesh Ravichandran, seated, looking off to the side" style={{ scale: portraitZoom }} />
+              </motion.span>
             </motion.figure>
           </div>
           <div className="about-grid">
