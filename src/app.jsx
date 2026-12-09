@@ -469,10 +469,10 @@ const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({
 // projects that live in the code, not in Sanity: Cursair's page embeds its interactive story (cursair/, copied to
 // dist/cursair by build.js). On the public site the phone parts play as demos; on a Mac running PhoneDraw they pair for real.
 WORK.push({
-  src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair",
+  src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair", heroName: "Curs-air",   // heroName: how the title spells it
   headline: "point without touching.", year: "2026",
   roles: ["Product design", "UI/UX design", "Motion", "Engineering"], services: ["UI/UX design", "Motion", "Digital experiences"],
-  description: "Your iPhone becomes a pointer for the big screen. Scan a QR code on your Mac and it points, clicks, draws and plays the trackpad. No app, no account, and nothing leaves your Wi‑Fi.\n\nEvery part of it is below, and it all works: draw, point and click, play the trackpad, and watch the messages fly.",
+  description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Cursair, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.\n\nTry it below. Draw a line, open a folder, play a track and see what keeps the cursor steady.",
   meta: "Cursair — Product design", body: [], embed: "/cursair/index.html?embed",
 });
 const N = WORK.length;
@@ -1112,7 +1112,7 @@ function ProjectPage({ p }) {
       <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); }} />
       <header className="proj-head">
         <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
-        <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.client}{p.headline ? <>,<br />{p.headline}</> : null}</motion.h1>
+        <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>,<br />{p.headline}</> : null}</motion.h1>
         {p.description && <motion.div className="proj-desc" {...rise(2)}><Description text={p.description} /></motion.div>}
         {p.services?.length > 0 && <motion.ul className="proj-services" aria-label="Services" {...rise(2.5)}>{p.services.map((x) => <li key={x}>{x}</li>)}</motion.ul>}
       </header>

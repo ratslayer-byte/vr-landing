@@ -342,8 +342,8 @@
   <h1>Cursair</h1>
   <div class="date">27 November 2026</div>
 
-  <p>Cursair turns your iPhone into a pointer for the big screen: point without touching. Scan a QR code on your Mac, and the phone points, clicks, draws and plays the trackpad, live, as white chalk on green. There's no app to install and no account.</p>
-  <p id="introTry">Try it right here: draw on the screen below with your mouse or finger. Better still, press <strong>Draw with your phone</strong> and scan the code. The phone opens a web page, not an app, and talks to the Mac directly over Wi‑Fi. From then on it drives every screen on this page, whichever one you’ve scrolled to.</p>
+  <p id="introPair">I wanted pairing to be as simple as scanning a QR code. Your iPhone opens a page in Safari and connects directly to your Mac over WiFi. No phone app. No account. Once you’re connected, the same phone controls every demo as you scroll.</p>
+  <p id="introTry">Start with a scribble. Draw below with your mouse, or choose <strong>Draw with your phone</strong> and scan the code to draw from your iPhone.</p>
 
   <!-- 1 · draw -->
   <figure class="wide">
@@ -372,9 +372,9 @@
           <div class="scan" data-state="pill">
             <div class="scancard" role="dialog" aria-label="Scan with your iPhone">
               <div class="sc-head"><b>Scan with your iPhone</b><button class="sc-x" data-scan="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2 2 10"/></svg></button></div>
-              <div class="sc-sub">Use the Camera app. No app to install.</div>
+              <div class="sc-sub">Scan the QR code with your iPhone’s Camera app. Safari opens a page and your phone pairs with this screen.</div>
               <img class="tb-qr" alt="QR code that pairs your iPhone with this screen" hidden>
-              <p class="tb-off">To pair a real phone, open this page on the Mac running Cursair: <code>localhost:4848/about</code></p>
+              <p class="tb-off" hidden></p>
               <ol class="tb-steps" hidden><li data-s="1"><i></i><span>Scan</span></li><li data-s="2"><i></i><span>Join</span></li><li data-s="3"><i></i><span>Connect</span></li></ol>
               <div class="tb-st" hidden><span class="dot tdot"></span><span class="tbst">Waiting for your phone</span></div>
             </div>
@@ -383,12 +383,12 @@
         </div>
       </div>
     </div>
-    <figcaption>Draw on the screen, or scan the code to draw from your iPhone. It updates 100 times a second.</figcaption>
+    <figcaption>Try the chalkboard with your mouse or your paired iPhone. As you draw, the phone sends 100 updates a second.</figcaption>
   </figure>
 
   <!-- 2 · point and click -->
   <h2><span class="num">02</span>Point and click</h2>
-  <p>The phone isn't only a pen. Aim it at the screen and the cursor follows; tap, and whatever is under the cursor gets clicked. Open a folder, flip to the next slide, close a window, all from across the room.</p>
+  <p>For Duck Hunt, I needed the cursor to follow wherever I aimed. Point your iPhone at the screen and the cursor follows. Tap to click. Open a folder, advance a slide or close a window from across the room.</p>
 
   <figure class="wide">
     <div class="frame">
@@ -406,16 +406,16 @@
             <div class="wbar"><button class="tl close" data-click aria-label="Close window"></button><i class="tl"></i><i class="tl"></i><span class="wt"></span></div>
             <div class="wbody"></div>
           </div>
-          <div class="hint low dhint">Point at an icon, then click</div><svg class="arrow" viewBox="0 0 17 24" aria-hidden="true"><path d="M1.5 1.5v17.2l4.3-4 3 6.8 3-1.3-3-6.7h6.1z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <div class="hint low dhint">Point at an icon. Click to open.</div><svg class="arrow" viewBox="0 0 17 24" aria-hidden="true"><path d="M1.5 1.5v17.2l4.3-4 3 6.8 3-1.3-3-6.7h6.1z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
         </div>
       </div>
     </div>
-    <figcaption>Point at an icon and it reaches for your cursor. Click to open it, and the red dot to close it.</figcaption>
+    <figcaption>Watch the icons lean towards your cursor. Click one to open it, then click the red dot to close it.</figcaption>
   </figure>
 
   <!-- 3 · trackpad -->
-  <h2><span class="num">03</span>It doubles as a trackpad</h2>
-  <p>Sometimes pointing is too much. Lay the phone flat and it becomes a trackpad: slide a finger to nudge the cursor, tap to click. Quick swipes travel further than slow ones, just like the trackpad on a Mac.</p>
+  <h2><span class="num">03</span>And it’s a trackpad</h2>
+  <p>Lay your iPhone flat and slide a finger to move the cursor. Tap to click. Swipe quickly to travel further, or move slowly to land right where you want. It works like the trackpad on your Mac.</p>
 
   <figure class="wide">
     <div class="frame">
@@ -434,16 +434,16 @@
               <button data-click data-act="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM13.5 12 5 18V6z"/></svg></button>
             </div>
           </div>
-          <div class="hint low dhint">Drag anywhere to slide the cursor · click to tap</div><svg class="arrow" viewBox="0 0 17 24" aria-hidden="true"><path d="M1.5 1.5v17.2l4.3-4 3 6.8 3-1.3-3-6.7h6.1z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <div class="hint low dhint">Drag to move. Click to tap.</div><svg class="arrow" viewBox="0 0 17 24" aria-hidden="true"><path d="M1.5 1.5v17.2l4.3-4 3 6.8 3-1.3-3-6.7h6.1z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
         </div>
       </div>
     </div>
-    <figcaption>Drag anywhere on the screen to slide the cursor, then click to press play. With your phone, it turns into a trackpad.</figcaption>
+    <figcaption>Drag anywhere in the demo to move the cursor, then click Play. With your iPhone paired, swipe and tap on the phone.</figcaption>
   </figure>
 
   <!-- 4 · messages -->
   <h2><span class="num">04</span>100 messages a second</h2>
-  <p>While you draw, the phone tells the Mac where your finger is, 100 times a second. Each dot below is one of those messages. The phone never waits for a reply, so when one gets lost on a busy Wi‑Fi, the next is already on its way and the line keeps flowing.</p>
+  <p>As you draw, your iPhone sends your finger’s position to your Mac 100 times a second. Each dot below is one message. The phone keeps sending without waiting for a reply. If a message gets lost on busy WiFi, the next one is already on its way.</p>
 
   <figure class="wide">
     <div class="frame">
@@ -460,12 +460,12 @@
         </div>
       </div>
     </div>
-    <figcaption>Draw, then make the Wi‑Fi worse. Red dots never arrived, and the line still flows.</figcaption>
+    <figcaption>Draw a line, then switch the WiFi setting to Busy or Bad. The red dots show what got lost. Watch the line keep going.</figcaption>
   </figure>
 
   <!-- 5 · air -->
   <h2><span class="num">05</span>Steady aim</h2>
-  <p>When you point the phone, your hand shakes and the sensors are noisy. The Mac smooths the aim with a One Euro filter: heavy smoothing while your hand is nearly still, almost none when you swing, so the cursor is steady without feeling slow. Turn it off to feel the difference.</p>
+  <p>A small shake in your hand can make the cursor jump. I used a One Euro filter on the Mac to smooth out that jitter. It smooths more when you hold still and less when you move quickly, so the cursor can keep up. Try it with smoothing off.</p>
 
   <figure class="wide">
     <div class="frame">
@@ -473,7 +473,7 @@
       <div class="body" id="air">
         <div class="aimgrid">
           <div class="airzone" style="touch-action:none">
-            <div class="screen"><canvas></canvas><div class="hint ahint">Aim with your pointer, hold to draw</div><div class="ring"></div>
+            <div class="screen"><canvas></canvas><div class="hint ahint">Move to aim. Hold to draw.</div><div class="ring"></div>
               <div class="pill"><span class="dot ok"></span><span class="aimsrc">your mouse</span></div>
             </div>
           </div>
@@ -491,28 +491,28 @@
         </div>
       </div>
     </div>
-    <figcaption class="airhint">Move your pointer to aim, hold the mouse button to draw. With your phone connected, the phone on the right tilts exactly as yours does.</figcaption>
+    <figcaption class="airhint">Move your mouse to aim and hold the button to draw. Pair your iPhone and the little phone on the right mirrors your tilt.</figcaption>
   </figure>
 
   <!-- 6 · private -->
-  <h2><span class="num">06</span>Nothing leaves your Wi‑Fi</h2>
+  <h2><span class="num">06</span><span id="privTitle">On your WiFi</span></h2>
   <ul class="plain" id="privacy">
-    <li><strong>No outside servers.</strong> The connection uses only local Wi‑Fi addresses, with no STUN or TURN, so not even your public IP goes to a third party.</li>
-    <li><strong>No outside relay.</strong> If the direct link fails, drawing falls back to the server on your own Mac.</li>
-    <li><strong>HTTPS on the phone,</strong> because iPhone Safari only allows motion sensors on secure pages. The Mac makes its own certificate for its Wi‑Fi address.</li>
-    <li><strong>A secret room.</strong> The room code only lives in the QR code; the Mac never shows it on screen.</li>
+    <li><strong>No outside servers.</strong> Cursair connects using local WiFi addresses, without STUN or TURN. It never sends your public IP to a third party.</li>
+    <li><strong>A backup on your Mac.</strong> If the direct connection drops, drawing falls back to the server on your Mac.</li>
+    <li><strong>HTTPS for motion.</strong> Safari on iPhone needs a secure page to access motion sensors. Your Mac creates a certificate for its WiFi address.</li>
+    <li><strong>A room code inside the QR code.</strong> Your Mac never displays the room code as text.</li>
   </ul>
 
   <!-- 7 · try -->
-  <h2><span class="num">07</span>Try it</h2>
-  <p>Cursair is a small Node server and a few web pages. Run it on the Mac:</p>
+  <h2><span class="num">07</span>Try it on your Mac</h2>
+  <p>Cursair runs on a small Node server and a few web pages. Start it on your Mac.</p>
   <pre><code>cd PhoneDraw
 npm install
 npm start</code><button class="btn copy" data-copy>Copy</button></pre>
-  <p>Open <code>localhost:4848</code> for the canvas, or <code>localhost:4848/about</code> for this page, and scan the code with your iPhone on the same Wi‑Fi.</p>
-  <p class="note2">The first time, Safari warns about the certificate, because the Mac signed it itself. Accept it once and the link works from then on.</p>
+  <p>Open <code>localhost:4848</code> for the canvas or <code>localhost:4848/about</code> for the interactive story. Connect your iPhone to the same WiFi and scan the QR code.</p>
+  <p class="note2">Safari shows a warning the first time because your Mac signed its own certificate. For your own Cursair server, you only need to accept it once.</p>
 
-  <footer>Steady aim borrows its maths from Sky Shot, which adapts AimMac's laser‑pointer model (MIT).</footer>
+  <footer>The maths behind Steady Aim comes from Sky Shot, which adapts AimMac’s laser pointer model (MIT).</footer>
 </main>
 
 <script src="/cursair/ink.js"></script>
@@ -814,11 +814,10 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     const close = () => { demoGo++; set(false); }; // closing by hand stops the demo; the card closing itself after Connected doesn't
     card.querySelector('[data-scan=close]').addEventListener('click', close);
     if (TOUCH) { // demo face (phones): steps and status show, the QR stays hidden (a code that pairs nothing would only confuse)
-      const off = card.querySelector('.tb-off');
-      off.innerHTML = 'A demo phone pairs and draws here. With Cursair on your Mac, scan the code and it’s your phone.';
       card.querySelector('.tb-steps').hidden = false; card.querySelector('.tb-st').hidden = false;
+      card.querySelector('.sc-sub').textContent = 'On this page, a demo phone connects and draws. With Cursair running on your Mac, scan the QR code with your iPhone’s Camera app to pair your own.';
       const intro = document.getElementById('introTry');
-      if (intro) intro.innerHTML = 'Try it right here: draw on the screen below with your ' + (matchMedia('(pointer: coarse)').matches ? 'finger' : 'mouse') + ', or press <strong>Draw with your phone</strong> to watch a phone pair and draw. With Cursair running on your Mac, your real phone pairs the same way and drives every screen on this page, whichever one you’ve scrolled to.';
+      if (intro) intro.innerHTML = 'Start with a scribble. Draw below with your finger, or choose <strong>Draw with your phone</strong> to watch a demo phone pair and draw.';
     }
     stage.querySelector('.sdim').addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
     fit(true); document.fonts && document.fonts.ready.then(() => fit(true));
@@ -1227,10 +1226,15 @@ async function main() {
     const { toString } = await import(here('qr.js'));
     const svg = await toString(here('pad.html') + '?cloud&room=' + room, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
     qrSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    const priv = document.getElementById('privacy');
-    const intro = document.getElementById('introTry');
-    if (intro) intro.innerHTML = 'Try it right here: draw on the screen below with your mouse. Better still, press <strong>Draw with your phone</strong> and scan the code. The phone opens a web page, not an app, and connects straight to this page. From then on it drives every screen here, whichever one you’ve scrolled to.';
-    if (priv) priv.insertAdjacentHTML('afterend', '<p class="note2">On this website there’s no Mac server, so a free matchmaker (PeerJS) introduces your phone to this page and a public STUN server helps them find each other. After that, everything you do goes straight between the two.</p>');
+    const pair = document.getElementById('introPair');
+    if (pair) pair.textContent = 'I wanted pairing to be as simple as scanning a QR code. Your iPhone opens a page in Safari and connects directly to this page. No phone app. No account. Once you’re connected, the same phone controls every demo as you scroll.';
+    const title = document.getElementById('privTitle'), list = document.getElementById('privacy');
+    if (title) title.textContent = 'An introduction, then direct';
+    if (list) list.innerHTML = '<li><strong>A quick introduction.</strong> On this website, a free matchmaking service (PeerJS) introduces your iPhone to this page, and a public STUN server helps them find each other. Both see your network addresses.</li>'
+      + '<li><strong>Then direct.</strong> Once you’re paired, everything you draw goes straight between your iPhone and this page.</li>'
+      + '<li><strong>HTTPS for motion.</strong> Safari on iPhone needs a secure page to access motion sensors. This site is already secure.</li>'
+      + '<li><strong>A room code inside the QR code.</strong> The page never displays the room code as text, and it changes every time you load the page.</li>'
+      + '<li><strong>Fully local on your Mac.</strong> Run Cursair yourself and it connects using local WiFi addresses only, with no outside servers.</li>';
   }
   TB.enableLive(qrSrc);
   const idle = cloud ? 'no phone yet' : 'demo phone';
