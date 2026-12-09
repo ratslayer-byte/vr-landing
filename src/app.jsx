@@ -1956,25 +1956,19 @@ function App() {
       const y = scrollY, now = performance.now();
       trail.push([now, y]); while (trail.length && now - trail[0][0] > 100) trail.shift();
       if (!snapping && Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY); lastY = y;
-      clearTimeout(timer); timer = setTimeout(check, TOUCH ? 140 : 180);
+      clearTimeout(timer); timer = setTimeout(check, TOUCH ? 160 : 180);
       // a notched mouse wheel can finish its smoothing before the wheel counts as quiet: hand over just before it
-      // arrives, so the settle continues the motion instead of starting after a stop
-      if (!snapping && !touching && lenis && now - lastWheel > 40 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
+      // arrives, so the settle continues the motion instead of starting after a stop. Wheel only (a wheel event in the
+      // last 1.5s): on a phone, native scrolling always looks "arrived", so this fired on every frame of a fling.
+      if (!snapping && !touching && lenis && now - lastWheel > 40 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
     const cancel = () => { if (snapping) { snapping = false; lenis?.stop(); lenis?.start(); } };   // the visitor takes over
     const tStart = () => { touching = true; flingFrom = scrollY; clickGlide.on = false; cancel(); };
-    const tEnd = () => {
-      touching = false; clearTimeout(timer);
-      const g = geo(), y = scrollY, t0 = trail[0], now = performance.now();
-      const v = t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;   // px/ms over the last ~100ms
-      const seg = g && !introRef.current ? segOf(g, y) : null;
-      if (seg && Math.abs(y - (flingFrom ?? y)) > 4) {
-        const proj = y + v * 500;   // where the release momentum would coast to (iOS-style projection)
-        lenis?.stop(); lenis?.start();   // the settle takes over from the fling, at the same speed
-        settle(Math.abs(proj - seg[0]) < Math.abs(proj - seg[1]) ? seg[0] : seg[1], v, seg); return;
-      }
-      timer = setTimeout(check, 140);
-    };
+    // touch: the phone's own momentum is never interrupted. Settling the moment the finger lifted fought iOS's native
+    // coast (two motions writing the scroll at once): the page jumped and ignored the finger (RV: "scrolling on mobile is
+    // so horrible, everything is jumping"). Now the fling coasts out natively and only once the page has come to rest
+    // (no scroll for 160ms) does it ease onto a stop, if it stopped between two (check, same rule as the wheel).
+    const tEnd = () => { touching = false; clearTimeout(timer); timer = setTimeout(check, 160); };
     let wTimer = 0;
     const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
     addEventListener("scroll", onScroll, { passive: true }); addEventListener("touchstart", tStart, { passive: true });
