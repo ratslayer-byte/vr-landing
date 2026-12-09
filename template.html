@@ -180,7 +180,10 @@
   .story-more-inner > p:last-child { margin-bottom: 0; }
   .about-split { container-type: inline-size; }
   /* fills the story's height, but never longer than a 2:3 portrait (a long story beside a narrow column made it a strip): top-aligned */
-  .about-portrait { position: relative; margin: 0; align-self: start; height: 100%; min-height: 420px; max-height: calc((100cqw - clamp(32px, 6vw, 96px)) / 2.25 * 1.5); border-radius: 10px; overflow: hidden; background: transparent; }
+  /* the portrait (and the story cut level with it) gives way to the screen's height, so the whole of About — label,
+     portrait + story, the Agencies / Clients / Training row — fits on one screen below the nav (RV: "About is still not
+     fit into the section"). 440px = the nav's shade, the label, the gap, the credits row and a little air below. */
+  .about-portrait { position: relative; margin: 0; align-self: start; height: 100%; min-height: clamp(260px, calc(100svh - 440px), 420px); max-height: min(calc((100cqw - clamp(32px, 6vw, 96px)) / 2.25 * 1.5), max(260px, calc(100svh - 440px))); border-radius: 10px; overflow: hidden; background: transparent; }
   @supports not (height: 1cqw) { .about-portrait { height: auto; aspect-ratio: 2 / 3; } }
   /* tablets: the columns get too narrow side by side, so the portrait sits above the story (like phones), 4:5 */
   @media (min-width: 701px) and (max-width: 1100px) {

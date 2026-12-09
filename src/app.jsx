@@ -1981,7 +1981,12 @@ function App() {
       const a = aboutRest() ?? yOf(TRACK_VH - 100);   // About's resting point: all of it in view
       const ft = document.getElementById("contact"), f = document.documentElement.scrollHeight - innerHeight;
       const footTop = ft ? ft.getBoundingClientRect().top + scrollY : f;
-      const endA = footTop - vpH(), e = endA - a < vpH() * 0.25 ? a : endA;   // About's end (or its top, if About fits)
+      // About's end: where its content's last line sits just above the screen's bottom edge, if the content is taller
+      // than the screen (it used to need 25% of a screen to spare before it counted, so a About that overran by a little
+      // was skipped: the next scroll went straight on to the footer, never showing its last rows)
+      const inner = document.querySelector("#about .about-inner");
+      const innerEnd = inner ? inner.offsetHeight + (inner.getBoundingClientRect().top + scrollY - (new DOMMatrixReadOnly(getComputedStyle(inner).transform === "none" ? undefined : getComputedStyle(inner).transform).m42)) : 0;
+      const endA = footTop - vpH(), e0 = Math.min(endA, Math.max(a, innerEnd + 32 - vpH())), e = e0 - a < 24 ? a : e0;   // under 24px: within the air below, not worth a stop
       const stops = [0, yOf(LAND_VH), a]; if (e > a + 2) stops.push(e); if (f > stops[stops.length - 1] + 2) stops.push(f);
       return { a, e, f, stops };
     };
