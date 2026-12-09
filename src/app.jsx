@@ -636,6 +636,29 @@ function CardCursor() {
                  : { key: `${word}${i}b`, r: L.g.r, x: L.x0 - L.g.adv / 2, k: 1, col: null }; };
   const from = useRef(null), to = useRef(null), t = useMotionValue(1);
   const lastArrow = useRef(null); lastArrow.current = arrow;
+  // the letter morphs are worked out ahead, a few at a time while the page is idle after loading (RV: "the Work cursor
+  // lags and jumps when we first load"): each one was computed on the spot the first time it played, and the first
+  // sweep over the row stalled the page ~0.4s mid-move, so the cursor froze and then leapt to the pointer
+  useEffect(() => {
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const jobs = [];
+    CC_WORDS.forEach((w) => [0, 1, 2, 3].forEach((i) => {
+      jobs.push([shape(w, i, false), shape(w, i, true)]);
+      CC_WORDS.forEach((v) => { if (v !== w) jobs.push([shape(v, i, true), shape(w, i, true)]); });
+    }));
+    const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 50));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    let id = 0, k = 0;
+    const work = (dl) => {
+      do {
+        const [a, b] = jobs[k++], key = a.key + ">" + b.key;
+        if (!morphs.current[key]) morphs.current[key] = makeMorph(a.r, b.r);
+      } while (k < jobs.length && dl.timeRemaining() > 6);
+      if (k < jobs.length) id = idle(work, { timeout: 1500 });
+    };
+    const start = setTimeout(() => { id = idle(work, { timeout: 1500 }); }, 1200);   // after the intro has played
+    return () => { clearTimeout(start); cancel(id); };
+  }, []);
   useEffect(() => {
     if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     let last = null, lastA = null;
