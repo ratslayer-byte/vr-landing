@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cursair: point without touching</title>
+<meta name="description" content="Cursair. Point without touching. Your iPhone as a pointer, a pen and a trackpad for the big screen. Scan a QR code, no app, nothing leaves your Wi-Fi.">
+<script>(function () { // ?embed: shown inside the portfolio's project page; take its theme before the first paint
+  if (!/[?&]embed\b/.test(location.search)) return;
+  var d = document.documentElement; d.classList.add('embed');
+  try { var t = parent.document.documentElement.dataset.theme; if (t) d.dataset.theme = t; } catch (e) {}
+})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FBFBFA; --text: #111111; --soft: #3d3d40; --muted: #8a8a8e; --faint: #b8b8bc; --line: rgba(0,0,0,.08);
+    --frame: #ffffff; --chrome: #f6f5f4; --chip: #f1f0ee; --code: #f4f3f1; --ink: #1a1a1a;
+    --green: #00963A; --amber: #f5a524; --red: #e5484d; --blue: #3b82f6;
+    --ring: 0 0 0 1px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.08);
+    --expo: cubic-bezier(.19, 1, .22, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.22, 1, .36, 1);
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111113; --text: #f2f2f4; --soft: #c9c9ce; --muted: #8e8e93; --faint: #5c5c62; --line: rgba(255,255,255,.09);
+    --frame: #19191c; --chrome: #1f1f23; --chip: #26262b; --code: #1b1b1e;
+    --ring: 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(0,0,0,.4);
+  } }
+  :root[data-theme="dark"] {
+    --bg: #111113; --text: #f2f2f4; --soft: #c9c9ce; --muted: #8e8e93; --faint: #5c5c62; --line: rgba(255,255,255,.09);
+    --frame: #19191c; --chrome: #1f1f23; --chip: #26262b; --code: #1b1b1e;
+    --ring: 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(0,0,0,.4);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--soft); overflow-x: hidden;
+    font: 14px/1.7 "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 560px; margin: 0 auto; padding: 80px 16px 120px; }
+  a { color: var(--text); text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  .back { color: var(--muted); font-size: 13px; text-decoration: none; transition: color .2s; }
+  .back:hover { color: var(--text); }
+  h1 { font-size: 14px; font-weight: 600; color: var(--text); margin: 44px 0 0; }
+  .date { color: var(--muted); font-size: 13px; margin: 0 0 24px; }
+  h2 { font-size: 14px; font-weight: 600; color: var(--text); margin: 72px 0 6px; }
+  .num { color: var(--faint); font-weight: 500; margin-right: 8px; font-variant-numeric: tabular-nums; }
+  p { margin: 0 0 14px; }
+  strong { color: var(--text); font-weight: 500; }
+  code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
+  p code { background: var(--chip); padding: 1px 5px; border-radius: 5px; }
+  ul.plain { padding-left: 18px; margin: 0 0 14px; } ul.plain li { margin-bottom: 8px; }
+
+  /* ── demo frames ── */
+  figure { margin: 28px 0 0; }
+  .wide { width: min(720px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
+  .frame { background: var(--frame); border-radius: 12px; box-shadow: var(--ring); overflow: hidden; }
+  .chrome { height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: var(--chrome); box-shadow: inset 0 -1px 0 var(--line); }
+  .chrome i { width: 9px; height: 9px; border-radius: 50%; }
+  .chrome i:nth-child(1) { background: #ff5f57; } .chrome i:nth-child(2) { background: #febc2e; } .chrome i:nth-child(3) { background: #28c840; }
+  .chrome .url { margin-left: 8px; flex: 1; max-width: 280px; height: 20px; border-radius: 6px; background: var(--frame); box-shadow: 0 0 0 1px var(--line);
+    color: var(--muted); font-size: 11px; display: flex; align-items: center; padding: 0 8px; }
+  .body { padding: 16px; }
+  figcaption { color: var(--muted); font-size: 12px; text-align: center; margin: 12px auto 0; max-width: 460px; }
+
+  /* ── the big screen ── */
+  .stage { position: relative; }
+  .screen { position: relative; aspect-ratio: 16 / 10; background: var(--green); border-radius: 8px; overflow: hidden; touch-action: none;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); user-select: none; -webkit-user-select: none; }
+  .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .pill { position: absolute; left: 10px; top: 10px; z-index: 3; display: flex; gap: 8px; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px;
+    background: rgba(0,0,0,.26); color: rgba(255,255,255,.94); font-size: 11px; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    pointer-events: none; white-space: nowrap; }
+  .pill .tr { opacity: .7; } .pill .tr:empty { display: none; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); display: inline-block; flex: none; transition: background .3s; }
+  .dot.ok { background: #6ee7a0; } .dot.mid { background: var(--amber); }
+  .ring { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #fff;
+    background: rgba(255,255,255,.18); pointer-events: none; opacity: 0; transition: opacity .25s, transform .15s var(--out); z-index: 4; }
+  .ring.on { opacity: 1; } .ring.down { transform: scale(.55); background: #fff; }
+  .hint { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.88); font-size: 12.5px; font-weight: 500;
+    pointer-events: none; transition: opacity .35s, filter .35s; }
+  .hint.off { opacity: 0; filter: blur(4px); }
+  .hint.low { align-items: end; padding-bottom: 7%; }
+  #desk .screen { cursor: none; } #track .screen { cursor: grab; } #track .screen:active { cursor: grabbing; }
+  #desk .screen > *, #track .screen > * { pointer-events: none; } /* the screen itself takes the input */
+  .frame { transition: box-shadow .45s var(--expo); }
+  .frame.phone-on { box-shadow: 0 0 0 2px var(--green), 0 8px 28px rgba(0,150,58,.18); }
+
+  /* macOS pointer + menu bar for the desktop demos */
+  .arrow { position: absolute; width: 17px; height: 24px; margin: -1px 0 0 -1px; pointer-events: none; z-index: 6; transition: transform .12s var(--out), opacity .3s;
+    filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); }
+  .arrow.press { transform: scale(.86); }
+  .tapfx { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.9); pointer-events: none; z-index: 5;
+    animation: tapfx .45s var(--out) forwards; }
+  @keyframes tapfx { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+  .menubar { position: absolute; left: 0; right: 0; top: 0; height: 22px; display: flex; align-items: center; gap: 14px; padding: 0 12px; z-index: 2;
+    background: rgba(0,0,0,.16); color: rgba(255,255,255,.95); font-size: 11px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .menubar b { font-weight: 600; } .menubar .sp { flex: 1; }
+
+  /* desktop icons, in a row */
+  .icons { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; gap: clamp(10px, 3vw, 28px); z-index: 1; }
+  .icon { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 6px 4px; cursor: default; color: #fff; font: inherit; width: 72px; border-radius: 10px; }
+  .icon .tile { width: clamp(36px, 7vw, 54px); aspect-ratio: 1; border-radius: 24%; display: grid; place-items: center; transform-origin: 50% 80%;
+    background: rgba(255,255,255,.13); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); transition: transform .22s var(--out), background .2s, box-shadow .2s; will-change: transform; }
+  .icon svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .icon .lbl { font-size: 11px; font-weight: 500; line-height: 1.25; padding: 1px 6px; border-radius: 4px; text-shadow: 0 1px 2px rgba(0,0,0,.3); transition: background .2s; }
+  .icon.hover .tile { background: rgba(255,255,255,.24); }
+  .icon.sel .tile { background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 2px #fff; }
+  .icon.sel .lbl { background: rgba(0,0,0,.25); }
+  .icon.shake .tile { animation: shake .45s; }
+  @keyframes shake { 20% { transform: rotate(-9deg); } 40% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+
+  /* Mac windows */
+  .win { position: absolute; z-index: 3; background: #fbfbfa; color: #1d1d1f; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 18px 40px rgba(0,0,0,.3); font-size: 12px; line-height: 1.45; }
+  .win[hidden] { display: none; }
+  .wbar { height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 9px; background: #efeeec; box-shadow: inset 0 -1px 0 rgba(0,0,0,.07); }
+  .tl { width: 10px; height: 10px; border-radius: 50%; background: #d6d5d1; border: 0; padding: 0; flex: none; }
+  .tl.close { background: #ff5f57; transition: transform .2s var(--spring); }
+  .tl.close.hover { transform: scale(1.4); }
+  .wt { flex: 1; text-align: center; font-weight: 600; font-size: 11px; color: #6e6e73; margin-right: 32px; }
+  .wbody { padding: 12px; }
+  .note { background: #fff6b8; border-radius: 6px; padding: 9px 10px; color: #3a3320; }
+  .file { display: flex; align-items: center; gap: 8px; padding: 5px 2px; box-shadow: inset 0 -1px 0 #ecebe7; }
+  .file:last-child { box-shadow: none; }
+  .file i { width: 22px; height: 14px; border-radius: 3px; background: var(--green); flex: none; }
+  .file span:last-child { margin-left: auto; color: #8a8a8e; }
+  .wbody img { display: block; width: 100%; border-radius: 6px; aspect-ratio: 16 / 10; object-fit: cover; background: var(--green); }
+  .cap { color: #8a8a8e; margin-top: 7px; }
+  #desk .win { left: 50%; top: 74%; width: min(250px, 58%); }
+
+  /* music player for the trackpad demo */
+  .player { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 74%); z-index: 2; background: #fbfbfa; color: #1d1d1f;
+    border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 18px 40px rgba(0,0,0,.28); padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; }
+  .cover { grid-row: span 2; width: 54px; height: 54px; border-radius: 8px; background: linear-gradient(135deg, #00963A, #7cf29c); position: relative; overflow: hidden; }
+  .cover::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); transition: transform .6s; }
+  .player.playing .cover::after { animation: spin 3s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .song { font-size: 12.5px; font-weight: 600; line-height: 1.3; min-height: 16px; }
+  .artist { font-size: 11px; color: #8a8a8e; margin-top: -2px; }
+  .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: #e6e5e1; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: #1d1d1f; border-radius: 2px; }
+  .ctl { grid-column: 1 / -1; display: flex; justify-content: center; gap: 18px; margin-top: 6px; }
+  .ctl button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; transition: background .2s, transform .25s var(--spring); }
+  .ctl button svg { width: 18px; height: 18px; fill: #1d1d1f; }
+  .ctl button.hover { background: #ecebe7; }
+  .ctl button.big { background: #1d1d1f; } .ctl button.big svg { fill: #fff; } .ctl button.big.hover { background: #3a3a3d; transform: scale(1.06); }
+
+  /* ── the phone (landscape) ── */
+  .phone { width: min(320px, 84%); margin: 16px auto 0; background: #0f0f11; border-radius: 26px; padding: 9px 12px 12px;
+    box-shadow: 0 0 0 1px #2a2a2e, 0 10px 30px rgba(0,0,0,.16); color: #e9eaee; user-select: none; -webkit-user-select: none; }
+  .pbar { display: flex; align-items: center; gap: 6px; height: 26px; font-size: 10.5px; color: #9a9ca5; }
+  .pbar .sp { flex: 1; }
+  .sw { width: 15px; height: 15px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; flex: none; transition: transform .25s var(--spring); }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #0f0f11 inset; } .sw:active { transform: scale(.85); }
+  .pbtn { background: #1c1d22; color: #e9eaee; border: 0; box-shadow: inset 0 0 0 1px #2c2e36; border-radius: 6px; padding: 2px 8px; font: inherit; cursor: pointer; transition: transform .15s; }
+  .pbtn:active { transform: scale(.94); }
+  .pad { position: relative; aspect-ratio: 16 / 10; background: #1f2a22; box-shadow: inset 0 0 0 1px #2f4a36; border-radius: 12px; touch-action: none; cursor: crosshair; overflow: hidden; }
+  .pad .hint { color: #cfe9d6; }
+  .ghost { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: rgba(255,255,255,.32);
+    box-shadow: 0 0 0 6px rgba(255,255,255,.07); pointer-events: none; opacity: 0; transition: opacity .3s, transform .15s var(--out); }
+  .ghost.on { opacity: 1; } .ghost.press { transform: scale(.75); background: rgba(255,255,255,.5); }
+
+  /* ── morphing toolbar (hero) ── */
+  .tb-st { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 11.5px; color: #d4d4d8; margin-top: 12px; }
+
+  /* ── controls under demos ── */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .btn { background: var(--frame); color: var(--text); border: 0; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.04); border-radius: 8px; padding: 5px 11px;
+    font: inherit; font-size: 12px; cursor: pointer; transition: transform .15s, box-shadow .2s; }
+  .btn:hover { box-shadow: 0 0 0 1px var(--faint), 0 1px 2px rgba(0,0,0,.06); }
+  .btn:active { transform: scale(.96); }
+  .btn.primary { background: var(--ink); color: #fff; box-shadow: none; }
+  .seg { position: relative; display: inline-flex; padding: 2px; border-radius: 9px; background: var(--chip); }
+  .seg .ind { position: absolute; top: 2px; bottom: 2px; left: 2px; width: 0; border-radius: 7px; background: var(--frame); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line);
+    transition: left .42s var(--expo), width .42s var(--expo); }
+  .seg button { position: relative; z-index: 1; background: none; color: var(--muted); border: 0; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; transition: color .2s; }
+  .seg button.on { color: var(--text); }
+  label.tog { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; color: var(--soft); }
+  label.tog input { accent-color: var(--green); margin: 0; }
+  input[type=range] { accent-color: var(--green); width: 140px; }
+  .readout { font-variant-numeric: tabular-nums; }
+
+  /* brush picker */
+  .seg.brushes button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; }
+  .seg.brushes svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  /* scan card: pairing steps */
+  .tb-steps { list-style: none; display: flex; justify-content: center; gap: 0; padding: 0; margin: 14px 0 0; }
+  .tb-steps[hidden] { display: none; }
+  .tb-steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: #77777d; transition: color .3s; }
+  .tb-steps li + li::before { content: ""; position: absolute; top: 4px; right: 50%; width: 100%; height: 2px; background: #333338; }
+  .tb-steps li + li::after { content: ""; position: absolute; top: 4px; right: 50%; width: 100%; height: 2px; background: #6ee7a0; transform: scaleX(0); transform-origin: left; transition: transform .5s var(--expo); }
+  .tb-steps li i { position: relative; z-index: 1; width: 10px; height: 10px; border-radius: 50%; background: #3a3a40; transition: background .3s, transform .45s var(--spring), box-shadow .3s; }
+  .tb-steps li.done { color: #e5e5ea; } .tb-steps li.done i { background: #6ee7a0; transform: scale(1.15); }
+  .tb-steps li.done + li::after, .tb-steps li.done + li.done::after { transform: scaleX(1); }
+  .tb-steps li.now i { background: var(--amber); box-shadow: 0 0 0 4px rgba(245,165,36,.18); animation: breathe 1.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 7px rgba(245,165,36,.06); } }
+  /* messages */
+  .screen canvas.dots { pointer-events: none; }
+  .legend { display: inline-flex; align-items: center; gap: 6px; } .lg { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-left: 6px; }
+  .lg.ok { background: #0b4d24; } .lg.lost { background: none; box-shadow: inset 0 0 0 2px var(--red); }
+
+
+  /* ── hero: pen button and picker (inside the screen) ── */
+  .penbar { position: absolute; z-index: 4; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px;
+    border-radius: 22px; background: rgba(255,255,255,.95); box-shadow: 0 6px 20px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.08); }
+  .chipwrap { position: relative; }
+  .chip { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; border: 0; border-radius: 18px; background: transparent; color: #1d1d1f;
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s; }
+  .chip:hover, .chip.open { background: #ECECEF; }
+  .chip .cdot { width: 15px; height: 15px; border-radius: 8px; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+  .ib { width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent; display: grid; place-items: center; color: #1d1d1f; cursor: pointer; transition: background .2s; }
+  .ib:hover { background: #ECECEF; } .ib:active { transform: scale(.94); }
+  .ib svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .picker { --px: -50%; position: absolute; left: 50%; bottom: calc(100% + 16px); width: 300px; box-sizing: border-box; padding: 12px 14px 14px; border-radius: 22px;
+    background: #FFFFFF; box-shadow: 0 16px 44px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.08); transform-origin: 50% 100%;
+    opacity: 0; transform: translate(var(--px), 8px) scale(.25); filter: blur(4px); pointer-events: none;
+    transition: transform .18s cubic-bezier(.55,0,.8,.3), opacity .16s ease, filter .16s ease; }
+  .picker.on { opacity: 1; transform: translate(var(--px), 0) scale(1); filter: blur(0); pointer-events: auto;
+    transition: transform .46s var(--expo), opacity .22s ease, filter .3s ease; }
+  .picker::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: #FFFFFF; }
+  .picker .tools { display: flex; justify-content: space-around; padding-bottom: 12px; border-bottom: 1px solid #ECECEF; }
+  .picker .tool { width: 56px; height: 84px; border: 0; padding: 8px 0 7px; background: transparent; display: flex; flex-direction: column; align-items: center;
+    justify-content: space-between; opacity: .42; cursor: pointer; transition: opacity .25s ease; }
+  .picker .tool svg { width: 26px; height: 50px; overflow: visible; transition: filter .25s ease; }
+  .picker .tool span { font-size: 11px; font-weight: 500; color: #8E8E93; transition: color .2s; }
+  .picker .tool.on { opacity: 1; }
+  .picker .tool.on svg { filter: drop-shadow(1.4px 0 0 var(--green)) drop-shadow(-1.4px 0 0 var(--green)) drop-shadow(0 1.4px 0 var(--green)) drop-shadow(0 -1.4px 0 var(--green)) drop-shadow(0 0 6px rgba(0,150,58,.35)); }
+  .picker .tool.on span { color: var(--green); font-weight: 600; }
+  .picker .swatches { display: flex; justify-content: space-between; margin-top: 12px; padding: 0 2px; }
+  .picker .sw { width: 32px; height: 32px; border-radius: 16px; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); transition: box-shadow .2s; }
+  .picker .sw.on { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--green); }
+  .pveil { position: absolute; inset: 0; z-index: 3; background: rgba(10,30,18,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+  .pveil.on { opacity: 1; pointer-events: auto; transition: opacity .3s ease; }
+
+  /* ── hero: scan card grows out of its button; the drawing behind blurs and dims ── */
+  .sdim { position: absolute; inset: 0; z-index: 5; background: rgba(10,30,18,.32); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .stage.focus .sdim { opacity: 1; pointer-events: auto; transition: opacity .35s ease; }
+  /* one element: the pill itself stretches into the card, and shrinks back into a pill */
+  .scan { position: absolute; right: 12px; bottom: 12px; z-index: 8; background: #FFFFFF; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.06);
+    transition: width .5s var(--expo), height .5s var(--expo), border-radius .5s var(--expo), box-shadow .4s ease, filter .3s ease, opacity .3s ease; }
+  .scan[data-state="card"] { border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.08); }
+  .scan[data-state="pill"] { transition: width .32s cubic-bezier(.4,0,.2,1), height .32s cubic-bezier(.4,0,.2,1), border-radius .32s ease, box-shadow .3s ease, filter .3s ease, opacity .3s ease; }
+  .stage.picking .scan { filter: blur(6px); opacity: .55; pointer-events: none; }
+  .scan > .scanpill, .scan > .scancard { position: absolute; right: 0; bottom: 0; transform-origin: 100% 100%;
+    transition: opacity .22s ease .06s, filter .3s ease, transform .5s var(--expo); }
+  .scan > :not(.on) { opacity: 0; filter: blur(6px); transform: scale(.96); pointer-events: none; transition: opacity .12s ease, filter .15s ease, transform .3s ease; }
+  .scanpill { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 11px; border: 0; background: transparent; color: #1d1d1f;
+    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .scanpill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .scanpill.live svg { display: none; }
+  .scanpill.live::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #34C759; }
+  .scancard { width: 300px; box-sizing: border-box; padding: 18px 20px; color: #1d1d1f; display: flex; flex-direction: column; align-items: center; }
+  .sc-head { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+  .sc-head b { font-weight: 600; }
+  .sc-x { width: 28px; height: 28px; border: 0; border-radius: 14px; background: #F2F2F7; display: grid; place-items: center; cursor: pointer; }
+  .sc-x svg { width: 11px; height: 11px; stroke: #6E6E73; stroke-width: 1.8; stroke-linecap: round; fill: none; }
+  .sc-sub { align-self: flex-start; font-size: 12.5px; color: #6E6E73; margin-top: 2px; }
+  .scancard .tb-qr { display: block; width: 176px; height: 176px; box-sizing: border-box; margin: 16px auto 0; padding: 10px; border-radius: 14px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E5E5EA; }
+  .scancard .tb-qr[hidden] { display: none; }
+  .scancard .tb-off { font-size: 12.5px; line-height: 1.55; color: #6E6E73; margin: 12px 0 0; text-align: center; }
+  .scancard .tb-st { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 12.5px; color: #6E6E73; margin-top: 12px; }
+  .scancard .tb-st[hidden] { display: none; }
+  .scancard .tb-steps { width: 100%; margin: 16px 0 0; }
+  .scancard .tb-steps li { color: #8E8E93; } .scancard .tb-steps li + li::before { background: #E5E5EA; }
+  .scancard .tb-steps li i { background: #D1D1D6; } .scancard .tb-steps li.done { color: #1d1d1f; } .scancard .tb-steps li.done i { background: #34C759; }
+
+  /* ── mode colours: each mode has its own screen ── */
+  #desk .screen { background: #0F6F73; } #track .screen { background: #3A4A78; }
+  .pill.mode .dot { background: #FFFFFF; }
+
+  /* ── steady aim: the phone tilts as yours does ── */
+  .aimgrid { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: stretch; }
+  .aimside { display: flex; flex-direction: column; gap: 10px; min-width: 0; height: 0; min-height: 100%; } /* row height comes from the screen alone */
+  .phonebox { flex: 1; min-height: 0; border-radius: 14px; background: var(--chip); display: grid; place-items: center; perspective: 640px; overflow: hidden; }
+  .phone3d { height: 74%; aspect-ratio: 1 / 2.04; box-sizing: border-box; padding: 8px; border-radius: 24px; background: #FFFFFF;
+    box-shadow: 0 0 0 1px #D1D1D6, 0 24px 40px rgba(0,0,0,.2); will-change: transform; }
+  .p3s { height: 100%; border-radius: 17px; background: linear-gradient(180deg, #E9F7EE, #D6F0DF); display: grid; place-items: center; transition: background .2s; }
+  .p3s svg { width: 28px; height: 28px; fill: none; stroke: var(--green); stroke-width: 1.8; }
+  .p3s svg circle:last-child { fill: var(--green); }
+  .phone3d.held .p3s { background: linear-gradient(180deg, #C9EDD6, #A9E1BD); }
+  .reads { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .reads div { padding: 8px; border-radius: 10px; background: var(--chip); text-align: center; }
+  .reads b { display: block; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .reads span { font-size: 10.5px; color: var(--muted); }
+  .aimstate { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; background: #E8F7EE; color: #0b5d2a; font-size: 12.5px; font-weight: 600;
+    transition: background .3s, color .3s; }
+  .aimstate .dot { background: #34C759; } .aimstate.off { background: #FFF4E5; color: #A35C00; } .aimstate.off .dot { background: #FF9F0A; }
+  label.sens { display: inline-flex; align-items: center; gap: 10px; color: var(--soft); }
+  .slider { display: inline-flex; flex-direction: column; width: 130px; }
+  .slider input { width: 130px; margin: 0; accent-color: var(--green); }
+  .ticks { display: flex; justify-content: space-between; padding: 0 6px; margin-top: 3px; }
+  .ticks i { width: 3px; height: 3px; border-radius: 2px; background: #C7C7CC; }
+
+  /* air */
+  .airstage { perspective: 700px; }
+
+  /* code */
+  pre { position: relative; background: var(--code); box-shadow: 0 0 0 1px var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; overflow-x: auto; }
+  pre code { font-size: 12px; color: var(--text); line-height: 1.8; }
+  pre .copy { position: absolute; right: 8px; top: 8px; }
+  .note2 { font-size: 12.5px; color: var(--muted); box-shadow: inset 2px 0 0 var(--line); padding-left: 12px; margin: 0 0 14px; }
+  footer { margin-top: 80px; padding-top: 18px; box-shadow: inset 0 1px 0 var(--line); font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 560px) {
+    main { padding-top: 56px; }
+    .body { padding: 12px; }
+    .icons { gap: 4px; top: 36%; } .icon { width: 60px; } .icon .lbl { font-size: 10px; }
+    .penbar { left: 8px; bottom: 8px; transform: none; } .picker { --px: 0px; left: -4px; transform-origin: 40px 100%; width: 270px; padding: 8px 10px 10px; }
+    .picker::after { left: 40px; } .picker .tool { height: 62px; padding: 4px 0; } .picker .tool svg { width: 20px; height: 36px; }
+    .picker .sw { width: 26px; height: 26px; } .picker .swatches { margin-top: 8px; }
+    .scan { right: 8px; bottom: 8px; } .scanpill { height: 32px; font-size: 11.5px; padding: 0 12px 0 9px; } .scanpill .sp-label { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+    .scancard { width: min(300px, calc(100vw - 72px)); display: grid; grid-template-columns: 92px 1fr; gap: 2px 12px; align-items: center; padding: 10px; }
+    .scancard .sc-head { grid-column: 2; font-size: 13px; } .scancard .sc-sub { grid-column: 2; font-size: 11px; } .scancard .tb-qr { grid-row: 1 / span 4; grid-column: 1; width: 92px; height: 92px; padding: 5px; margin: 0; }
+    .scancard .tb-steps { grid-column: 2; margin: 4px 0 0; } .scancard .tb-st { grid-column: 2; justify-content: flex-start; margin-top: 2px; font-size: 11px; } .scancard .tb-off { grid-column: 1 / -1; }
+    .aimgrid { grid-template-columns: 1fr; } .aimside { height: auto; min-height: 0; } .phonebox { flex: none; height: 200px; }
+    #desk .win { top: 70%; width: 66%; font-size: 11px; } #desk .wbody { padding: 8px; }
+      .tb-card .tb-head { grid-column: 2; margin: 0; } .tb-qr { grid-row: 1 / span 3; grid-column: 1; width: 96px; height: 96px; padding: 5px; margin: 0; }
+    .tb-st { grid-column: 2; justify-content: flex-start; margin-top: 4px; } .tb-help { grid-column: 2; text-align: left; margin-top: 2px; }
+    .controls { gap: 8px 6px; } .seg button { padding: 4px 8px; } .btn { padding: 5px 9px; }
+    .seg.brushes button { padding: 6px 10px; } .seg.brushes button span { display: none; } .seg.brushes svg { width: 20px; height: 20px; }
+    .player { width: 82%; padding: 9px; } .cover { width: 42px; height: 42px; } .ctl { margin-top: 2px; gap: 12px; }
+  }
+  /* embedded in the portfolio: its own title and back link go (the project page has them), the page takes the site's colours */
+  html.embed body { overflow: hidden; }
+  html.embed .back, html.embed h1, html.embed .date { display: none; }
+  html.embed main { padding-top: 0; padding-bottom: 24px; }
+  html.embed[data-theme="dark"] { --bg: #0b0b0b; } html.embed[data-theme="light"] { --bg: #f5f5f7; }
+  .demo-tag { display: inline-block; margin-top: 10px; padding: 3px 9px; border-radius: 99px; background: #F2F2F7; color: #6E6E73; font-size: 11px; font-weight: 500; }
+  @media (prefers-reduced-motion: reduce) { *, .tb, .tb .layer { transition-duration: 0s !important; animation-duration: 0s !important; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">↩ Open the canvas</a>
+
+  <h1>Cursair</h1>
+  <div class="date">27 November 2026</div>
+
+  <p>Cursair turns your iPhone into a pointer for the big screen: point without touching. Scan a QR code on your Mac, and the phone points, clicks, draws and plays the trackpad, live, as white chalk on green. There's no app to install and no account, and nothing leaves your Wi‑Fi.</p>
+  <p id="introTry">Try it right here: draw on the screen below with your mouse or finger. Better still, press <strong>Draw with your phone</strong> and scan the code. The phone opens a web page, not an app, and talks to the Mac directly over Wi‑Fi. From then on it drives every screen on this page, whichever one you’ve scrolled to.</p>
+
+  <!-- 1 · draw -->
+  <figure class="wide">
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:4848</span></div>
+      <div class="body rig" id="hero">
+        <div class="stage">
+          <div class="screen" style="cursor:crosshair"><canvas></canvas><div class="ghost"></div><div class="hint">Draw here</div><div class="ring"></div>
+            <div class="pill"><span class="dot ok hdot"></span><span class="hlink">demo</span><span class="tr"></span><span>inputs/s <b class="hz">0</b></span></div>
+            <div class="pveil"></div>
+            <!-- one pen button; the picker grows out of it, and back into it -->
+            <div class="penbar">
+              <div class="chipwrap">
+                <div class="picker" role="dialog" aria-label="Pen and colour">
+                  <div class="tools"><button class="tool" data-k="pen" aria-label="Pen"><svg viewBox="0 4 40 80" aria-hidden="true"><path d="M9 44 L20 8 L31 44 Z" fill="#F4F4F6" stroke="#D1D1D6"/><path class="tip" d="M17.2 17 L20 8 L22.8 17 Z" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="9" y="44" width="22" height="40" fill="#FFFFFF" stroke="#D1D1D6"/><rect class="tip" x="9" y="62" width="22" height="6" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg><span>Pen</span></button><button class="tool" data-k="marker" aria-label="Marker"><svg viewBox="0 4 40 80" aria-hidden="true"><path d="M9 44 L11 26 L29 18 L31 44 Z" fill="#F4F4F6" stroke="#D1D1D6"/><path class="tip" d="M11 26 L29 18 L29 24 L11 31 Z" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="9" y="44" width="22" height="40" fill="#FFFFFF" stroke="#D1D1D6"/><rect class="tip" x="9" y="62" width="22" height="6" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg><span>Marker</span></button><button class="tool on" data-k="chalk" aria-label="Chalk"><svg viewBox="0 4 40 80" aria-hidden="true"><rect class="tip" x="11" y="14" width="18" height="70" rx="6" stroke="rgba(0,0,0,.22)" stroke-width=".8"/><path d="M14 22h3M22 30h3M15 38h4" stroke="rgba(0,0,0,.18)" stroke-width="1.2" stroke-linecap="round"/><rect x="9" y="52" width="22" height="32" fill="#FFFFFF" stroke="#D1D1D6"/></svg><span>Chalk</span></button><button class="tool" data-k="brush" aria-label="Brush"><svg viewBox="0 4 40 80" aria-hidden="true"><path class="tip" d="M13 32 C13 20 20 9 20 6 C20 9 27 20 27 32 Z" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="12" y="32" width="16" height="14" rx="2" fill="#C7C7CC"/><rect x="9" y="46" width="22" height="38" fill="#FFFFFF" stroke="#D1D1D6"/><rect class="tip" x="9" y="62" width="22" height="6" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg><span>Brush</span></button></div>
+                  <div class="swatches"><button class="sw on" data-c="#FFFFFF" style="background:#FFFFFF" aria-label="White"></button><button class="sw" data-c="#FFE53B" style="background:#FFE53B" aria-label="Yellow"></button><button class="sw" data-c="#F0453A" style="background:#F0453A" aria-label="Red"></button><button class="sw" data-c="#1EA5F0" style="background:#1EA5F0" aria-label="Blue"></button><button class="sw" data-c="#1D1D1F" style="background:#1D1D1F" aria-label="Black"></button></div>
+                </div>
+                <button class="chip" aria-label="Pen and colour"><i class="cdot"></i><span class="cname">Chalk</span></button>
+              </div>
+              <button class="ib" data-act="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+              <button class="ib" data-act="clear" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            </div>
+            <div class="sdim"></div>
+          </div>
+          <!-- one element: the pill stretches into the scan card and back; the drawing behind blurs -->
+          <div class="scan" data-state="pill">
+            <div class="scancard" role="dialog" aria-label="Scan with your iPhone">
+              <div class="sc-head"><b>Scan with your iPhone</b><button class="sc-x" data-scan="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2 2 10"/></svg></button></div>
+              <div class="sc-sub">Use the Camera app. No app to install.</div>
+              <img class="tb-qr" alt="QR code that pairs your iPhone with this screen" hidden>
+              <p class="tb-off">To pair a real phone, open this page on the Mac running Cursair: <code>localhost:4848/about</code></p>
+              <ol class="tb-steps" hidden><li data-s="1"><i></i><span>Scan</span></li><li data-s="2"><i></i><span>Join</span></li><li data-s="3"><i></i><span>Connect</span></li></ol>
+              <div class="tb-st" hidden><span class="dot tdot"></span><span class="tbst">Waiting for your phone</span></div>
+            </div>
+            <button class="scanpill on"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span class="sp-label">Draw with your phone</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption>Draw on the screen, or scan the code to draw from your iPhone. It updates 100 times a second.</figcaption>
+  </figure>
+
+  <!-- 2 · point and click -->
+  <h2><span class="num">02</span>Point and click</h2>
+  <p>The phone isn't only a pen. Aim it at the screen and the cursor follows; tap, and whatever is under the cursor gets clicked. Open a folder, flip to the next slide, close a window, all from across the room.</p>
+
+  <figure class="wide">
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:4848</span></div>
+      <div class="body" id="desk">
+        <div class="screen">
+          <div class="pill mode"><span class="dot"></span>Point mode</div>
+          <div class="icons">
+            <button class="icon" data-click data-app="sketches" aria-label="Sketches"><span class="tile"><svg viewBox="0 0 32 32"><path d="M4 9.5h8.5l2.5 2.5h12.5v12.5a2 2 0 0 1-2 2h-19.5a2 2 0 0 1-2-2z"/></svg></span><span class="lbl">Sketches</span></button>
+            <button class="icon" data-click data-app="notes" aria-label="Notes"><span class="tile"><svg viewBox="0 0 32 32"><rect x="7" y="4" width="18" height="24" rx="2.5"/><path d="M11 11h10M11 16h10M11 21h6"/></svg></span><span class="lbl">Notes</span></button>
+            <button class="icon" data-click data-app="photos" aria-label="Photos"><span class="tile"><svg viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18" rx="2.5"/><circle cx="11" cy="13" r="2"/><path d="M6 23l7-7 5 5 3-3 5 5"/></svg></span><span class="lbl">Photos</span></button>
+            <button class="icon" data-click data-app="trash" aria-label="Trash"><span class="tile"><svg viewBox="0 0 32 32"><path d="M7 10h18M13 10V7h6v3M9.5 10l1.3 16h10.4l1.3-16M14 14.5v7M18 14.5v7"/></svg></span><span class="lbl">Trash</span></button>
+          </div>
+          <div class="win" data-click hidden>
+            <div class="wbar"><button class="tl close" data-click aria-label="Close window"></button><i class="tl"></i><i class="tl"></i><span class="wt"></span></div>
+            <div class="wbody"></div>
+          </div>
+          <div class="hint low dhint">Point at an icon, then click</div><svg class="arrow" viewBox="0 0 17 24" aria-hidden="true"><path d="M1.5 1.5v17.2l4.3-4 3 6.8 3-1.3-3-6.7h6.1z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+    <figcaption>Point at an icon and it reaches for your cursor. Click to open it, and the red dot to close it.</figcaption>
+  </figure>
+
+  <!-- 3 · trackpad -->
+  <h2><span class="num">03</span>It doubles as a trackpad</h2>
+  <p>Sometimes pointing is too much. Lay the phone flat and it becomes a trackpad: slide a finger to nudge the cursor, tap to click. Quick swipes travel further than slow ones, just like the trackpad on a Mac.</p>
+
+  <figure class="wide">
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:4848</span></div>
+      <div class="body" id="track">
+        <div class="screen">
+          <div class="pill mode"><span class="dot"></span>Trackpad mode</div>
+          <div class="player">
+            <div class="cover"></div>
+            <div class="song">Chalk Lines</div>
+            <div class="artist">The Green Room</div>
+            <div class="bar"><i></i></div>
+            <div class="ctl">
+              <button data-click data-act="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M7 6h2v12H7zM10.5 12 19 6v12z"/></svg></button>
+              <button class="big" data-click data-act="play" aria-label="Play"><svg viewBox="0 0 24 24" class="ico-play"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+              <button data-click data-act="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM13.5 12 5 18V6z"/></svg></button>
+            </div>
+          </div>
+          <div class="hint low dhint">Drag anywhere to slide the cursor · click to tap</div><svg class="arrow" viewBox="0 0 17 24" aria-hidden="true"><path d="M1.5 1.5v17.2l4.3-4 3 6.8 3-1.3-3-6.7h6.1z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+    <figcaption>Drag anywhere on the screen to slide the cursor, then click to press play. With your phone, it turns into a trackpad.</figcaption>
+  </figure>
+
+  <!-- 4 · messages -->
+  <h2><span class="num">04</span>100 messages a second</h2>
+  <p>While you draw, the phone tells the Mac where your finger is, 100 times a second. Each dot below is one of those messages. The phone never waits for a reply, so when one gets lost on a busy Wi‑Fi, the next is already on its way and the line keeps flowing.</p>
+
+  <figure class="wide">
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:4848</span></div>
+      <div class="body rig" id="net">
+        <div class="screen" style="cursor:crosshair"><canvas></canvas><canvas class="dots"></canvas><div class="ghost"></div><div class="hint">Draw here</div><div class="ring"></div>
+          <div class="pill"><span><b class="hz">0</b> messages/s</span><span><b class="lostn">0</b> lost</span></div>
+        </div>
+        <div class="controls">
+          <span>Wi‑Fi</span>
+          <span class="seg" data-act="wifi"><i class="ind"></i><button class="on" data-l="0">Good</button><button data-l="0.15">Busy</button><button data-l="0.4">Bad</button></span>
+          <span class="legend"><i class="lg ok"></i>arrived<i class="lg lost"></i>lost</span>
+          <button class="btn" data-act="clear">Clear</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Draw, then make the Wi‑Fi worse. Red dots never arrived, and the line still flows.</figcaption>
+  </figure>
+
+  <!-- 5 · air -->
+  <h2><span class="num">05</span>Steady aim</h2>
+  <p>When you point the phone, your hand shakes and the sensors are noisy. The Mac smooths the aim with a One Euro filter: heavy smoothing while your hand is nearly still, almost none when you swing, so the cursor is steady without feeling slow. Turn it off to feel the difference.</p>
+
+  <figure class="wide">
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:4848</span></div>
+      <div class="body" id="air">
+        <div class="aimgrid">
+          <div class="airzone" style="touch-action:none">
+            <div class="screen"><canvas></canvas><div class="hint ahint">Aim with your pointer, hold to draw</div><div class="ring"></div>
+              <div class="pill"><span class="dot ok"></span><span class="aimsrc">your mouse</span></div>
+            </div>
+          </div>
+          <div class="aimside">
+            <div class="phonebox"><div class="phone3d"><div class="p3s"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/></svg></div></div></div>
+            <div class="reads"><div><b class="rUp">+0°</b><span>up / down</span></div><div><b class="rSide">+0°</b><span>left / right</span></div></div>
+            <div class="aimstate"><span class="dot"></span><span class="aimtxt">Pointing straight</span></div>
+          </div>
+        </div>
+        <div class="controls">
+          <label class="tog"><input type="checkbox" checked data-act="filter"> Smoothing</label>
+          <label class="sens">Sensitivity <span class="slider"><input type="range" min="1" max="4" step="1" value="2" data-act="sens" aria-label="Sensitivity, four steps"><span class="ticks"><i></i><i></i><i></i><i></i></span></span></label>
+          <button class="btn" data-act="center">Center</button>
+          <button class="btn" data-act="clear">Clear</button>
+        </div>
+      </div>
+    </div>
+    <figcaption class="airhint">Move your pointer to aim, hold the mouse button to draw. With your phone connected, the phone on the right tilts exactly as yours does.</figcaption>
+  </figure>
+
+  <!-- 6 · private -->
+  <h2><span class="num">06</span>Nothing leaves your Wi‑Fi</h2>
+  <ul class="plain">
+    <li><strong>No outside servers.</strong> The connection uses only local Wi‑Fi addresses, with no STUN or TURN, so not even your public IP goes to a third party.</li>
+    <li><strong>No outside relay.</strong> If the direct link fails, drawing falls back to the server on your own Mac.</li>
+    <li><strong>HTTPS on the phone,</strong> because iPhone Safari only allows motion sensors on secure pages. The Mac makes its own certificate for its Wi‑Fi address.</li>
+    <li><strong>A secret room.</strong> The room code only lives in the QR code; the Mac never shows it on screen.</li>
+  </ul>
+
+  <!-- 7 · try -->
+  <h2><span class="num">07</span>Try it</h2>
+  <p>Cursair is a small Node server and a few web pages. Run it on the Mac:</p>
+  <pre><code>cd PhoneDraw
+npm install
+npm start</code><button class="btn copy" data-copy>Copy</button></pre>
+  <p>Open <code>localhost:4848</code> for the canvas, or <code>localhost:4848/about</code> for this page, and scan the code with your iPhone on the same Wi‑Fi.</p>
+  <p class="note2">The first time, Safari warns about the certificate, because the Mac signed it itself. Accept it once and the link works from then on.</p>
+
+  <footer>Steady aim borrows its maths from Sky Shot, which adapts AimMac's laser‑pointer model (MIT).</footer>
+</main>
+
+<script src="/cursair/ink.js"></script>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp01 = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
+  const TOUCH = matchMedia('(pointer: coarse)').matches; // phones: the parts that need a phone play by themselves
+  const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+
+  // text that changes morphs: the old words blur out, the new ones blur in, and the box around them glides to its new size
+  function morphText(el, text, host) {
+    if (!el || (el.dataset.morphTo ?? el.textContent) === text) return;
+    el.dataset.morphTo = text;
+    if (reduce) { el.textContent = text; return; }
+    const out = el.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(3px)' }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+    out.onfinish = () => {
+      if (el.dataset.morphTo !== text) return;
+      const w0 = host ? host.getBoundingClientRect().width : 0;
+      el.textContent = text; out.cancel();
+      if (host) { const w1 = host.getBoundingClientRect().width; if (Math.abs(w1 - w0) > 0.5) host.animate([{ width: w0 + 'px' }, { width: w1 + 'px' }], { duration: 420, easing: 'cubic-bezier(.19,1,.22,1)' }); }
+      el.animate([{ opacity: 0, filter: 'blur(3px)', transform: 'translateY(2px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+    };
+  }
+  const Chalk = (canvas) => window.createInk(canvas); // pen, marker, chalk and brush, shared with the canvas app
+
+  function whenVisible(el, on, off) {
+    new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? on() : off && off())), { threshold: 0.3 }).observe(el);
+  }
+  // sliding highlight behind the active button of a segmented control
+  function seg(el, onPick) {
+    const ind = el.querySelector('.ind');
+    const place = (instant) => {
+      const on = el.querySelector('button.on'); if (!on) return;
+      if (instant) ind.style.transition = 'none';
+      ind.style.left = on.offsetLeft + 'px'; ind.style.width = on.offsetWidth + 'px';
+      if (instant) { void ind.offsetWidth; ind.style.transition = ''; }
+    };
+    el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); place(); onPick(b);
+    }));
+    place(true); document.fonts && document.fonts.ready.then(() => place(true));
+    new ResizeObserver(() => place(true)).observe(el);
+  }
+  // the click target under a point on a screen: the smallest visible [data-click]
+  function hitTest(screen, x, y) {
+    const r = screen.getBoundingClientRect(), px = r.left + x * r.width, py = r.top + y * r.height;
+    let best = null, area = Infinity;
+    for (const el of screen.querySelectorAll('[data-click]')) {
+      if (el.closest('[hidden]')) continue;
+      const b = el.getBoundingClientRect();
+      if (px >= b.left - 3 && px <= b.right + 3 && py >= b.top - 3 && py <= b.bottom + 3 && b.width * b.height < area) { best = el; area = b.width * b.height; }
+    }
+    return best;
+  }
+  function tapFx(screen, x, y) {
+    const d = document.createElement('div'); d.className = 'tapfx';
+    d.style.left = x * 100 + '%'; d.style.top = y * 100 + '%';
+    screen.appendChild(d); setTimeout(() => d.remove(), 500);
+  }
+
+  // ───────────── the screen in view gets the phone ─────────────
+  // Every demo screen registers here. While a real phone is connected, its input goes to whichever
+  // screen is most in view; scroll, and the cursor hands over to the next one.
+  const Surfaces = (() => {
+    const list = []; let active = null, phone = false;
+    const pop = (el) => el && el.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    function pick() {
+      let best = null;
+      for (const s of list) if (s.ratio >= 0.4 && (!best || s.ratio > best.ratio)) best = s;
+      if (best === active) return;
+      if (active) { active.leave && active.leave(); active.frame.classList.remove('phone-on'); }
+      active = best;
+      if (active && phone) { active.frame.classList.add('phone-on'); pop(active.cursor && active.cursor()); }
+      if (phone && window.PhoneDrawLive) window.PhoneDrawLive.surface(active ? active.kind : 'none');
+    }
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => { const s = list.find((x) => x.el === e.target); if (s) s.ratio = e.intersectionRatio; });
+      pick();
+    }, { threshold: [0, 0.2, 0.4, 0.55, 0.7, 0.85, 1] });
+    return {
+      add(el, kind, api) { const s = { el, kind, ratio: 0, frame: el.closest('.frame'), ...api }; list.push(s); io.observe(el); },
+      input(smp) { if (active && active.input) active.input(smp); },
+      brush(c, sz, k) { list.forEach((s) => s.brush && s.brush(c, sz, k)); },
+      undo() { if (active && active.undo) active.undo(); },
+      clear() { if (active && active.clear) active.clear(); },
+      phone(on) { phone = on; list.forEach((s) => s.frame.classList.toggle('phone-on', on && s === active)); if (on && active) pop(active.cursor && active.cursor()); },
+      get kind() { return active ? active.kind : 'none'; },
+    };
+  })();
+  window.PhoneDrawSurfaces = Surfaces;
+
+  // a drawing screen that a phone can draw on (strokes keyed by the phone's stroke number)
+  function DrawSink(chalk, ring, onUse) {
+    let cur = -1, color = '#ffffff', size = 22, kind = 'chalk';
+    return {
+      cursor: () => ring,
+      input(s) {
+        if (onUse) onUse();
+        if (ring) { ring.style.left = s.x * 100 + '%'; ring.style.top = s.y * 100 + '%'; ring.classList.add('on'); ring.classList.toggle('down', s.down); }
+        if (!s.down) { if (cur !== -1) { chalk.end(); cur = -1; } return; }
+        if (s.stroke !== cur) { chalk.begin(color, size, kind); cur = s.stroke; }
+        chalk.add(s.x, s.y, s.p ?? 0.5);
+      },
+      brush(c, sz, k) { color = c; size = sz * 1.8; kind = k || 'chalk'; },
+      undo() { chalk.undo(); }, clear() { chalk.clear(); cur = -1; },
+      leave() { if (cur !== -1) { chalk.end(); cur = -1; } if (ring) ring.classList.remove('on'); },
+    };
+  }
+
+  // ───────────── screen → 100 Hz packets → screen (what the phone does, simulated) ─────────────
+  function Rig(root, opt = {}) {
+    const screen = root.querySelector('.screen'), chalk = Chalk(screen.querySelector('canvas'));
+    const ghost = screen.querySelector('.ghost'), hint = screen.querySelector('.hint');
+    const ring = screen.querySelector('.ring'), hz = root.querySelector('.hz'), lossEl = root.querySelector('.loss');
+    const hdot = root.querySelector('.hdot'), hlink = root.querySelector('.hlink'), htr = root.querySelector('.pill .tr');
+    let color = '#ffffff', size = opt.size || 22, kind = 'chalk';
+    const lostEl = root.querySelector('.lostn');
+    const dotsCv = screen.querySelector('canvas.dots'), dotsCtx = dotsCv && dotsCv.getContext('2d'), dots = [];
+    let pos = { x: 0.5, y: 0.5 }, down = false, stroke = 0, seq = 0, timer = null, activeUntil = 0;
+    let curStroke = -1, lastSeq = -1, got = 0, sent = 0, lost = 0, lossP = 0, user = false, ghostRun = null, ghostPath = null;
+
+    const norm = (e) => { const r = screen.getBoundingClientRect(); return { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) }; };
+    function start() {
+      if (timer) return;
+      let next = performance.now();
+      timer = setInterval(() => { // self-correcting 100 Hz clock, like the phone
+        const now = performance.now();
+        if (now > activeUntil) { clearInterval(timer); timer = null; return; }
+        while (next <= now) { tick(); next += 10; }
+      }, 5);
+    }
+    function tick() {
+      if (ghostPath) pos = ghostPath.at(Math.min(1, (performance.now() - ghostPath.t0) / ghostPath.T));
+      const s = { down, stroke, seq, x: pos.x, y: pos.y, p: 0.5 };
+      seq = (seq + 1) & 65535; sent++;
+      const dropped = Math.random() < lossP;
+      if (opt.onSend) opt.onSend(s, dropped);
+      if (dropped) { lost++; if (s.down) dot(s.x, s.y, false); return; }
+      setTimeout(() => receive(s), 5 + Math.random() * 9); // Wi-Fi jitter: some arrive out of order
+    }
+    function receive(s) {
+      if (lastSeq >= 0 && ((s.seq - lastSeq + 65536) % 65536) > 30000) { if (opt.onLate) opt.onLate(); return; } // late: drop it
+      lastSeq = s.seq; input(s);
+    }
+    function input(s) {
+      got++;
+      ring.style.left = s.x * 100 + '%'; ring.style.top = s.y * 100 + '%';
+      ring.classList.add('on'); ring.classList.toggle('down', s.down);
+      if (!s.down) { if (curStroke !== -1) { chalk.end(); curStroke = -1; } return; }
+      if (s.stroke !== curStroke) { chalk.begin(color, size, kind); curStroke = s.stroke; }
+      chalk.add(s.x, s.y, s.p);
+      dot(s.x, s.y, true);
+    }
+    // messages view: a dot for each message that arrived, a red ring for each one lost on the way
+    function paintDot(d) {
+      const W = dotsCv.clientWidth, H = dotsCv.clientHeight, k = dotsCv.width / Math.max(1, W);
+      dotsCtx.save(); dotsCtx.scale(k, k);
+      if (d.ok) { dotsCtx.fillStyle = '#0b4d24'; dotsCtx.beginPath(); dotsCtx.arc(d.x * W, d.y * H, 1.8, 0, 7); dotsCtx.fill(); }
+      else { dotsCtx.strokeStyle = '#ff6b6b'; dotsCtx.lineWidth = 1.6; dotsCtx.beginPath(); dotsCtx.arc(d.x * W, d.y * H, 3.4, 0, 7); dotsCtx.stroke(); }
+      dotsCtx.restore();
+    }
+    function dot(x, y, ok) { if (!dotsCtx) return; const d = { x, y, ok }; dots.push(d); if (dots.length > 6000) dots.shift(); paintDot(d); }
+    if (dotsCv) new ResizeObserver(() => { const r = dotsCv.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1);
+      dotsCv.width = Math.round(r.width * k); dotsCv.height = Math.round(r.height * k); dots.forEach(paintDot); }).observe(dotsCv);
+    const clearAll = () => { chalk.clear(); curStroke = -1; dots.length = 0; if (dotsCtx) dotsCtx.clearRect(0, 0, dotsCv.width, dotsCv.height); };
+    function press(p) { down = true; stroke = (stroke + 1) & 255; pos = p; activeUntil = Infinity; start(); }
+    function lift() { down = false; activeUntil = performance.now() + 200; }
+
+    screen.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.penbar, .pveil, .sdim')) return;
+      e.preventDefault(); screen.setPointerCapture(e.pointerId);
+      user = true; stopGhost(); hint.classList.add('off'); press(norm(e));
+    });
+    screen.addEventListener('pointermove', (e) => { if (down && !ghostPath) pos = norm(e); });
+    screen.addEventListener('pointerup', () => { if (!ghostPath && down) lift(); });
+    screen.addEventListener('pointercancel', () => { if (!ghostPath && down) lift(); });
+
+    // one pen button: the picker grows out of it; choosing blurs the rest of the screen
+    const penbar = screen.querySelector('.penbar');
+    if (penbar) {
+      const picker = penbar.querySelector('.picker'), pveil = screen.querySelector('.pveil'), chip = penbar.querySelector('.chip');
+      const NAMES = { pen: 'Pen', marker: 'Marker', chalk: 'Chalk', brush: 'Brush' };
+      const stage = root.querySelector('.stage');
+      const openPicker = (on) => { picker.classList.toggle('on', on); pveil.classList.toggle('on', on); chip.classList.toggle('open', on); if (stage) stage.classList.toggle('picking', on); };
+      const paint = () => {
+        const tip = color === '#FFFFFF' ? '#F7F7F7' : color;
+        picker.querySelectorAll('.tip').forEach((el) => el.setAttribute('fill', tip));
+        chip.querySelector('.cdot').style.background = color;
+      };
+      chip.addEventListener('click', () => openPicker(!picker.classList.contains('on')));
+      pveil.addEventListener('pointerdown', (e) => { e.stopPropagation(); openPicker(false); });
+      picker.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', () => {
+        picker.querySelectorAll('.tool').forEach((x) => x.classList.toggle('on', x === b));
+        kind = b.dataset.k; morphText(chip.querySelector('.cname'), NAMES[kind], chip);
+      }));
+      picker.querySelectorAll('.sw').forEach((b) => b.addEventListener('click', () => {
+        picker.querySelectorAll('.sw').forEach((x) => x.classList.toggle('on', x === b));
+        color = b.dataset.c; paint();
+      }));
+      paint();
+    }
+    const wifiSeg = root.querySelector('.seg[data-act=wifi]');
+    if (wifiSeg) seg(wifiSeg, (b) => { lossP = +b.dataset.l; });
+    root.querySelectorAll('[data-act=clear]').forEach((b) => b.addEventListener('click', () => { clearAll(); hint.textContent = 'Draw here'; hint.classList.remove('off'); }));
+    root.querySelectorAll('.ib[data-act=undo]').forEach((b) => b.addEventListener('click', () => chalk.undo()));
+
+    function stopGhost() { ghostPath = null; if (ghostRun) { cancelAnimationFrame(ghostRun); ghostRun = null; ghost.classList.remove('on'); lift(); } }
+    function playGhost() { // a ghost finger writes a line of loops until you draw yourself
+      if (user || reduce || ghostRun || chalk.count) return;
+      const T = 3400, t0 = performance.now(), turns = 6;
+      hint.classList.add('off'); ghost.classList.add('on');
+      const at = (t) => {
+        const th = t * turns * Math.PI * 2, a = 0.72 / (turns * Math.PI * 2);
+        return { x: 0.14 + a * th - 0.045 * Math.sin(th), y: 0.48 - 0.13 * Math.cos(th) + 0.03 * Math.sin(t * Math.PI) };
+      };
+      press(at(0)); ghostPath = { at, t0, T };
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / T), g = at(t);
+        ghost.style.left = g.x * 100 + '%'; ghost.style.top = g.y * 100 + '%';
+        if (t < 1) ghostRun = requestAnimationFrame(step);
+        else { ghostRun = null; ghostPath = null; lift(); ghost.classList.remove('on'); hint.textContent = 'Your turn'; hint.classList.remove('off'); }
+      };
+      ghostRun = requestAnimationFrame(step);
+    }
+    whenVisible(root, () => setTimeout(playGhost, 350));
+    let demoRun = null;
+    function demoDraw() { // the demo phone writes a wave of loops, through the same 100 Hz packets
+      stopGhost(); if (demoRun) cancelAnimationFrame(demoRun); user = true; hint.classList.add('off'); clearAll(); // the phone starts on a clean board
+      const T = reduce ? 1 : 3800, t0 = performance.now(), turns = 7;
+      const at = (t) => { const th = t * turns * Math.PI * 2, a = 0.74 / (turns * Math.PI * 2);
+        return { x: 0.13 + a * th - 0.04 * Math.sin(th), y: 0.5 - 0.12 * Math.cos(th) - 0.06 * Math.sin(t * Math.PI * 2) }; };
+      press(at(0)); ghostPath = { at, t0, T };
+      const step = (now) => { if (!ghostPath) return; const t = Math.min(1, (now - t0) / T);
+        if (t < 1) demoRun = requestAnimationFrame(step); else { demoRun = null; ghostPath = null; lift(); } };
+      demoRun = requestAnimationFrame(step);
+    }
+
+    setInterval(() => {
+      if (hz) hz.textContent = got;
+      if (lostEl) lostEl.textContent = lost;
+      got = 0; sent = 0; lost = 0;
+    }, 1000);
+
+    // the real phone draws here when this screen is in view
+    const phoneInput = (s) => { if (!user) { user = true; stopGhost(); } hint.classList.add('off'); input(s); };
+    Surfaces.add(screen, 'draw', {
+      cursor: () => ring, input: phoneInput,
+      brush(c, sz, k) { color = c; size = sz * 1.8; kind = k || 'chalk'; }, // the phone's sizes are tuned for a full-size canvas
+      undo() { chalk.undo(); }, clear: clearAll,
+      leave() { if (curStroke !== -1) { chalk.end(); curStroke = -1; } ring.classList.remove('on'); },
+    });
+
+    return {
+      chalk, input,
+      setLoss(p) { lossP = p; },
+      live(on) { user = true; stopGhost(); hint.classList.toggle('off', on); }, demoDraw,
+      status(text, transport, level) { if (!hlink) return; morphText(hlink, text, hlink.parentElement); morphText(htr, transport || '', hlink.parentElement); hdot.className = 'dot hdot ' + (level || 'ok'); },
+    };
+  }
+
+  // ── 1 · hero + morphing toolbar
+  const hero = Rig(document.getElementById('hero'));
+  window.PhoneDrawHero = hero;
+  window.PhoneDrawTB = (() => {
+    const stage = document.querySelector('#hero .stage'), scan = stage.querySelector('.scan');
+    const card = scan.querySelector('.scancard'), pill = scan.querySelector('.scanpill'), label = pill.querySelector('.sp-label');
+    let open = false, connected = false, live = false, demoGo = 0;
+    const fit = (instant) => { // the one element takes the size of whichever face is showing
+      const face = open ? card : pill;
+      if (instant) scan.style.transition = 'none';
+      scan.style.width = face.offsetWidth + 'px'; scan.style.height = face.offsetHeight + 'px';
+      if (instant) { void scan.offsetWidth; scan.style.transition = ''; }
+    };
+    const set = (on) => {
+      open = on; scan.dataset.state = on ? 'card' : 'pill';
+      card.classList.toggle('on', on); pill.classList.toggle('on', !on); stage.classList.toggle('focus', on);
+      fit();
+      if (on && window.PhoneDrawLive) window.PhoneDrawLive.ensure();
+      if (on && !live) demo();
+    };
+    async function demo() { // no PhoneDraw server behind this page: a pretend phone scans, joins, connects and draws
+      const go = ++demoGo, alive = () => go === demoGo;
+      api.connected(false); api.steps(0, 1); api.status('Scanning the code', 'mid');
+      await sleep(1100); if (!alive()) return; api.steps(1, 2); api.status('Joining your Wi‑Fi', 'mid');
+      await sleep(1000); if (!alive()) return; api.steps(2, 3); api.status('Connecting directly', 'mid');
+      await sleep(900); if (!alive()) return; api.connected(true);
+      await sleep(1300); if (!alive()) return; hero.demoDraw();
+    }
+    pill.addEventListener('click', () => set(true));
+    const close = () => { demoGo++; set(false); }; // closing by hand stops the demo; the card closing itself after Connected doesn't
+    card.querySelector('[data-scan=close]').addEventListener('click', close);
+    { // demo face: steps and status show, the QR stays hidden (a code that pairs nothing would only confuse)
+      const off = card.querySelector('.tb-off');
+      off.innerHTML = 'A demo phone pairs and draws here. With Cursair on your Mac, scan the code and it’s your phone.';
+      card.querySelector('.tb-steps').hidden = false; card.querySelector('.tb-st').hidden = false;
+      const intro = document.getElementById('introTry');
+      if (intro) intro.innerHTML = 'Try it right here: draw on the screen below with your ' + (matchMedia('(pointer: coarse)').matches ? 'finger' : 'mouse') + ', or press <strong>Draw with your phone</strong> to watch a phone pair and draw. With Cursair running on your Mac, your real phone pairs the same way and drives every screen on this page, whichever one you’ve scrolled to.';
+    }
+    stage.querySelector('.sdim').addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
+    fit(true); document.fonts && document.fonts.ready.then(() => fit(true));
+    new ResizeObserver(() => fit()).observe(card); new ResizeObserver(() => fit()).observe(pill);
+    const api = {
+      enableLive(src) { // this page is served by PhoneDraw: show the real code
+        live = true; demoGo++;
+        const img = card.querySelector('.tb-qr'); img.src = src; img.hidden = false;
+        card.querySelector('.tb-st').hidden = false; card.querySelector('.tb-off').hidden = true; card.querySelector('.tb-steps').hidden = false;
+      },
+      status(text, level) { morphText(card.querySelector('.tbst'), text); card.querySelector('.tdot').className = 'dot tdot ' + (level || ''); },
+      steps(n, now) { // n steps done; `now` marks the one in progress
+        card.querySelectorAll('.tb-steps li').forEach((li) => { const k = +li.dataset.s; li.classList.toggle('done', k <= n); li.classList.toggle('now', k === now); });
+      },
+      connected(on) {
+        connected = on;
+        pill.classList.toggle('live', on); morphText(label, on ? (live ? 'Your phone' : 'Demo phone') : 'Draw with your phone');
+        if (!on) { this.steps(0); return; }
+        this.steps(3); this.status('Connected', 'ok');
+        setTimeout(() => { if (connected) set(false); }, open ? 800 : 0); // let the green land, then the card shrinks back into the pill
+      },
+      transport() {},
+    };
+    return api;
+  })();
+
+  // ── 2 · point and click
+  (() => {
+    const root = document.getElementById('desk'), screen = root.querySelector('.screen');
+    const arrow = screen.querySelector('.arrow'), hint = screen.querySelector('.dhint');
+    const win = screen.querySelector('.win'), body = win.querySelector('.wbody'), title = win.querySelector('.wt');
+    const icons = [...screen.querySelectorAll('.icon')];
+    let cur = { x: 0.5, y: 0.78 }, hovered = null, openFrom = null, user = false, busy = false;
+    const place = () => { arrow.style.left = cur.x * 100 + '%'; arrow.style.top = cur.y * 100 + '%'; };
+    const setHover = (el) => { if (el === hovered) return; if (hovered) hovered.classList.remove('hover'); hovered = el; if (el) el.classList.add('hover'); };
+    const smooth = (k) => k * k * (3 - 2 * k);
+
+    // Magnetism, like the Dock: icons swell as the cursor nears, and close to one the cursor is
+    // gently pulled onto it, so a shaky hand still lands. Point away and both let go smoothly.
+    function magnet(x, y) {
+      const r = screen.getBoundingClientRect(), px = x * r.width, py = y * r.height;
+      const reach = Math.max(80, r.width * 0.15), snap = Math.max(34, r.width * 0.06);
+      let tx = px, ty = py, pull = 0;
+      for (const ic of icons) {
+        const t = ic.querySelector('.tile'), b = ic.getBoundingClientRect();
+        const cx = b.left + b.width / 2 - r.left, cy = b.top + 6 + t.offsetHeight / 2 - r.top;
+        const d = Math.hypot(px - cx, py - cy), k = smooth(Math.max(0, 1 - d / reach));
+        t.style.transform = k ? `translateY(${(-5 * k).toFixed(2)}px) scale(${(1 + 0.38 * k).toFixed(3)})` : '';
+        const pk = smooth(Math.max(0, 1 - d / snap)) * 0.85;
+        if (pk > pull) { pull = pk; tx = px + (cx - px) * pk; ty = py + (cy - py) * pk; }
+      }
+      const close = win.hidden ? null : win.querySelector('.close');
+      if (close) { // the red dot is small: give it the same pull
+        const b = close.getBoundingClientRect(), cx = b.left + b.width / 2 - r.left, cy = b.top + b.height / 2 - r.top;
+        const pk = smooth(Math.max(0, 1 - Math.hypot(px - cx, py - cy) / 26)) * 0.9;
+        if (pk > pull) { pull = pk; tx = px + (cx - px) * pk; ty = py + (cy - py) * pk; }
+      }
+      return { x: tx / r.width, y: ty / r.height };
+    }
+    function release() { icons.forEach((ic) => { ic.querySelector('.tile').style.transform = ''; }); setHover(null); }
+    function move(x, y) { const m = magnet(clamp01(x), clamp01(y)); cur = m; place(); setHover(hitTest(screen, cur.x, cur.y)); }
+    function click() {
+      arrow.classList.add('press'); setTimeout(() => arrow.classList.remove('press'), 140);
+      tapFx(screen, cur.x, cur.y);
+      const el = hitTest(screen, cur.x, cur.y);
+      if (el) el.click();
+    }
+    const apps = {
+      sketches: ['Sketches', '<div class="file"><i></i><span>loops.png</span><span>Today</span></div><div class="file"><i></i><span>hello.png</span><span>Today</span></div><div class="file"><i></i><span>first-try.png</span><span>Mon</span></div>'],
+      notes: ['Notes', '<div class="note">Aim at an icon and tap. Your phone is the mouse.</div>'],
+      photos: ['Photos', () => `<img alt="Snapshot of the drawing above" src="${hero.chalk.png('#00963A')}"><div class="cap">The drawing from the top of the page</div>`],
+      trash: ['Trash', '<div class="cap" style="margin:0;text-align:center;padding:6px 0">Trash is empty</div>'],
+    };
+    const select = (el) => icons.forEach((x) => x.classList.toggle('sel', x === el));
+    function morphFrom(icon, opening) { // the window grows out of (or shrinks back into) the icon you clicked
+      const wr = win.getBoundingClientRect(), ir = icon.querySelector('.tile').getBoundingClientRect();
+      const dx = ir.left + ir.width / 2 - (wr.left + wr.width / 2), dy = ir.top + ir.height / 2 - (wr.top + wr.height / 2);
+      const s = Math.max(0.08, ir.width / wr.width);
+      const from = { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, opacity: 0, filter: 'blur(6px)', borderRadius: '30px' };
+      const to = { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, filter: 'blur(0px)', borderRadius: '10px' };
+      return win.animate(opening ? [from, to] : [to, from], { duration: opening ? 560 : 340, easing: opening ? 'cubic-bezier(.19,1,.22,1)' : 'cubic-bezier(.55,0,.75,.2)', fill: 'both' });
+    }
+    let closeTimer = null;
+    const stopAnims = () => win.getAnimations().forEach((x) => x.cancel());
+    icons.forEach((icon) => icon.addEventListener('click', () => {
+      clearTimeout(closeTimer); select(icon);
+      const app = apps[icon.dataset.app];
+      if (icon.dataset.app === 'trash') { icon.classList.remove('shake'); void icon.offsetWidth; icon.classList.add('shake'); }
+      title.textContent = app[0]; body.innerHTML = typeof app[1] === 'function' ? app[1]() : app[1];
+      stopAnims(); win.hidden = false; win.style.transform = 'translate(-50%, -50%)';
+      openFrom = icon; morphFrom(icon, true);
+    }));
+    win.querySelector('.close').addEventListener('click', (e) => {
+      e.stopPropagation(); if (!openFrom) return;
+      const from = openFrom; openFrom = null; select(null);
+      stopAnims(); morphFrom(from, false);
+      closeTimer = setTimeout(() => { win.hidden = true; stopAnims(); }, 330); // state never waits on the animation
+    });
+    const takeOver = () => { if (user) return; user = true; hint.classList.add('off'); };
+    // the mouse (or a finger) points straight at the screen; a quick tap clicks
+    let downAt = 0, downPos = null;
+    const norm = (e) => { const r = screen.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    screen.addEventListener('pointermove', (e) => { if (busy) return; takeOver(); move(...norm(e)); });
+    screen.addEventListener('pointerleave', () => { if (!busy) release(); });
+    screen.addEventListener('pointerdown', (e) => { e.preventDefault(); if (busy) return; takeOver(); screen.setPointerCapture(e.pointerId); downAt = performance.now(); downPos = norm(e); move(...downPos); });
+    screen.addEventListener('pointerup', (e) => {
+      if (busy || !downPos) return;
+      const p = norm(e), moved = Math.hypot((p[0] - downPos[0]) * 300, (p[1] - downPos[1]) * 190);
+      if (performance.now() - downAt < 400 && moved < 16) click();
+      downPos = null;
+    });
+    // tour: glide to Notes (watch it reach for the cursor), open it, then close it
+    async function glide(to, ms) {
+      const from = { ...cur }, t0 = performance.now();
+      await new Promise((res) => { const f = (now) => { const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3);
+        move(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e); if (t < 1 && !user) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    }
+    const centerOf = (el) => { const s = screen.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: (b.left + b.width / 2 - s.left) / s.width, y: (b.top + b.height / 2 - s.top) / s.height }; };
+    async function tour() {
+      if (reduce || user) return;
+      busy = true; hint.classList.add('off'); place();
+      const n = centerOf(screen.querySelector('[data-app=notes] .tile'));
+      await glide({ x: n.x + 0.035, y: n.y + 0.07 }, 1000); if (user) return done(); await sleep(350); click();
+      await sleep(1600); if (user) return done();
+      await glide(centerOf(win.querySelector('.close')), 900); if (user) return done(); await sleep(300); click();
+      await sleep(400); await glide({ x: 0.5, y: 0.78 }, 800); release(); done();
+      function done() { busy = false; if (TOUCH && !user && inView) { setTimeout(() => { if (!busy && !user && inView) tour(); }, 1800); return; } if (!user) { hint.textContent = 'Your turn'; hint.classList.remove('off'); } }
+    }
+    place();
+    let toured = false, inView = false;
+    whenVisible(root, () => { inView = true; if (!toured || (TOUCH && !busy && !user)) { toured = true; setTimeout(tour, 400); } }, () => { inView = false; });
+
+    // the real phone: it points, and a tap (finger down) clicks
+    let wasDown = false;
+    Surfaces.add(screen, 'point', {
+      cursor: () => arrow,
+      input(s) { busy = false; takeOver(); move(s.x, s.y); if (s.down && !wasDown) click(); wasDown = s.down; },
+      leave() { wasDown = false; release(); },
+    });
+  })();
+
+  // ───────────── music for the trackpad demo: small original tunes, played by Web Audio ─────────────
+  const Music = (() => {
+    const rnd = window.inkRnd;
+    const SONGS = [ // chords as MIDI notes; each song loops its progression four times
+      { bpm: 96, chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]] },  // C  Am F  G
+      { bpm: 108, chords: [[62, 65, 69], [55, 59, 62], [62, 65, 69], [60, 64, 67]] }, // Dm G  Dm C
+      { bpm: 84, chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]] },  // Am F  C  G
+    ];
+    let ac = null, out = null, timer = null, playing = false, song = 0, step = 0, nextT = 0;
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    const steps = () => SONGS[song].chords.length * 8 * 4;
+    function ensure() { // browsers only allow sound after the visitor has touched the page
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+        ac = new AC(); out = ac.createGain(); out.gain.value = 0;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800;
+        const echo = ac.createDelay(); echo.delayTime.value = 0.28; const fb = ac.createGain(); fb.gain.value = 0.22;
+        out.connect(lp); lp.connect(ac.destination); lp.connect(echo); echo.connect(fb); fb.connect(echo); echo.connect(ac.destination);
+      }
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    function note(m, t, dur, type, vol, attack) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = hz(m);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function schedule() {
+      const S = SONGS[song], e = 60 / S.bpm / 2; // an eighth note
+      while (nextT < ac.currentTime + 0.15) {
+        const bar = Math.floor(step / 8) % S.chords.length, ch = S.chords[bar], k = step % 8, r = (j) => rnd(song + 1, step % 64, j);
+        if (k === 0) { ch.forEach((m) => note(m, nextT, e * 7.6, 'triangle', 0.045, 0.12)); note(ch[0] - 24, nextT, e * 3.2, 'sine', 0.2, 0.01); }
+        if (k === 4) note(ch[0] - 24, nextT, e * 3, 'sine', 0.15, 0.01);
+        if (r(1) > 0.32) note(ch[Math.floor(r(2) * 3)] + (r(3) > 0.6 ? 24 : 12), nextT, e * 1.8, 'sine', 0.075, 0.006);
+        nextT += e; step++;
+        if (step >= steps()) { step = 0; if (api.onEnd) api.onEnd(); }
+      }
+    }
+    const api = {
+      unlock: ensure,
+      get playing() { return playing; },
+      play() {
+        if (!ensure()) return false;
+        out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(0.85, ac.currentTime, 0.08);
+        nextT = ac.currentTime + 0.06; clearInterval(timer); timer = setInterval(schedule, 25); playing = true;
+        return true;
+      },
+      pause() {
+        playing = false; clearInterval(timer);
+        if (ac) { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(0, ac.currentTime, 0.07); }
+      },
+      song(i) { song = i; step = 0; if (playing && ac) nextT = ac.currentTime + 0.06; },
+      progress() { return step / steps(); },
+      onEnd: null,
+    };
+    addEventListener('pointerdown', () => ensure(), { passive: true }); // a touch anywhere unlocks sound for later
+    return api;
+  })();
+
+  // ── 3 · trackpad
+  (() => {
+    const root = document.getElementById('track'), screen = root.querySelector('.screen');
+    const arrow = screen.querySelector('.arrow'), hint = screen.querySelector('.dhint');
+    const player = screen.querySelector('.player'), song = player.querySelector('.song'), artist = player.querySelector('.artist'), barI = player.querySelector('.bar i');
+    const playBtn = player.querySelector('[data-act=play]');
+    const SONGS = [['Chalk Lines', 'The Green Room'], ['Pocket Remote', 'Wi‑Fi Hearts'], ['One Euro', 'Steady Hands']];
+    let cur = { x: 0.24, y: 0.3 }, hovered = null, user = false, busy = false, idx = 0, playing = false, prog = 0, lastT = 0;
+    const place = () => { arrow.style.left = cur.x * 100 + '%'; arrow.style.top = cur.y * 100 + '%'; };
+    const setHover = (el) => { if (el === hovered) return; if (hovered) hovered.classList.remove('hover'); hovered = el; if (el) el.classList.add('hover'); };
+    function nudge(dx, dy) { cur = { x: clamp01(cur.x + dx), y: clamp01(cur.y + dy) }; place(); setHover(hitTest(screen, cur.x, cur.y)); }
+    function click() {
+      arrow.classList.add('press'); setTimeout(() => arrow.classList.remove('press'), 140); tapFx(screen, cur.x, cur.y);
+      const el = hitTest(screen, cur.x, cur.y); if (el) el.click();
+    }
+    const show = () => { song.textContent = SONGS[idx][0]; artist.textContent = SONGS[idx][1]; };
+    const swap = (d) => { idx = (idx + d + SONGS.length) % SONGS.length; prog = 0; barI.style.width = '0%'; Music.song(idx);
+      [song, artist].forEach((el, i) => el.animate([{ opacity: 0, filter: 'blur(3px)', transform: `translateX(${d * 10}px)` }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 420, delay: i * 40, easing: 'cubic-bezier(.19,1,.22,1)', fill: 'backwards' })); show(); };
+    player.querySelector('[data-act=prev]').addEventListener('click', () => swap(-1));
+    player.querySelector('[data-act=next]').addEventListener('click', () => swap(1));
+    playBtn.addEventListener('click', () => {
+      playing = !playing;
+      if (playing) Music.play(); else Music.pause();
+      player.classList.toggle('playing', playing);
+      playBtn.querySelector('svg').innerHTML = playing ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>' : '<path d="M8 5.5v13l11-6.5z"/>';
+      playBtn.animate([{ transform: 'scale(.82)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    });
+    (function tickProg(now) { requestAnimationFrame(tickProg); const dt = lastT ? (now - lastT) / 1000 : 0; lastT = now;
+      if (playing) barI.style.width = (Music.progress() * 100).toFixed(2) + '%'; })(0);
+    Music.onEnd = () => swap(1);
+
+    // relative motion with acceleration: quick swipes travel further
+    const accel = (v) => 1.1 + Math.min(2.4, v * 480); // v in screen-widths per ms
+    let last = null, downAt = 0, travel = 0;
+    const takeOver = () => { if (user) return; user = true; hint.classList.add('off'); };
+    screen.addEventListener('pointerdown', (e) => { e.preventDefault(); if (busy) return; takeOver(); screen.setPointerCapture(e.pointerId);
+      last = { x: e.clientX, y: e.clientY, t: performance.now() }; downAt = last.t; travel = 0; });
+    screen.addEventListener('pointermove', (e) => { if (!last || busy) return; const now = performance.now(), r = screen.getBoundingClientRect();
+      const dx = (e.clientX - last.x) / r.width, dy = (e.clientY - last.y) / r.height, g = accel(Math.hypot(dx, dy) / Math.max(1, now - last.t));
+      travel += Math.hypot(e.clientX - last.x, e.clientY - last.y); nudge(dx * g * 0.5, dy * g * 0.5); last = { x: e.clientX, y: e.clientY, t: now }; });
+    const up = () => { if (!last) return; if (performance.now() - downAt < 280 && travel < 8) click(); last = null; };
+    screen.addEventListener('pointerup', up); screen.addEventListener('pointercancel', () => { last = null; });
+
+    async function tour() { // the cursor slides to play in two strokes, then taps
+      if (reduce || user) return;
+      busy = true; hint.classList.add('off');
+      const sc = screen.getBoundingClientRect(), b = playBtn.getBoundingClientRect();
+      const target = { x: (b.left + b.width / 2 - sc.left) / sc.width, y: (b.top + b.height / 2 - sc.top) / sc.height };
+      const slide = async (ms, share) => {
+        const start = { ...cur }, goal = { x: cur.x + (target.x - cur.x) * share, y: cur.y + (target.y - cur.y) * share }, t0 = performance.now();
+        await new Promise((res) => { const f = (now) => { const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          cur = { x: start.x + (goal.x - start.x) * e, y: start.y + (goal.y - start.y) * e }; place(); setHover(hitTest(screen, cur.x, cur.y));
+          if (t < 1 && !user) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+        await sleep(260);
+      };
+      await slide(700, 0.6); if (user) return done();
+      await slide(600, 1); done(); // rests on play: pressing it is yours to do (it makes sound)
+      function done() { busy = false; if (!user) { hint.textContent = 'Your turn: press play'; hint.classList.remove('off'); } }
+    }
+    place();
+    let toured = false; whenVisible(root, () => { if (!toured) { toured = true; setTimeout(tour, 400); } });
+
+    // the real phone becomes a trackpad here: slide to move, a quick tap clicks
+    let pd = null;
+    Surfaces.add(screen, 'trackpad', {
+      cursor: () => arrow,
+      input(s) {
+        busy = false; takeOver();
+        const now = performance.now();
+        if (s.down) {
+          if (!pd || pd.stroke !== s.stroke) { pd = { x: s.x, y: s.y, t: now, t0: now, travel: 0, stroke: s.stroke }; return; }
+          const dx = s.x - pd.x, dy = s.y - pd.y, g = accel(Math.hypot(dx, dy) / Math.max(1, now - pd.t));
+          pd.travel += Math.hypot(dx, dy); nudge(dx * g * 0.6, dy * g * 0.6); pd.x = s.x; pd.y = s.y; pd.t = now;
+        } else if (pd) { if (now - pd.t0 < 280 && pd.travel < 0.025) click(); pd = null; }
+      },
+      leave() { pd = null; },
+    });
+  })();
+
+  // ── 4 · messages (each dot is one message; loss comes from the Wi‑Fi buttons)
+  Rig(document.getElementById('net'));
+
+  // ── 5 · steady aim
+  (() => {
+    const root = document.getElementById('air'), zone = root.querySelector('.airzone');
+    const chalk = Chalk(root.querySelector('.screen canvas')), ring = root.querySelector('.ring');
+    const phone3d = root.querySelector('.phone3d'), rUp = root.querySelector('.rUp'), rSide = root.querySelector('.rSide'), ahint = root.querySelector('.ahint');
+    const stateEl = root.querySelector('.aimstate'), stateTxt = root.querySelector('.aimtxt'), src = root.querySelector('.aimsrc');
+    const RANGES = [32, 24, 18, 13];
+    let range = 24, smooth = true, az = 0, el = 0, az0 = 0, el0 = 0, drawing = false, held = false, running = false, phoneAt = 0, phonePose = null;
+    // the phone points here (hold to draw); its own angles come in live and tilt the phone on the right
+    const sink = DrawSink(chalk, ring, () => { phoneAt = performance.now(); ahint.classList.add('off'); });
+    const sinkInput = sink.input;
+    sink.input = (smp) => { sinkInput(smp); phone3d.classList.toggle('held', !!smp.down); };
+    Surfaces.add(root.querySelector('.screen'), 'aim', sink);
+    window.PhoneDrawAirPose = (x, y) => { phonePose = { x, y }; phoneAt = performance.now(); };
+    const fmt = (v) => { const r = Math.round(v); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + '°'; };
+    function showPose(right, up) { // degrees right of and above straight
+      phone3d.style.transform = `rotateX(${(40 - up * 0.9).toFixed(2)}deg) rotateY(${(right * 0.9).toFixed(2)}deg)`;
+      rUp.textContent = fmt(up); rSide.textContent = fmt(right);
+      const straight = Math.abs(up) <= range * 0.5 && Math.abs(right) <= range * 0.5;
+      stateEl.classList.toggle('off', !straight); morphText(stateTxt, straight ? 'Pointing straight' : 'Point it straight, like a remote');
+    }
+    if (TOUCH) { document.querySelector('.airhint').textContent = 'A demo phone aims and draws here. Drag to aim it yourself; it draws while your finger is down.'; ahint.classList.add('off'); }
+    const f = { v: null, vx: 0, vy: 0, t: 0 }; // One Euro filter, as in aim.js (min cutoff 3, beta 1, on degrees)
+    const alpha = (c, dt) => 1 / (1 + 1 / (2 * Math.PI * c) / dt);
+    function filter(x, y, t) {
+      if (!f.v || t <= f.t || t - f.t >= 0.25) { f.v = { x, y }; f.vx = f.vy = 0; f.t = t; return f.v; }
+      const dt = t - f.t; f.t = t;
+      const ad = alpha(2, dt);
+      f.vx += ((x - f.v.x) / dt - f.vx) * ad; f.vy += ((y - f.v.y) / dt - f.vy) * ad;
+      const a = alpha(3 + Math.hypot(f.vx, f.vy), dt);
+      f.v = { x: f.v.x + (x - f.v.x) * a, y: f.v.y + (y - f.v.y) * a };
+      return f.v;
+    }
+    function project(dx, dy) { // AimCentre.project: turning `range` degrees reaches the screen edge
+      const r = range * Math.PI / 180, d = 0.5 / Math.tan(r);
+      const ax = Math.max(-80, Math.min(80, dx)) * Math.PI / 180, ay = Math.max(-80, Math.min(80, dy)) * Math.PI / 180;
+      return { x: clamp01(0.5 + d * Math.tan(ax)), y: clamp01(0.5 - d * Math.tan(ay) * 1.6) };
+    }
+    const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.9;
+    const aim = (e) => { const r = zone.getBoundingClientRect(); az = -((e.clientX - r.left) / r.width - 0.5) * 84; el = -((e.clientY - r.top) / r.height - 0.5) * 60; };
+    zone.addEventListener('pointermove', aim);
+    let auto = TOUCH && !reduce, autoT0 = 0;
+    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); if (auto) { auto = false; held = false; az0 = el0 = 0; ahint.classList.add('off'); } zone.setPointerCapture(e.pointerId); aim(e); if (e.pointerType !== 'mouse') f.v = null; held = true; });
+    function autoPose(t) { // 8s loop: wander crooked, settle straight, draw a loop, lift
+      const k = ((t - autoT0) % 8 + 8) % 8;
+      if (k < 0.05 && drawing) { chalk.end(); drawing = false; }
+      if (k < 0.1) chalk.clear();
+      if (k < 2) { const e = k / 2; az = -26 * (1 - e) + Math.sin(k * 3) * 3 * (1 - e); el = 14 * (1 - e) - 4 * Math.sin(k * 2) * (1 - e); held = false; }
+      else if (k < 2.6) { az = 0; el = 0; held = false; }
+      else if (k < 6.6) { const th = (k - 2.6) / 4 * Math.PI * 2.15; az = -8.5 * Math.sin(th); el = 6.5 * Math.cos(th) - 6.5 + 3; held = true; }
+      else { held = false; }
+    }
+    const up = () => { held = false; };
+    zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+    function frame(now) {
+      if (!running) return;
+      requestAnimationFrame(frame);
+      if (performance.now() - phoneAt < 500) { // the real phone is aiming here
+        morphText(src, 'your phone', src.parentElement); if (phonePose) showPose(phonePose.x, phonePose.y); return;
+      }
+      if (!auto) morphText(src, TOUCH ? 'your finger' : 'your mouse', src.parentElement);
+      const t = now / 1000;
+      if (auto) { if (!autoT0) autoT0 = t; autoPose(t); morphText(src, 'a demo phone', src.parentElement); }
+      const rawAz = az + gauss() * 0.5 + Math.sin(t * 9) * 0.25, rawEl = el + gauss() * 0.5 + Math.cos(t * 11) * 0.2;
+      let ox = -(rawAz - az0), oy = rawEl - el0;
+      if (smooth) { const v = filter(ox, oy, t); ox = v.x; oy = v.y; } else f.v = null;
+      const p = project(ox, oy);
+      ring.style.left = p.x * 100 + '%'; ring.style.top = p.y * 100 + '%';
+      ring.classList.add('on'); ring.classList.toggle('down', held);
+      showPose(-(rawAz - az0), rawEl - el0);
+      phone3d.classList.toggle('held', held);
+      if (held) { if (!drawing) { chalk.begin('#ffffff', 22); drawing = true; ahint.classList.add('off'); } chalk.add(p.x, p.y, 0.5); }
+      else if (drawing) { chalk.end(); drawing = false; }
+    }
+    whenVisible(root, () => { if (!running) { running = true; requestAnimationFrame(frame); } }, () => { running = false; });
+    root.querySelector('[data-act=filter]').addEventListener('change', (e) => { smooth = e.target.checked; f.v = null; });
+    root.querySelector('[data-act=sens]').addEventListener('input', (e) => { range = RANGES[+e.target.value - 1]; f.v = null; });
+    root.querySelector('[data-act=center]').addEventListener('click', () => { az0 = az; el0 = el; f.v = null; });
+    root.querySelector('[data-act=clear]').addEventListener('click', () => { chalk.clear(); drawing = false; ahint.classList.remove('off'); });
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const text = b.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select & copy'; }
+    setTimeout(() => (b.textContent = 'Copy'), 1500);
+  }));
+})();
+</script>
+
+<!-- Real phone: only when this page is served by PhoneDraw on this Mac (http://localhost:4848/about) -->
+<script>
+// embedded in the portfolio: the page is as tall as its content (the parent sizes the frame), wheel scrolling goes
+// to the parent page so its own smooth scroll carries on over this frame, and the theme follows the site's toggle
+if (document.documentElement.classList.contains('embed')) (() => {
+  let P; try { P = parent.document; } catch { return; }
+  addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = frameElement && frameElement.getBoundingClientRect();
+    parent.dispatchEvent(new parent.WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, shiftKey: e.shiftKey,
+      clientX: (r ? r.left : 0) + e.clientX, clientY: (r ? r.top : 0) + e.clientY, bubbles: true, cancelable: true }));
+  }, { passive: false });
+  const theme = () => { const t = P.documentElement.dataset.theme; if (t) document.documentElement.dataset.theme = t; };
+  new parent.MutationObserver(theme).observe(P.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
+</script>
+<script type="module">
+async function main() {
+  if (!location.protocol.startsWith('http')) return;
+  let info;
+  try { const r = await fetch('/info', { cache: 'no-store' }); if (!r.ok) return; info = await r.json(); } catch { return; }
+  const { decodeSample, decodeAir, AIR_BYTES, RTC_CONFIG, wsUrl } = await import('/protocol.js');
+  const { AimTracker, OneEuroFilter, AimCentre } = await import('/aim.js');
+  const hero = window.PhoneDrawHero, TB = window.PhoneDrawTB, Surf = window.PhoneDrawSurfaces;
+  if (!hero || !TB || !Surf) return;
+
+  const qrSrc = '/qr.svg';
+  TB.enableLive(qrSrc);
+  const ASPECT = 16 / 10, room = info.room, nowS = () => performance.now() / 1000;
+  let ws = null, pc = null, ctrl = null, connected = false, lastSeq = -1, gaveUp = false;
+  let tracker = new AimTracker(), calib = null, filt = new OneEuroFilter(3, 1);
+  let air = { down: false, stroke: -1, eraser: false, firstAt: 0 };
+
+  // join the room when the scan card opens
+  window.PhoneDrawLive = {
+    ensure() { gaveUp = false; if (!ws) connectWs(); },
+    surface(kind) { sendCtrl({ type: 'surface', kind }); }, // the phone's pad changes to suit (a trackpad on the trackpad screen)
+  };
+
+  function sendCtrl(m) {
+    const s = JSON.stringify(m);
+    if (ctrl && ctrl.readyState === 'open') ctrl.send(s);
+    else if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'relay-ctrl', msg: m }));
+  }
+  const transport = () => (ctrl && ctrl.readyState === 'open' ? 'WebRTC P2P (Wi‑Fi)' : 'via the Mac (WebSocket)');
+  function linked() {
+    if (connected) return;
+    connected = true; hero.live(true); Surf.phone(true); sendCtrl({ type: 'surface', kind: Surf.kind });
+    hero.status('your phone', transport()); TB.connected(true, transport());
+  }
+  function unlinked() {
+    connected = false; hero.live(false); Surf.phone(false); hero.status('demo phone', '', 'ok'); TB.connected(false); TB.status('Waiting for your phone');
+  }
+  function onCtrl(m) {
+    if (m.type === 'brush') Surf.brush(m.color, m.size, m.kind);
+    else if (m.type === 'hello') { linked(); sendCtrl({ type: 'setup', aspect: ASPECT }); }
+    else if (m.type === 'recentre') recentre();
+    else if (m.type === 'range') { AimCentre.range = Math.max(8, Math.min(60, m.deg)); filt.reset(); }
+    else if (m.type === 'undo') Surf.undo();
+    else if (m.type === 'clear') Surf.clear();
+  }
+  const fresh = (seq) => {
+    const gap = lastSeq >= 0 ? (seq - lastSeq + 65536) % 65536 : 1;
+    if (gap > 30000) return false; // late, out-of-order packet
+    lastSeq = seq; return true;
+  };
+  function onSample(buf) {
+    if (buf.byteLength === AIR_BYTES) {
+      const s = decodeAir(buf);
+      if (!fresh(s.seq)) return;
+      linked();
+      tracker.ingest(s.ts, s.az, s.el, nowS());
+      if (!air.firstAt) air.firstAt = nowS();
+      air.down = s.down; air.stroke = s.stroke; air.eraser = s.eraser;
+      return;
+    }
+    const s = decodeSample(buf);
+    if (!fresh(s.seq)) return;
+    linked();
+    Surf.input({ ...s, down: s.down && !s.eraser });
+  }
+  function recentre() {
+    const t = nowS(), s = tracker.mean(t - 0.1, t - 0.02);
+    if (!s) return;
+    if (calib) calib.recentre(s); else calib = new AimCentre(s);
+    filt.reset();
+  }
+  (function aimFrame() { // Air mode: phone angles → filtered → a spot on the screen
+    requestAnimationFrame(aimFrame);
+    const t = nowS();
+    if (tracker.age(t) > 0.5) return;
+    if (!calib && air.firstAt && t - air.firstAt > 0.15) recentre();
+    if (!calib) return;
+    const s = tracker.sample(t + 0.008);
+    if (!s) return;
+    const off = calib.offset(s), f = filt.filter(off.x, off.y, t);
+    const W = 1000, H = W / ASPECT, p = AimCentre.project(f, W, H);
+    if (Surf.kind === 'aim' && window.PhoneDrawAirPose) window.PhoneDrawAirPose(f.x, f.y);
+    Surf.input({ down: air.down && !air.eraser, stroke: air.stroke, x: Math.min(1, Math.max(0, p.x / W)), y: Math.min(1, Math.max(0, 1 - p.y / H)), p: 0.5 });
+  })();
+
+  function resetAim() {
+    tracker = new AimTracker(); calib = null; filt.reset();
+    air = { down: false, stroke: -1, eraser: false, firstAt: 0 }; lastSeq = -1;
+  }
+  function connectWs() {
+    ws = new WebSocket(wsUrl(room, 'screen'));
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { TB.status('Waiting for your phone'); TB.steps(0, 1); };
+    ws.onmessage = async (e) => {
+      if (e.data instanceof ArrayBuffer) { linked(); return onSample(e.data); } // relay path
+      const m = JSON.parse(e.data);
+      if (m.type === 'peer-joined') startRtc();
+      else if (m.type === 'peer-left') unlinked();
+      else if (m.type === 'answer' && pc) await pc.setRemoteDescription(m.sdp);
+      else if (m.type === 'ice' && pc) { try { await pc.addIceCandidate(m.candidate); } catch {} }
+      else if (m.type === 'relay-ctrl') onCtrl(m.msg);
+    };
+    ws.onclose = (e) => {
+      ws = null;
+      if (e.code === 4000) { gaveUp = true; unlinked(); TB.status('The canvas tab has the phone now', 'mid'); return; }
+      if (e.code >= 4001) { gaveUp = true; TB.status('Couldn’t join Cursair (' + (e.reason || e.code) + ')'); return; }
+      if (!gaveUp) setTimeout(connectWs, 1000);
+    };
+  }
+  async function startRtc() {
+    if (pc) pc.close();
+    resetAim();
+    TB.status('Phone found, connecting…', 'mid'); TB.steps(2, 3); hero.status('connecting…', '', 'mid');
+    pc = new RTCPeerConnection(RTC_CONFIG);
+    const input = pc.createDataChannel('input', { ordered: false, maxRetransmits: 0 });
+    input.binaryType = 'arraybuffer';
+    input.onmessage = (e) => onSample(e.data);
+    ctrl = pc.createDataChannel('ctrl');
+    ctrl.onopen = () => { sendCtrl({ type: 'setup', aspect: ASPECT }); if (connected) sendCtrl({ type: 'surface', kind: Surf.kind }); if (connected) { hero.status('your phone', transport()); TB.transport(transport()); } };
+    ctrl.onmessage = (e) => onCtrl(JSON.parse(e.data));
+    pc.onicecandidate = (e) => { if (e.candidate && ws) ws.send(JSON.stringify({ type: 'ice', candidate: e.candidate })); };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') linked();
+      if (pc.connectionState === 'failed' && ws) { ws.send(JSON.stringify({ type: 'use-relay' })); if (connected) { hero.status('your phone', transport()); TB.transport(transport()); } }
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    ws.send(JSON.stringify({ type: 'offer', sdp: pc.localDescription }));
+  }
+}
+main();
+</script>
+</body>
+</html>

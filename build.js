@@ -10,3 +10,8 @@ const b = fs.readFileSync("dist/bundle.js", "utf8").replace(/<\/script/gi, "<\\/
 const t = fs.readFileSync("template.html", "utf8");
 fs.writeFileSync("dist/index.html", t.replace("/*FONTS*/", () => fonts).replace("/*BUNDLE*/", () => b));
 console.log("built dist/index.html");
+// Cursair's interactive story (a code-only Work project): a static page the project page embeds at /cursair/
+fs.cpSync("cursair", "dist/cursair", { recursive: true });
+// local preview (`serve -s`): no clean-URL redirect, or /cursair/index.html becomes /cursair/index and gets the site
+fs.writeFileSync("dist/serve.json", JSON.stringify({ cleanUrls: false }));
+console.log("copied cursair/");

@@ -334,6 +334,9 @@
   .glide-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .proj-hero { margin: 0 0 14vh; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--tile); }
   .proj-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* a project's own interactive page (PhoneDraw): sized to its content by EmbedStory, so it scrolls with the site */
+  .proj-embed { margin: -6vh 0 14vh; }
+  .proj-embed iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
   /* case-study page blocks from Sanity: Full bleed = the page width, Wide = a little in, Inset = the reading column */
   .proj-body { display: flex; flex-direction: column; gap: clamp(40px, 8vh, 96px); margin: 0 0 14vh; }
   .pb { margin: 0; }
@@ -476,6 +479,16 @@
   html[data-intro="load"] :is(.nav, .menu-ink, .tt-echo) { opacity: 0; }   /* the ink copies of RV and the theme icon live outside the nav */
   html[data-intro="reveal"] .nav { opacity: 1; transition: opacity 1.4s cubic-bezier(.25, .9, .3, 1); }
   html[data-intro="reveal"] :is(.menu-ink, .tt-echo) { opacity: var(--nav-echo); transition: opacity 1.4s cubic-bezier(.25, .9, .3, 1); }
+  /* ── type scale (RV, fine-tuning: "the fonts need hierarchy and uniform sizes everywhere") ──────────────────────
+     display: the name and the footer word · lead: the footer statement (--fs-lead) · body 16–18px: every sentence,
+     title and the email (--fs-body, .012em) · UI 14px: menus and lists (--fs-ui) · label 12px: every small uppercase
+     label, one weight and one tracking (--fs-label, 500, .08em). All uppercase text tracks at .08em. */
+  .eyebrow, .about h2.eyebrow, .about h3, .count, .story-toggle, .foot-meta, .foot-year, .proj-meta dt, .proj-back,
+  .proj-next-label, .mini-foot h2, .lb-count, .pb-credits dt { font-size: var(--fs-label); font-weight: 500; letter-spacing: .08em; }
+  .about-story p, .about-grid p, .caption .title, .foot-mail, .proj-desc, .pb-text, .proj-meta dd, .pb-credits dd,
+  .mini-foot ul, .mini-mail, .mmenu-foot { letter-spacing: .012em; }
+  .nav, .foot-links { letter-spacing: .08em; }
+  @media (max-width: 700px) { .tagline { font-size: var(--fs-label); letter-spacing: .08em; text-wrap: balance; } }
 </style>
 </head>
 <body>

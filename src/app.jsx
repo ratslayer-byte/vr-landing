@@ -79,7 +79,9 @@ const clickGlide = { on: false };
 // only while the finger is driving; every programmatic glide switches it off first (a snapping page would catch each
 // frame of the glide).
 const snapOff = () => { if (TOUCH) document.documentElement.classList.remove("snap"); };
-const snapOn = () => { if (TOUCH) document.documentElement.classList.add("snap"); };
+const snapCtl = { measure: null };   // SnapMarks re-measures its stops each time the finger comes down: the page's layout
+// settles after load (fonts, photos, About's slide-in), and a stop measured early sat ~50px off
+const snapOn = () => { if (TOUCH) { snapCtl.measure?.(); document.documentElement.classList.add("snap"); } };
 const glideTo = (y) => {
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
   clickGlide.on = true; snapOff();
@@ -94,9 +96,17 @@ function aboutRest() {
   const ab = document.getElementById("about"); if (!ab) return null;
   const a = ab.getBoundingClientRect().top + scrollY, c = (ab.querySelector(".about-inner") || ab).getBoundingClientRect();
   const ft = document.getElementById("contact"), endA = (ft ? ft.getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight) - vpH();
-  const cTop = c.top + scrollY, free = vpH() - NAV_BAND - c.height;
-  const y = cTop - NAV_BAND - Math.max(0, free / 2);
-  return Math.round(Math.max(a, Math.min(endA, y)));
+  // where the content sits at rest, not where its scroll-linked slide-in has it right now
+  const inner = ab.querySelector(".about-inner"), m = inner && getComputedStyle(inner).transform;
+  const slide = m && m !== "none" ? new DOMMatrixReadOnly(m).m42 : 0;
+  const cTop = c.top + scrollY - slide, free = vpH() - NAV_BAND - c.height;
+  // taller than the screen (phones): its top rests just below the nav's shade, so the ABOUT label shows and the shade
+  // never lays a dark band across the portrait
+  const shade = document.querySelector(".nav-shade")?.offsetHeight || NAV_BAND;
+  const y = free < 0 ? cTop - shade : cTop - NAV_BAND - free / 2;
+  // (it may rest a touch before its own top: Work has fully faded by then, and on phones that's what keeps the label
+  // clear of the nav's shade)
+  return Math.round(Math.max(a - vpH() * 0.1, Math.min(endA, y)));
 }
 // the photo opening into Work from a click, and the click back up to the landing (the same trip both ways): it answers on the first frame and spends its time slowing into place
 // (RV: the 1.8s S felt too slow from a click — its gentle start read as a pause). 1.3s, no slow start.
@@ -126,6 +136,7 @@ import i3 from "../img/03.jpg"; import i4 from "../img/04.jpg"; import i5 from "
 import i6 from "../img/06.jpg"; import i7 from "../img/07.jpg"; import i8 from "../img/08.jpg";
 import i9 from "../img/09.jpg"; import i10 from "../img/10.jpg";
 import portrait from "../img/portrait.jpg";
+import cursairCover from "../img/cursair.jpg";
 const PHOTOS = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10];
 // 900px copies for the photography tiles (the full-size photo loads only in the lightbox)
 import t0 from "../img/tile/00.jpg"; import t1 from "../img/tile/01.jpg"; import t2 from "../img/tile/02.jpg"; import t3 from "../img/tile/03.jpg";
@@ -455,6 +466,15 @@ const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({
   description: "[A short paragraph about the brief, the idea and what was made. Two or three sentences is plenty.]",
   ...p,
 }));
+// projects that live in the code, not in Sanity: Cursair's page embeds its interactive story (cursair/, copied to
+// dist/cursair by build.js). On the public site the phone parts play as demos; on a Mac running PhoneDraw they pair for real.
+WORK.push({
+  src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair",
+  headline: "point without touching.", year: "2026",
+  roles: ["Product design", "UI/UX design", "Motion", "Engineering"], services: ["UI/UX design", "Motion", "Digital experiences"],
+  description: "Your iPhone becomes a pointer for the big screen. Scan a QR code on your Mac and it points, clicks, draws and plays the trackpad. No app, no account, and nothing leaves your Wi‑Fi.\n\nEvery part of it is below, and it all works: draw, point and click, play the trackpad, and watch the messages fly.",
+  meta: "Cursair — Product design", body: [], embed: "/cursair/index.html?embed",
+});
 const N = WORK.length;
 // landing → Work: the first 69% of the scroll opens the photo to full size (207vh, the pace it always had); the rest is
 // the side cards sliding out, given its own long stretch so they open at the same gentle pace as the photo did (they
@@ -562,11 +582,13 @@ function SnapMarks({ track }) {
       const h = vpH(), work = el.offsetTop + (LAND_VH / 100) * h, footTop = ft.getBoundingClientRect().top + scrollY;
       const end = document.documentElement.scrollHeight;
       // the footer's mark ends at the page's end and snaps by its end, so the toolbar coming and going never moves it
-      setMarks([[0, h], [work, h], [ar, Math.max(h, footTop - ar)], [footTop, end - footTop]].map(([t, hh]) => [Math.round(t), Math.round(hh)]));
+      const next = [[0, h], [work, h], [ar, Math.max(h, footTop - ar)], [footTop, end - footTop]].map(([t, hh]) => [Math.round(t), Math.round(hh)]);
+      setMarks((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     };
     const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
     measure(); const ro = new ResizeObserver(later); ro.observe(document.body); addEventListener("resize", later);
-    return () => { ro.disconnect(); removeEventListener("resize", later); cancelAnimationFrame(raf); };
+    snapCtl.measure = measure;
+    return () => { snapCtl.measure = null; ro.disconnect(); removeEventListener("resize", later); cancelAnimationFrame(raf); };
   }, [track]);
   return <div className="snaps" aria-hidden="true">{marks.map(([t, h], i) => <i key={i} style={{ top: t, height: h }} />)}</div>;
 }
@@ -1110,6 +1132,7 @@ function ProjectPage({ p }) {
           </motion.figure>
         </>
       )}
+      {p.embed && <EmbedStory src={p.embed} title={`${p.client}, the interactive story`} />}
       {lightbox >= 0 && <Lightbox photos={p.photos} start={lightbox} onClose={closePhoto} />}
       {/* previous / next: the chosen photo flies up into that project's hero, so people can browse without going back */}
       <nav className="proj-pager" aria-label="More projects">
@@ -1219,6 +1242,27 @@ function ProjectBody({ blocks, viaCard }) {
     }
   };
   return <section className="proj-body">{blocks.map((b, i) => <React.Fragment key={b._key || i}>{one(b, i === 0)}</React.Fragment>)}</section>;
+}
+
+// a project's own interactive page (same origin), as tall as its content so the site's scroll carries straight through it
+function EmbedStory({ src, title }) {
+  const [h, setH] = useState(1600);
+  const ref = useRef(null);
+  useEffect(() => {
+    const f = ref.current; let ro = null;
+    const hook = () => {
+      const b = f && f.contentDocument && f.contentDocument.body; if (!b) return;
+      ro?.disconnect(); ro = new ResizeObserver(() => setH(Math.ceil(b.getBoundingClientRect().height))); ro.observe(b);
+    };
+    f.addEventListener("load", hook); hook();
+    return () => { f.removeEventListener("load", hook); ro?.disconnect(); };
+  }, []);
+  return (
+    <motion.section className="proj-embed" style={{ height: h }} initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
+      <iframe ref={ref} src={src} title={title} />
+    </motion.section>
+  );
 }
 
 function PhotoGrid({ photos, viaCard, onOpen }) {

@@ -6,7 +6,8 @@
     "bundle": "esbuild src/app.jsx --bundle --minify --format=iife --loader:.jpg=file --asset-names=img/[name]-[hash] --public-path=/ --define:process.env.NODE_ENV='\"production\"' --outfile=dist/bundle.js",
     "build": "node sanity-fetch.js && npm run bundle && node build.js",
     "serve": "npx serve dist -s",
-    "content": "node sanity-fetch.js"
+    "content": "node sanity-fetch.js",
+    "cursair": "node -e \"const fs=require('fs'),s='../PhoneDraw/public/';fs.writeFileSync('cursair/index.html',fs.readFileSync(s+'about.html','utf8').replace('<script src=\\\"ink.js\\\">','<script src=\\\"/cursair/ink.js\\\">'));fs.copyFileSync(s+'ink.js','cursair/ink.js')\""
   },
   "dependencies": {
     "@fontsource/grenze-gotisch": "^5.3.0",
