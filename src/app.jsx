@@ -28,6 +28,11 @@ if (typeof window !== "undefined" && TOUCH) {
   let w = innerWidth;
   addEventListener("resize", (e) => { if (!e.isTrusted) return; if (innerWidth === w) e.stopImmediatePropagation(); else w = innerWidth; }, true);
 }
+// the screen height to lay stops out with. On phones, innerHeight grows and shrinks as Safari's toolbar slides in and
+// out, which moved every computed stop by ~40–80px: the page then "corrected" itself to the moved stop and the footer
+// could lift its letters (RV: "when the browser tab at the bottom comes in, frames jump"). The root's clientHeight
+// stays put while the toolbar moves (and is what the scroll-linked animations measure against), so stops never move.
+const vpH = () => (TOUCH ? document.documentElement.clientHeight : innerHeight);
 // on touch, scroll-linked progress rides a quick spring, so any step in the native scroll (Safari's toolbar settling)
 // eases through instead of jumping; desktop scrolling is already smoothed by lenis
 const SOFT = { stiffness: 260, damping: 38, mass: 0.5 };
@@ -38,7 +43,7 @@ function useTouchSoft(mv) { const s = useSpring(mv, SOFT); return TOUCH ? s : mv
 const wheelGate = { fn: null };   // App installs the one-stop-per-flick hold here (it needs the page geometry)
 // the footer registers lift() here: starts the letters rising and returns how long (ms) the page should wait before it
 // glides away, so going up leads with the letters, the mirror of coming down (page arrives, then letters fall)
-const footerCtl = { lift: null };
+const footerCtl = { lift: null, up: false };   // up: the word is lifting (FallLetter eases each letter off its spot)
 const lenis = typeof window !== "undefined" ? new Lenis({
   autoRaf: true, lerp: 0.09,
   virtualScroll: (data) => !(data.event.shiftKey || Math.abs(data.deltaX) > Math.abs(data.deltaY)) && (wheelGate.fn ? wheelGate.fn(data) : true),
@@ -69,9 +74,15 @@ const openEaseFrom = (s0) => { const m = Math.min(3, s0); return (t) => (3 - 2 *
 // a clicked trip is never second-guessed by the scroll settle: `clickGlide.on` holds it off until the glide lands
 // (or the visitor scrolls / touches, which takes over)
 const clickGlide = { on: false };
+// phones: the browser's own section snapping (html.snap, the markers in App). iOS then picks the stop from the fling's
+// own momentum and decelerates onto it natively: a fling can't fly past Work, and nothing fights the finger. It's on
+// only while the finger is driving; every programmatic glide switches it off first (a snapping page would catch each
+// frame of the glide).
+const snapOff = () => { if (TOUCH) document.documentElement.classList.remove("snap"); };
+const snapOn = () => { if (TOUCH) document.documentElement.classList.add("snap"); };
 const glideTo = (y) => {
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
-  clickGlide.on = true;
+  clickGlide.on = true; snapOff();
   lenis.scrollTo(y, { duration: OPEN_S, easing: openEase, onComplete: () => { clickGlide.on = false; } });
 };
 // where About rests: its content (.about-inner) in full view, centred in the screen below the nav. About runs a little
@@ -82,8 +93,8 @@ const NAV_BAND = 64;
 function aboutRest() {
   const ab = document.getElementById("about"); if (!ab) return null;
   const a = ab.getBoundingClientRect().top + scrollY, c = (ab.querySelector(".about-inner") || ab).getBoundingClientRect();
-  const ft = document.getElementById("contact"), endA = (ft ? ft.getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight) - innerHeight;
-  const cTop = c.top + scrollY, free = innerHeight - NAV_BAND - c.height;
+  const ft = document.getElementById("contact"), endA = (ft ? ft.getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight) - vpH();
+  const cTop = c.top + scrollY, free = vpH() - NAV_BAND - c.height;
   const y = cTop - NAV_BAND - Math.max(0, free / 2);
   return Math.round(Math.max(a, Math.min(endA, y)));
 }
@@ -92,13 +103,13 @@ function aboutRest() {
 const openS = bezier(0.22, 0.12, 0.12, 1), OPEN_CLICK_S = 1.3;
 const openWorkTo = (y) => {
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
-  clickGlide.on = true;
+  clickGlide.on = true; snapOff();
   lenis.scrollTo(y, { duration: OPEN_CLICK_S, easing: openS, onComplete: () => { clickGlide.on = false; } });
 };
 // the nav links (WORK / ABOUT / CONTACT) and the footer's back-to-top ride the same 1.8s glide as the clicks
 const smoothTo = (target) => {
   if (!lenis) return scrollTo({ top: typeof target === "number" ? target : 0, behavior: "smooth" });
-  clickGlide.on = true;
+  clickGlide.on = true; snapOff();
   lenis.scrollTo(target, { duration: GLIDE_S, easing: glideEase, onComplete: () => { clickGlide.on = false; } });
 };
 
@@ -537,6 +548,27 @@ function WorkTitle({ i, title, pos }) {
   const opacity = useTransform(pos, (po) => clamp01(1 - Math.abs(wrapD(i - po)) * 1.6));
   const vis = useTransform(opacity, (o) => (o < 0.01 ? "hidden" : "visible"));
   return <motion.span className="title" style={{ x, opacity, visibility: vis }} aria-hidden="true">{title}</motion.span>;
+}
+
+// the snap stops for phones (see snapOn): landing, Work, About (one tall area from where it rests to where the footer
+// starts, so it reads freely: inside an area taller than the screen any position is allowed), and the footer.
+function SnapMarks({ track }) {
+  const [marks, setMarks] = useState([]);
+  useEffect(() => {
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const el = track.current, ft = document.getElementById("contact"), ar = aboutRest(); if (!el || !ft || ar == null) return;
+      const h = vpH(), work = el.offsetTop + (LAND_VH / 100) * h, footTop = ft.getBoundingClientRect().top + scrollY;
+      const end = document.documentElement.scrollHeight;
+      // the footer's mark ends at the page's end and snaps by its end, so the toolbar coming and going never moves it
+      setMarks([[0, h], [work, h], [ar, Math.max(h, footTop - ar)], [footTop, end - footTop]].map(([t, hh]) => [Math.round(t), Math.round(hh)]));
+    };
+    const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    measure(); const ro = new ResizeObserver(later); ro.observe(document.body); addEventListener("resize", later);
+    return () => { ro.disconnect(); removeEventListener("resize", later); cancelAnimationFrame(raf); };
+  }, [track]);
+  return <div className="snaps" aria-hidden="true">{marks.map(([t, h], i) => <i key={i} style={{ top: t, height: h }} />)}</div>;
 }
 
 function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR, inner, fade, centreOff }) {
@@ -1336,19 +1368,30 @@ function footMorphs() {
 const LBOX = { w: 1.2, h: 1.4, bl: 1.1 };
 function FallLetter({ l, i, f, x, base, fs, vh, m }) {
   const el = useRef(null), path = useRef(null);
+  const leg = useRef({ up: false, t0: 0, e0: 0, e: 0 });
   // scroll-linked fall: drops from above the frame, swinging in and settling upright in its place in the word
   useEffect(() => {
     const blPx = LBOX.bl * fs, mid = fs * 0.36, half = (LBOX.w * fs) / 2;
+    const g = leg.current;
     const set = () => {
       const v = f.get();
       const t = segF(v, l.d, l.d + FOOT_FALL);
-      const e = easeOut(t);                                        // eases into its exact spot, never passes it
+      // the same speed both ways (RV: "the footer words are not going back up at the same speed they dropped"): falling,
+      // a letter arrives fast and eases into its spot; lifting, it leaves its spot just as fast and eases out of view.
+      // (Playing the fall backwards made it crawl off its spot while the page was already pulling it down.) Each leg
+      // starts from wherever the letter is, so turning round mid-way never jumps.
+      const up = footerCtl.up;
+      if (up !== g.up) { g.up = up; g.t0 = t; g.e0 = g.e; }
+      let e;
+      if (!up) e = g.t0 >= 1 ? 1 : g.e0 + (1 - g.e0) * easeOut(clamp01((t - g.t0) / (1 - g.t0)));
+      else e = g.t0 <= 0 ? 0 : g.e0 * (1 - easeOut(clamp01(1 - t / g.t0)));
+      g.e = e;
       let y = lerp(-fs * 0.3 - vh * 0.1, base, e);
       if (base - y < 0.5) y = base;
-      const r = lerp(l.r, 0, easeOut(clamp01(t / 0.85)));        // fully upright before the final creep
+      const r = up || g.e0 > 0 ? lerp(l.r, 0, e) : lerp(l.r, 0, easeOut(clamp01(t / 0.85)));   // upright as it lands
       // plastic: a gentle squeeze that builds over the last stretch of the fall and releases after
       const p = segF(v, l.d + FOOT_FALL * 0.8, l.d + FOOT_FALL + FOOT_SQUASH);
-      const k = p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;
+      const k = !up && p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;   // the squeeze is the landing only
       let tf = `translate3d(${(x - half).toFixed(2)}px, ${(y - blPx).toFixed(2)}px, 0)`;
       if (Math.abs(r) > 0.02) tf += ` translateY(${-mid}px) rotate(${r.toFixed(3)}deg) translateY(${mid}px)`;
       if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)}, ${(1 - 0.07 * k).toFixed(4)})`;
@@ -1390,7 +1433,7 @@ function Footer({ toTop }) {
     let run = null, to = 0, lastY = scrollY, dir = 1, raf = 0;
     const go = (target, full) => {
       if (to === target) return;
-      to = target; run?.stop();
+      to = target; run?.stop(); footerCtl.up = target === 0;
       if (target === 0 && f.get() > FOOT_SETTLED) f.set(FOOT_SETTLED);   // past this everything is at rest: skip the dead stretch
       const d = Math.abs(target - f.get()) * full;
       run = d > 0.01 ? animate(f, target, { duration: d, ease: "linear" }) : (f.set(target), null);
@@ -1399,12 +1442,12 @@ function Footer({ toTop }) {
       raf = 0;
       const y = scrollY, dy = y - lastY; lastY = y;
       if (dy) dir = Math.sign(dy);   // sticky: a glide's still last frames don't count as "down"
-      const ratio = (innerHeight - el.getBoundingClientRect().top) / el.offsetHeight;
+      const ratio = (vpH() - el.getBoundingClientRect().top) / el.offsetHeight;
       if (ratio < 0.3 || (dir < 0 && ratio < 0.97)) go(0, FOOT_RUN);
       else if (dir > 0 && ratio >= wordAt.current) go(1, FOOT_RUN);
     };
     // going up: the letters rise at the same pace they fell, and the page waits until they're half up
-    footerCtl.lift = () => { const v = Math.min(f.get(), FOOT_SETTLED); dir = -1; go(0, FOOT_RUN); return v > 0.05 ? v * FOOT_RUN * 250 : 0; };   // the page sets off once the letters are a quarter up (the mirror of the way down)
+    footerCtl.lift = () => { const v = Math.min(f.get(), FOOT_SETTLED); dir = -1; go(0, FOOT_RUN); return 0; };   // no wait: the page sets off with the letters, at the same speed and for the same time as it came in (RV: "just mirror the way it came in")
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(tick); };
     addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll); tick();
     return () => { footerCtl.lift = null; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); cancelAnimationFrame(raf); run?.stop(); };
@@ -1433,6 +1476,7 @@ function Footer({ toTop }) {
     return { opacity: op, y, filter };
   };
   const tagIn = reveal(0.04, true), linksIn = reveal(0.3), bottomIn = reveal(0.4);   // the line leads, so the footer never arrives blank
+
   // the word drops in and rests as the cut-paper letters (no morphing while it falls); once it has landed,
   // hover (mouse) or press-and-hold (touch) morphs it into Libre Baskerville, release morphs it back to paper
   const morph = useMotionValue(1);
@@ -1785,7 +1829,7 @@ function App() {
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) (scrollY <= el.offsetTop + (LAND_VH / 100) * innerHeight + 2 ? openWorkTo : glideTo)(el.offsetTop + (vh / 100) * innerHeight); };
+  const scrollToVh = (vh) => { const el = track.current; if (el) (scrollY <= el.offsetTop + (LAND_VH / 100) * vpH() + 2 ? openWorkTo : glideTo)(el.offsetTop + (vh / 100) * innerHeight); };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -1876,12 +1920,12 @@ function App() {
     let lastWheel = 0, origin = null, held = false, lastAbs = 0, flingFrom = null, peak = 0;
     const geo = () => {
       const el = track.current; if (!el) return null;
-      const range = el.offsetHeight - innerHeight; if (range <= 0) return null;
+      const range = el.offsetHeight - vpH(); if (range <= 0) return null;
       const yOf = (uu) => el.offsetTop + (uu / (TRACK_VH - 100)) * range;
       const a = aboutRest() ?? yOf(TRACK_VH - 100);   // About's resting point: all of it in view
       const ft = document.getElementById("contact"), f = document.documentElement.scrollHeight - innerHeight;
       const footTop = ft ? ft.getBoundingClientRect().top + scrollY : f;
-      const endA = footTop - innerHeight, e = endA - a < innerHeight * 0.25 ? a : endA;   // About's end (or its top, if About fits)
+      const endA = footTop - vpH(), e = endA - a < vpH() * 0.25 ? a : endA;   // About's end (or its top, if About fits)
       const stops = [0, yOf(LAND_VH), a]; if (e > a + 2) stops.push(e); if (f > stops[stops.length - 1] + 2) stops.push(f);
       return { a, e, f, stops };
     };
@@ -1901,7 +1945,7 @@ function App() {
       const dur = fixed || moving ? fixed || Math.min(1.4, Math.max(0.6, (3 * Math.abs(dist)) / Math.abs(v0) / 1000))
         : Math.max(0.7, GLIDE_S * Math.sqrt(Math.min(1, Math.abs(dist) / (seg[1] - seg[0]))));   // a short way home is shorter
       const s0 = moving ? (v0 * dur * 1000) / dist : 0;
-      snapping = true;
+      snapping = true; snapOff();
       const done = () => { snapping = false; lastY = scrollY; };
       if (lenis) lenis.scrollTo(to, { duration: dur, easing: moving ? openEaseFrom(s0) : ease || openEase, force: true, onComplete: done });
       else { scrollTo({ top: to, behavior: "smooth" }); setTimeout(done, dur * 1000); }
@@ -1942,6 +1986,7 @@ function App() {
       return true;
     };
     const check = () => {
+      if (TOUCH) return;   // phones: the browser's native snapping (snapOn) settles; a script settle here fought the toolbar
       if (touching || snapping || clickGlide.on || introRef.current || document.documentElement.classList.contains("menu-open")) return;
       const g = geo(); if (!g || !dir) return;
       const y = scrollY, seg = segOf(g, y); if (!seg) return;
@@ -1963,7 +2008,7 @@ function App() {
       if (!snapping && !touching && lenis && now - lastWheel > 40 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
     const cancel = () => { if (snapping) { snapping = false; lenis?.stop(); lenis?.start(); } };   // the visitor takes over
-    const tStart = () => { touching = true; flingFrom = scrollY; clickGlide.on = false; cancel(); };
+    const tStart = () => { touching = true; flingFrom = scrollY; clickGlide.on = false; cancel(); snapOn(); };
     // touch: the phone's own momentum is never interrupted. Settling the moment the finger lifted fought iOS's native
     // coast (two motions writing the scroll at once): the page jumped and ignored the finger (RV: "scrolling on mobile is
     // so horrible, everything is jumping"). Now the fling coasts out natively and only once the page has come to rest
@@ -1982,7 +2027,7 @@ function App() {
   // arriving back from a project page: jump straight to the section that was asked for
   useLayoutEffect(() => {   // before paint, so the page never shows its top first
     const t = pendingTarget; pendingTarget = null; if (!t) return;
-    const at = () => { const el = track.current; return t === "work" ? el.offsetTop + (LAND_VH / 100) * innerHeight
+    const at = () => { const el = track.current; return t === "work" ? el.offsetTop + (LAND_VH / 100) * vpH()
       : t === "about" ? aboutRest() : document.documentElement.scrollHeight; };
     const land = () => { const y = at(); lenis?.resize(); scrollTo(0, y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
     land();
@@ -2004,6 +2049,7 @@ function App() {
 
   return (
     <main className="page">
+      {TOUCH && <SnapMarks track={track} />}
       <CardCursor />
       <div className="nav-shade" data-on={shade} aria-hidden="true" />
       <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />
