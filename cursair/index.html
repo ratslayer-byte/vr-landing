@@ -242,7 +242,7 @@
   .scan[data-state="card"] { border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.08); }
   .scan[data-state="pill"] { transition: width .32s cubic-bezier(.4,0,.2,1), height .32s cubic-bezier(.4,0,.2,1), border-radius .32s ease, box-shadow .3s ease, filter .3s ease, opacity .3s ease; }
   .stage.picking .scan { filter: blur(6px); opacity: .55; pointer-events: none; }
-  .scan > .scanpill, .scan > .scancard { position: absolute; right: 0; bottom: 0; transform-origin: 100% 100%;
+  .scan > .scanpill, .scan > .scancard { position: absolute; right: 0; bottom: 0; transform-origin: 50% 100%;
     transition: opacity .22s ease .06s, filter .3s ease, transform .5s var(--expo); }
   .scan > :not(.on) { opacity: 0; filter: blur(6px); transform: scale(.96); pointer-events: none; transition: opacity .12s ease, filter .15s ease, transform .3s ease; }
   .scanpill { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 11px; border: 0; background: transparent; color: #1d1d1f;
@@ -252,6 +252,20 @@
   #hero .penbar { transform: none; border-radius: 22px 0 0 22px; }
   #hero .scan[data-state="pill"] { border-radius: 0 22px 22px 0; clip-path: inset(-40px -40px -40px 0); }
   #hero .scanpill { height: 44px; padding: 0 16px 0 13px; box-shadow: inset 1px 0 0 #E5E5EA; }
+  /* before a phone connects: only the Scan pill; the pen tools slide in beside it once connected */
+  #hero .penbar { transition: opacity .3s ease, transform .5s var(--expo), left .5s var(--expo); }
+  #hero .stage:not(.linked) .penbar { opacity: 0; transform: translateY(6px) scale(.96); pointer-events: none; }
+  #hero .stage:not(.linked) .scan[data-state="pill"] { border-radius: 22px; clip-path: none; }
+  #hero .stage:not(.linked) .scanpill { box-shadow: none; }
+  #hero .scan { transition: width .5s var(--expo), height .5s var(--expo), border-radius .5s var(--expo), box-shadow .4s ease, filter .3s ease, opacity .3s ease, right .5s var(--expo), bottom .5s var(--expo); }
+  #hero .scan[data-state="pill"] { transition: width .32s cubic-bezier(.4,0,.2,1), height .32s cubic-bezier(.4,0,.2,1), border-radius .32s ease, box-shadow .3s ease, filter .3s ease, opacity .3s ease, right .5s var(--expo), bottom .5s var(--expo); }
+  /* while the card is open the board behind is bare: no hint, no status, no ghost writing */
+  #hero .screen > .hint, #hero .screen > .pill, #hero .screen > .ghost, #hero .screen > canvas { transition: opacity .3s ease; }
+  #hero .stage.focus .screen > .hint, #hero .stage.focus .screen > .pill, #hero .stage.focus .screen > .ghost, #hero .stage.focus .screen > canvas { opacity: 0; }
+  /* the QR code greets you: it settles in just after the card opens */
+  @keyframes qrIn { from { opacity: 0; transform: scale(.8) rotate(-5deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+  .scancard.on .tb-qr { animation: qrIn .8s var(--spring) .16s both; }
+  @media (max-width: 560px) { #hero .stage:not(.linked) .scanpill .sp-label { display: inline; } }
   .scanpill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .scanpill.live svg { display: none; }
   .scanpill.live::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #34C759; }
@@ -271,7 +285,7 @@
   .scancard .tb-steps li i { background: #D1D1D6; } .scancard .tb-steps li.done { color: #1d1d1f; } .scancard .tb-steps li.done i { background: #34C759; }
 
   /* ── mode colours: each mode has its own screen ── */
-  #desk .screen { background: #0F6F73; } #track .screen { background: #3A4A78; }
+  #desk .screen { background: #2F80E4; } #track .screen { background: #DA4A2E; }
   .pill.mode .dot { background: #FFFFFF; }
 
   /* ── steady aim: the phone tilts as yours does ── */
@@ -332,6 +346,15 @@
   html.embed main { padding-top: 0; padding-bottom: 24px; }
   html.embed[data-theme="dark"] { --bg: #0b0b0b; } html.embed[data-theme="light"] { --bg: #f5f5f7; }
   .demo-tag { display: inline-block; margin-top: 10px; padding: 3px 9px; border-radius: 99px; background: #F2F2F7; color: #6E6E73; font-size: 11px; font-weight: 500; }
+  /* Messages: an outage dims the screen and freezes the cursor until the link comes back */
+  .nst { display: inline-flex; align-items: center; gap: 6px; } .nst .dot { width: 7px; height: 7px; } .dot.bad { background: #ff6b6b; }
+  .lostveil { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; opacity: 0;
+    background: rgba(20,20,22,.28); transition: opacity .18s ease; }
+  .lostveil span { padding: 7px 14px; border-radius: 99px; background: rgba(255,255,255,.95); color: #c4302b; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+  .lostveil.on { opacity: 1; }
+  .screen.lost .ring { opacity: .3; }
+  .travel { position: absolute; z-index: 50; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
+    background: rgba(255,255,255,.9); box-shadow: 0 0 0 2px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.25); }
   @media (prefers-reduced-motion: reduce) { *, .tb, .tb .layer { transition-duration: 0s !important; animation-duration: 0s !important; } }
 </style>
 </head>
@@ -343,7 +366,7 @@
   <div class="date">27 November 2026</div>
 
   <p id="introPair">I wanted pairing to be as simple as scanning a QR code. Your iPhone opens a page in Safari and connects directly to your Mac over WiFi. No phone app. No account. Once you’re connected, the same phone controls every demo as you scroll.</p>
-  <p id="introTry">Start with a scribble. Draw below with your mouse, or choose <strong>Draw with your phone</strong> and scan the code to draw from your iPhone.</p>
+  <p id="introTry">Start with a scribble. Draw below with your mouse, or choose <strong>Scan the QR code</strong> to draw from your iPhone.</p>
 
   <!-- 1 · draw -->
   <figure class="wide">
@@ -378,7 +401,7 @@
               <ol class="tb-steps" hidden><li data-s="1"><i></i><span>Scan</span></li><li data-s="2"><i></i><span>Join</span></li><li data-s="3"><i></i><span>Connect</span></li></ol>
               <div class="tb-st" hidden><span class="dot tdot"></span><span class="tbst">Waiting for your phone</span></div>
             </div>
-            <button class="scanpill on"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span class="sp-label">Draw with your phone</span></button>
+            <button class="scanpill on"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span class="sp-label">Scan the QR code</span></button>
           </div>
         </div>
       </div>
@@ -450,11 +473,11 @@
       <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:4848</span></div>
       <div class="body rig" id="net">
         <div class="screen" style="cursor:crosshair"><canvas></canvas><canvas class="dots"></canvas><div class="ghost"></div><div class="hint">Draw here</div><div class="ring"></div>
-          <div class="pill"><span><b class="hz">0</b> messages/s</span><span><b class="lostn">0</b> lost</span></div>
+          <div class="pill"><span class="nst"><i class="dot ok"></i><b>Connected</b></span><span><b class="hz">0</b> messages/s</span><span><b class="lostn">0</b> lost</span></div><div class="lostveil"><span>Connection lost · reconnecting…</span></div>
         </div>
         <div class="controls">
           <span>Wi‑Fi</span>
-          <span class="seg" data-act="wifi"><i class="ind"></i><button class="on" data-l="0">Good</button><button data-l="0.15">Busy</button><button data-l="0.4">Bad</button></span>
+          <span class="seg" data-act="wifi"><i class="ind"></i><button class="on" data-l="good">Good</button><button data-l="busy">Busy</button><button data-l="bad">Bad</button></span>
           <span class="legend"><i class="lg ok"></i>arrived<i class="lg lost"></i>lost</span>
           <button class="btn" data-act="clear">Clear</button>
         </div>
@@ -486,7 +509,7 @@
         <div class="controls">
           <label class="tog"><input type="checkbox" checked data-act="filter"> Smoothing</label>
           <label class="sens">Sensitivity <span class="slider"><input type="range" min="1" max="4" step="1" value="2" data-act="sens" aria-label="Sensitivity, four steps"><span class="ticks"><i></i><i></i><i></i><i></i></span></span></label>
-          <button class="btn" data-act="center">Center</button>
+          <button class="btn" data-act="center">Centre</button>
           <button class="btn" data-act="clear">Clear</button>
         </div>
       </div>
@@ -578,15 +601,27 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
   // Every demo screen registers here. While a real phone is connected, its input goes to whichever
   // screen is most in view; scroll, and the cursor hands over to the next one.
   const Surfaces = (() => {
-    const list = []; let active = null, phone = false;
+    const list = []; let active = null, phone = false, last = { x: 0.5, y: 0.5 };
+    function travel(from, to) { // a cursor dot glides from the last screen to the next, in page space, so it rides the scroll
+      if (!from || !to || reduce) return 0;
+      const r = to.el.getBoundingClientRect(), sx = scrollX, sy = scrollY;
+      const a = { x: from.left + from.width / 2 + sx, y: from.top + from.height / 2 + sy }, b = { x: r.left + last.x * r.width + sx, y: r.top + last.y * r.height + sy };
+      const d = document.createElement('div'); d.className = 'travel'; document.body.append(d);
+      d.style.left = a.x + 'px'; d.style.top = a.y + 'px';
+      d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${b.x - a.x}px), calc(-50% + ${b.y - a.y}px)) scale(.9)`, opacity: 1, offset: .85 },
+        { transform: `translate(calc(-50% + ${b.x - a.x}px), calc(-50% + ${b.y - a.y}px)) scale(.4)`, opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both' });
+      setTimeout(() => d.remove(), 720);
+      return 600;
+    }
     const pop = (el) => el && el.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' });
     function pick() {
       let best = null;
       for (const s of list) if (s.ratio >= 0.4 && (!best || s.ratio > best.ratio)) best = s;
       if (best === active) return;
+      const was = active && phone && active.cursor && active.cursor(), from = was && was.getBoundingClientRect().width ? was.getBoundingClientRect() : null;
       if (active) { active.leave && active.leave(); active.frame.classList.remove('phone-on'); }
       active = best;
-      if (active && phone) { active.frame.classList.add('phone-on'); pop(active.cursor && active.cursor()); }
+      if (active && phone) { active.frame.classList.add('phone-on'); const t = travel(from, active), c = active.cursor && active.cursor(); setTimeout(() => { if (active && active.cursor && active.cursor() === c) pop(c); }, t); }
       if (phone && window.PhoneDrawLive) window.PhoneDrawLive.surface(active ? active.kind : 'none');
     }
     const io = new IntersectionObserver((es) => {
@@ -595,7 +630,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     }, { threshold: [0, 0.2, 0.4, 0.55, 0.7, 0.85, 1] });
     return {
       add(el, kind, api) { const s = { el, kind, ratio: 0, frame: el.closest('.frame'), ...api }; list.push(s); io.observe(el); },
-      input(smp) { if (active && active.input) active.input(smp); },
+      input(smp) { last = { x: smp.x, y: smp.y }; if (active && active.input) active.input(smp); },
       brush(c, sz, k) { list.forEach((s) => s.brush && s.brush(c, sz, k)); },
       undo() { if (active && active.undo) active.undo(); },
       clear() { if (active && active.clear) active.clear(); },
@@ -634,6 +669,14 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     const dotsCv = screen.querySelector('canvas.dots'), dotsCtx = dotsCv && dotsCv.getContext('2d'), dots = [];
     let pos = { x: 0.5, y: 0.5 }, down = false, stroke = 0, seq = 0, timer = null, activeUntil = 0;
     let curStroke = -1, lastSeq = -1, got = 0, sent = 0, lost = 0, lossP = 0, user = false, ghostRun = null, ghostPath = null;
+    // how the Wi-Fi behaves: delay range (ms), random loss, and outages where nothing gets through at all
+    const NETS = {
+      good: { dMin: 5, dMax: 14, loss: 0, out: 0 },
+      busy: { dMin: 30, dMax: 170, loss: 0.12, out: 2600, oMin: 180, oMax: 420 },
+      bad: { dMin: 90, dMax: 420, loss: 0.3, out: 2200, oMin: 700, oMax: 1500 },
+    };
+    let net = NETS.good, outUntil = 0, nextOut = 0, lastGot = 0, backAt = 0;
+    const nst = root.querySelector('.nst'), veil = root.querySelector('.lostveil');
 
     const norm = (e) => { const r = screen.getBoundingClientRect(); return { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) }; };
     function start() {
@@ -649,17 +692,22 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       if (ghostPath) pos = ghostPath.at(Math.min(1, (performance.now() - ghostPath.t0) / ghostPath.T));
       const s = { down, stroke, seq, x: pos.x, y: pos.y, p: 0.5 };
       seq = (seq + 1) & 65535; sent++;
-      const dropped = Math.random() < lossP;
+      const now = performance.now();
+      if (net.out && now > nextOut) { outUntil = now + net.oMin + Math.random() * (net.oMax - net.oMin); nextOut = outUntil + net.out * (0.6 + Math.random() * 0.8); }
+      const dropped = now < outUntil || Math.random() < Math.max(lossP, net.loss); // in an outage nothing gets through
       if (opt.onSend) opt.onSend(s, dropped);
       if (dropped) { lost++; if (s.down) dot(s.x, s.y, false); return; }
-      setTimeout(() => receive(s), 5 + Math.random() * 9); // Wi-Fi jitter: some arrive out of order
+      setTimeout(() => receive(s), net.dMin + Math.random() * (net.dMax - net.dMin)); // Wi-Fi jitter: some arrive late, out of order
     }
     function receive(s) {
-      if (lastSeq >= 0 && ((s.seq - lastSeq + 65536) % 65536) > 30000) { if (opt.onLate) opt.onLate(); return; } // late: drop it
+      if (lastSeq >= 0 && ((s.seq - lastSeq + 65536) % 65536) > 30000) { lost++; if (s.down) dot(s.x, s.y, false); if (opt.onLate) opt.onLate(); return; } // late: too old to use, so it's lost too
       lastSeq = s.seq; input(s);
     }
     function input(s) {
       got++;
+      const now = performance.now();
+      if (s.down && curStroke !== -1 && now - lastGot > 250) { chalk.end(); curStroke = -1; } // a long silence: the line breaks where the link dropped
+      lastGot = now;
       ring.style.left = s.x * 100 + '%'; ring.style.top = s.y * 100 + '%';
       ring.classList.add('on'); ring.classList.toggle('down', s.down);
       if (!s.down) { if (curStroke !== -1) { chalk.end(); curStroke = -1; } return; }
@@ -716,7 +764,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       paint();
     }
     const wifiSeg = root.querySelector('.seg[data-act=wifi]');
-    if (wifiSeg) seg(wifiSeg, (b) => { lossP = +b.dataset.l; });
+    if (wifiSeg) seg(wifiSeg, (b) => { net = NETS[b.dataset.l] || NETS.good; outUntil = 0; nextOut = performance.now() + 900; });
     root.querySelectorAll('[data-act=clear]').forEach((b) => b.addEventListener('click', () => { clearAll(); hint.textContent = 'Draw here'; hint.classList.remove('off'); }));
     root.querySelectorAll('.ib[data-act=undo]').forEach((b) => b.addEventListener('click', () => chalk.undo()));
 
@@ -734,7 +782,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
         const t = Math.min(1, (now - t0) / T), g = at(t);
         ghost.style.left = g.x * 100 + '%'; ghost.style.top = g.y * 100 + '%';
         if (t < 1) ghostRun = requestAnimationFrame(step);
-        else { ghostRun = null; ghostPath = null; lift(); ghost.classList.remove('on'); hint.textContent = 'Your turn'; hint.classList.remove('off'); }
+        else { ghostRun = null; ghostPath = null; lift(); ghost.classList.remove('on'); }
       };
       ghostRun = requestAnimationFrame(step);
     }
@@ -751,6 +799,13 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       demoRun = requestAnimationFrame(step);
     }
 
+    if (nst) setInterval(() => { // the link's state, as the Mac sees it
+      const now = performance.now(), out = now < outUntil;
+      if (out) backAt = now;
+      const state = out ? ['bad', 'Connection lost'] : now - backAt < 900 && backAt ? ['ok', 'Reconnected'] : net === NETS.good ? ['ok', 'Connected'] : ['mid', 'Unstable'];
+      nst.querySelector('i').className = 'dot ' + state[0]; morphText(nst.querySelector('b'), state[1], nst);
+      screen.classList.toggle('lost', out); if (veil) veil.classList.toggle('on', out);
+    }, 80);
     setInterval(() => {
       if (hz) hz.textContent = got;
       if (lostEl) lostEl.textContent = lost;
@@ -759,7 +814,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
 
     // the real phone draws here when this screen is in view
     const phoneInput = (s) => { if (!user) { user = true; stopGhost(); } hint.classList.add('off'); input(s); };
-    Surfaces.add(screen, 'draw', {
+    Surfaces.add(screen, opt.kind || 'draw', {
       cursor: () => ring, input: phoneInput,
       brush(c, sz, k) { color = c; size = sz * 1.8; kind = k || 'chalk'; }, // the phone's sizes are tuned for a full-size canvas
       undo() { chalk.undo(); }, clear: clearAll,
@@ -775,7 +830,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
   }
 
   // ── 1 · hero + morphing toolbar
-  const hero = Rig(document.getElementById('hero'));
+  const hero = Rig(document.getElementById('hero'), { kind: 'aim' }); // a connected phone points here like a remote: hold to draw
   window.PhoneDrawHero = hero;
   window.PhoneDrawTB = (() => {
     const stage = document.querySelector('#hero .stage'), scan = stage.querySelector('.scan');
@@ -784,17 +839,22 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     const penbar = stage.querySelector('.penbar');
     const dock = () => { // pen controls + phone button = one capsule, centred on the screen
       const sw = stage.clientWidth, pw = penbar.offsetWidth, qw = pill.offsetWidth;
-      const left = Math.max(8, Math.round((sw - pw - qw) / 2));
-      penbar.style.left = left + 'px'; scan.style.right = Math.max(8, sw - left - pw - qw) + 'px';
+      const pwl = stage.classList.contains('linked') ? pw : 0; // the pen tools join only once a phone is connected
+      const left = Math.max(8, Math.round((sw - pwl - qw) / 2));
+      penbar.style.left = left + 'px'; scan.style.right = Math.max(8, sw - left - pwl - qw) + 'px';
     };
     const fit = (instant) => { // the one element takes the size of whichever face is showing
       const face = open ? card : pill;
       if (instant) scan.style.transition = 'none';
       scan.style.width = face.offsetWidth + 'px'; scan.style.height = face.offsetHeight + 'px';
+      if (open) { // the card opens out to the middle of the board
+        scan.style.right = Math.max(8, Math.round((stage.clientWidth - face.offsetWidth) / 2)) + 'px';
+        scan.style.bottom = Math.max(8, Math.round((stage.clientHeight - face.offsetHeight) / 2)) + 'px';
+      } else scan.style.bottom = '';
       if (instant) { void scan.offsetWidth; scan.style.transition = ''; }
       if (!open) dock();
     };
-    new ResizeObserver(() => dock()).observe(stage); new ResizeObserver(() => dock()).observe(penbar);
+    new ResizeObserver(() => (open ? fit(true) : dock())).observe(stage); new ResizeObserver(() => dock()).observe(penbar);
     const set = (on) => {
       open = on; scan.dataset.state = on ? 'card' : 'pill';
       card.classList.toggle('on', on); pill.classList.toggle('on', !on); stage.classList.toggle('focus', on);
@@ -812,12 +872,20 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     }
     pill.addEventListener('click', () => set(true));
     const close = () => { demoGo++; set(false); }; // closing by hand stops the demo; the card closing itself after Connected doesn't
+    if (!TOUCH) { // desktop: the QR code greets you as the board scrolls into view, and tucks away as it leaves
+      let shown = false, timer = 0;
+      new IntersectionObserver(([e]) => {
+        clearTimeout(timer);
+        if (e.intersectionRatio >= 0.6 && !shown && !connected && !open) timer = setTimeout(() => { shown = true; set(true); }, 450);
+        else if (e.intersectionRatio < 0.15) { shown = false; if (open && !connected) set(false); } // left the screen: greet again next time
+      }, { threshold: [0, 0.15, 0.6] }).observe(stage);
+    }
     card.querySelector('[data-scan=close]').addEventListener('click', close);
     if (TOUCH) { // demo face (phones): steps and status show, the QR stays hidden (a code that pairs nothing would only confuse)
       card.querySelector('.tb-steps').hidden = false; card.querySelector('.tb-st').hidden = false;
       card.querySelector('.sc-sub').textContent = 'On this page, a demo phone connects and draws. With Cursair running on your Mac, scan the QR code with your iPhone’s Camera app to pair your own.';
       const intro = document.getElementById('introTry');
-      if (intro) intro.innerHTML = 'Start with a scribble. Draw below with your finger, or choose <strong>Draw with your phone</strong> to watch a demo phone pair and draw.';
+      if (intro) intro.innerHTML = 'Start with a scribble. Draw below with your finger, or choose <strong>Scan the QR code</strong> to watch a demo phone pair and draw.';
     }
     stage.querySelector('.sdim').addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
     fit(true); document.fonts && document.fonts.ready.then(() => fit(true));
@@ -834,7 +902,8 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       },
       connected(on) {
         connected = on;
-        pill.classList.toggle('live', on); morphText(label, on ? (live ? 'Your phone' : 'Demo phone') : 'Draw with your phone');
+        pill.classList.toggle('live', on); morphText(label, on ? (live ? 'Your phone' : 'Demo phone') : 'Scan the QR code');
+        stage.classList.toggle('linked', on); requestAnimationFrame(() => fit());
         if (!on) { this.steps(0); return; }
         this.steps(3); this.status('Connected', 'ok');
         setTimeout(() => { if (connected) set(false); }, open ? 800 : 0); // let the green land, then the card shrinks back into the pill
@@ -892,30 +961,40 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       trash: ['Trash', '<div class="cap" style="margin:0;text-align:center;padding:6px 0">Trash is empty</div>'],
     };
     const select = (el) => icons.forEach((x) => x.classList.toggle('sel', x === el));
-    function morphFrom(icon, opening) { // the window grows out of (or shrinks back into) the icon you clicked
+    // the window grows out of the icon you clicked, and closing plays that same motion backwards into it
+    const WIN_MS = 460, WIN_EASE = 'cubic-bezier(.32,.72,0,1)';
+    let anim = null, closeTimer = null, pending = null;
+    function morphFrom(icon) {
       const wr = win.getBoundingClientRect(), ir = icon.querySelector('.tile').getBoundingClientRect();
       const dx = ir.left + ir.width / 2 - (wr.left + wr.width / 2), dy = ir.top + ir.height / 2 - (wr.top + wr.height / 2);
       const s = Math.max(0.08, ir.width / wr.width);
-      const from = { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, opacity: 0, filter: 'blur(6px)', borderRadius: '30px' };
-      const to = { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, filter: 'blur(0px)', borderRadius: '10px' };
-      return win.animate(opening ? [from, to] : [to, from], { duration: opening ? 560 : 340, easing: opening ? 'cubic-bezier(.19,1,.22,1)' : 'cubic-bezier(.55,0,.75,.2)', fill: 'both' });
+      return win.animate([
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, opacity: 0, borderRadius: '28px' },
+        { opacity: 1, offset: 0.3 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, borderRadius: '10px' },
+      ], { duration: WIN_MS, easing: WIN_EASE, fill: 'both' });
     }
-    let closeTimer = null;
-    const stopAnims = () => win.getAnimations().forEach((x) => x.cancel());
-    icons.forEach((icon) => icon.addEventListener('click', () => {
-      clearTimeout(closeTimer); select(icon);
+    function openWin(icon) {
       const app = apps[icon.dataset.app];
-      if (icon.dataset.app === 'trash') { icon.classList.remove('shake'); void icon.offsetWidth; icon.classList.add('shake'); }
+      clearTimeout(closeTimer); if (anim) anim.cancel();
       title.textContent = app[0]; body.innerHTML = typeof app[1] === 'function' ? app[1]() : app[1];
-      stopAnims(); win.hidden = false; win.style.transform = 'translate(-50%, -50%)';
-      openFrom = icon; morphFrom(icon, true);
+      win.hidden = false; win.style.transform = 'translate(-50%, -50%)';
+      openFrom = icon; select(icon); anim = morphFrom(icon);
+    }
+    function closeWin(then) {
+      if (!openFrom || !anim) { if (then) then(); return; }
+      openFrom = null; select(null);
+      anim.reverse(); // the opening, played backwards: same path, same pace
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(() => { win.hidden = true; if (anim) { anim.cancel(); anim = null; } if (then) then(); }, WIN_MS); // state never waits on the animation
+    }
+    icons.forEach((icon) => icon.addEventListener('click', () => {
+      if (icon.dataset.app === 'trash') { icon.classList.remove('shake'); void icon.offsetWidth; icon.classList.add('shake'); }
+      if (openFrom === icon) return;
+      if (openFrom) { pending = icon; closeWin(() => { const p = pending; pending = null; if (p) openWin(p); }); return; } // one window at a time: the open one goes home first
+      openWin(icon);
     }));
-    win.querySelector('.close').addEventListener('click', (e) => {
-      e.stopPropagation(); if (!openFrom) return;
-      const from = openFrom; openFrom = null; select(null);
-      stopAnims(); morphFrom(from, false);
-      closeTimer = setTimeout(() => { win.hidden = true; stopAnims(); }, 330); // state never waits on the animation
-    });
+    win.querySelector('.close').addEventListener('click', (e) => { e.stopPropagation(); pending = null; closeWin(); });
     const takeOver = () => { if (user) return; user = true; hint.classList.add('off'); };
     // the mouse (or a finger) points straight at the screen; a quick tap clicks
     let downAt = 0, downPos = null;
@@ -944,7 +1023,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       await sleep(1600); if (user) return done();
       await glide(centerOf(win.querySelector('.close')), 900); if (user) return done(); await sleep(300); click();
       await sleep(400); await glide({ x: 0.5, y: 0.78 }, 800); release(); done();
-      function done() { busy = false; if (TOUCH && !user && inView) { setTimeout(() => { if (!busy && !user && inView) tour(); }, 1800); return; } if (!user) { hint.textContent = 'Your turn'; hint.classList.remove('off'); } }
+      function done() { busy = false; if (TOUCH && !user && inView) { setTimeout(() => { if (!busy && !user && inView) tour(); }, 1800); return; } }
     }
     place();
     let toured = false, inView = false;
@@ -962,39 +1041,80 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
   // ───────────── music for the trackpad demo: small original tunes, played by Web Audio ─────────────
   const Music = (() => {
     const rnd = window.inkRnd;
-    const SONGS = [ // chords as MIDI notes; each song loops its progression four times
-      { bpm: 96, chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]] },  // C  Am F  G
-      { bpm: 108, chords: [[62, 65, 69], [55, 59, 62], [62, 65, 69], [60, 64, 67]] }, // Dm G  Dm C
-      { bpm: 84, chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]] },  // Am F  C  G
+    // three songs, three different bands: lo-fi keys, a chiptune, a slow music-box waltz
+    const SONGS = [
+      { bpm: 82, div: 8, chords: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]] },       // Chalk Lines: Cmaj7 Am7 Fmaj7 G7, mellow
+      { bpm: 138, div: 16, chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] },                      // Pocket Remote: Am F C G, 8-bit
+      { bpm: 68, div: 6, chords: [[62, 66, 69], [59, 62, 66], [55, 59, 62], [57, 61, 64]] },                        // One Euro: D Bm G A in 3/4, music box
     ];
-    let ac = null, out = null, timer = null, playing = false, song = 0, step = 0, nextT = 0;
+    const LEAD = [ // a short tune per song, one note per step (0 = rest), over two bars
+      [0, 0, 72, 0, 74, 0, 76, 0, 0, 0, 74, 0, 72, 0, 69, 0],
+      [81, 0, 84, 81, 0, 76, 0, 79, 81, 0, 84, 0, 88, 86, 84, 0, 77, 0, 81, 77, 0, 72, 0, 76, 79, 0, 81, 0, 79, 0, 76, 0],
+      [78, 0, 81, 83, 0, 81, 0, 0, 78, 0, 74, 0],
+    ];
+    let ac = null, out = null, noiseBuf = null, timer = null, playing = false, song = 0, step = 0, nextT = 0;
     const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-    const steps = () => SONGS[song].chords.length * 8 * 4;
+    const steps = () => SONGS[song].chords.length * SONGS[song].div * 4;
     function ensure() { // browsers only allow sound after the visitor has touched the page
       if (!ac) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
         ac = new AC(); out = ac.createGain(); out.gain.value = 0;
-        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800;
-        const echo = ac.createDelay(); echo.delayTime.value = 0.28; const fb = ac.createGain(); fb.gain.value = 0.22;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+        const echo = ac.createDelay(); echo.delayTime.value = 0.28; const fb = ac.createGain(); fb.gain.value = 0.2;
         out.connect(lp); lp.connect(ac.destination); lp.connect(echo); echo.connect(fb); fb.connect(echo); echo.connect(ac.destination);
+        noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate); const nd = noiseBuf.getChannelData(0);
+        for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
       }
       if (ac.state === 'suspended') ac.resume();
       return ac;
     }
-    function note(m, t, dur, type, vol, attack) {
+    function note(m, t, dur, type, vol, attack, cutoff) {
       const o = ac.createOscillator(), g = ac.createGain();
       o.type = type; o.frequency.value = hz(m);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+      let src = o;
+      if (cutoff) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff; o.connect(f); src = f; }
+      src.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function hit(t, kind, vol) { // drums from noise and a falling sine
+      if (kind === 'kick') {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25); return;
+      }
+      const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      n.buffer = noiseBuf; f.type = kind === 'hat' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'hat' ? 7000 : 1800;
+      const len = kind === 'hat' ? 0.04 : 0.16;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      n.connect(f); f.connect(g); g.connect(out); n.start(t); n.stop(t + len + 0.02);
     }
     function schedule() {
-      const S = SONGS[song], e = 60 / S.bpm / 2; // an eighth note
+      const S = SONGS[song], st = 60 / S.bpm / (S.div === 16 ? 4 : 2); // one step: a sixteenth for the chiptune, an eighth otherwise
       while (nextT < ac.currentTime + 0.15) {
-        const bar = Math.floor(step / 8) % S.chords.length, ch = S.chords[bar], k = step % 8, r = (j) => rnd(song + 1, step % 64, j);
-        if (k === 0) { ch.forEach((m) => note(m, nextT, e * 7.6, 'triangle', 0.045, 0.12)); note(ch[0] - 24, nextT, e * 3.2, 'sine', 0.2, 0.01); }
-        if (k === 4) note(ch[0] - 24, nextT, e * 3, 'sine', 0.15, 0.01);
-        if (r(1) > 0.32) note(ch[Math.floor(r(2) * 3)] + (r(3) > 0.6 ? 24 : 12), nextT, e * 1.8, 'sine', 0.075, 0.006);
-        nextT += e; step++;
+        const bar = Math.floor(step / S.div) % S.chords.length, ch = S.chords[bar], k = step % S.div, t = nextT;
+        const lead = LEAD[song], ln = lead[step % lead.length], r = (j) => rnd(song + 1, step % 64, j);
+        if (song === 0) { // lo-fi: soft electric-piano chords, round bass, lazy kick and brushed hats, a sleepy tune
+          if (k === 0 || k === 5) ch.forEach((m, i) => note(m, t + i * 0.012, st * 5, 'triangle', 0.04, 0.03, 1600));
+          if (k === 0) note(ch[0] - 24, t, st * 3.5, 'sine', 0.22, 0.01);
+          if (k === 6) note(ch[2] - 24, t, st * 1.8, 'sine', 0.16, 0.01);
+          if (k === 0 || k === 5) hit(t, 'kick', 0.5);
+          if (k === 4) hit(t, 'snare', 0.08);
+          if (k % 2 === 1) hit(t + st * 0.12, 'hat', 0.035 + r(1) * 0.02); // swung, uneven hats
+          if (ln) note(ln, t, st * 2.2, 'sine', 0.07, 0.02);
+        } else if (song === 1) { // chiptune: fast square arpeggios, pulsing bass, four-on-the-floor, a busy lead
+          note(ch[k % 3] + 12, t, st * 0.9, 'square', 0.022, 0.002);
+          if (k % 2 === 0) note(ch[0] - 12 + (k % 4 === 2 ? 12 : 0), t, st * 1.6, 'square', 0.05, 0.002, 900);
+          if (k % 4 === 0) hit(t, 'kick', 0.6);
+          if (k % 8 === 4) hit(t, 'snare', 0.16);
+          if (k % 2 === 1) hit(t, 'hat', 0.03);
+          if (ln) note(ln, t, st * 1.7, 'square', 0.03, 0.003, 3600);
+        } else { // music box waltz: plucked bells on a long tail, a deep pad, no drums
+          if (k === 0) { ch.forEach((m) => note(m - 12, t, st * 6.4, 'sawtooth', 0.018, 0.4, 700)); note(ch[0] - 24, t, st * 5.5, 'sine', 0.18, 0.05); }
+          if (k === 2 || k === 4) ch.slice(1).forEach((m) => note(m + 12, t, st * 1.4, 'sine', 0.03, 0.004));
+          if (ln) { note(ln + 12, t, st * 4, 'sine', 0.075, 0.002); note(ln + 24, t, st * 1.2, 'sine', 0.018, 0.002); } // bell: a tone and a faint overtone
+        }
+        nextT += st; step++;
         if (step >= steps()) { step = 0; if (api.onEnd) api.onEnd(); }
       }
     }
@@ -1076,7 +1196,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       };
       await slide(700, 0.6); if (user) return done();
       await slide(600, 1); done(); // rests on play: pressing it is yours to do (it makes sound)
-      function done() { busy = false; if (!user) { hint.textContent = 'Your turn: press play'; hint.classList.remove('off'); } }
+      function done() { busy = false; }
     }
     place();
     let toured = false; whenVisible(root, () => { if (!toured) { toured = true; setTimeout(tour, 400); } });

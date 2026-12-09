@@ -162,20 +162,15 @@
         <span class="sens">Sensitivity
           <span class="slider"><input type="range" id="sens" min="1" max="4" step="1" value="2" aria-label="Sensitivity, four steps"><span class="ticks"><i></i><i></i><i></i><i></i></span></span>
         </span>
-        <button class="ctr" id="center">Center</button>
+        <button class="ctr" id="center">Centre</button>
       </div>
     </div>
 
     <div id="guide" aria-live="polite">
       <div class="level"><div class="ring"></div><div class="bubble" id="bubble"></div></div>
       <h2 id="gTitle">Point it straight</h2>
-      <p class="aim-only">Aim the top of the phone at the screen, like a remote. <em id="gAngles"></em></p>
-      <p class="ready-only">Lost the cursor? Tap <b>Center</b> and it comes straight back to wherever you’re pointing.</p>
-      <div class="row aim-only"><button class="btn" id="gSet">Set as straight</button></div>
-      <div class="row ready-only">
-        <button class="btn soft" id="gCenter"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Center</button>
-        <button class="btn" id="gGot">Got it</button>
-      </div>
+      <p>Hold your phone the way you’ll point it at the screen, then press Centre.</p>
+      <div class="row"><button class="btn" id="gSet">Centre</button></div>
     </div>
   </div>
 </div>
@@ -312,15 +307,13 @@ $('permBtn').onclick = async () => {
 // ---------- Aim guide ----------
 // Off the screen for over a second: a level shows where you're pointing and how far off.
 // The first time you're straight, it teaches Center once.
-let guideOn = false, guideReady = false, offSince = 0, onSince = 0, lessonSeen = false;
-try { lessonSeen = localStorage.getItem('pd-center-lesson') === '1'; } catch {}
-function showGuide(on, ready = false) {
-  guideOn = on; guideReady = ready;
-  $('guide').classList.toggle('on', on); $('guide').classList.toggle('ready', ready);
-  morphText($('gTitle'), ready ? 'You’re pointing straight' : 'Point it straight');
+let guideOn = false, offSince = 0;
+function showGuide(on) {
+  guideOn = on;
+  $('guide').classList.toggle('on', on);
   if (on) { openPicker(false); down = false; activeId = null; pad.classList.remove('held'); }
 }
-function maybeGuide(first) { if (first && !lessonSeen) showGuide(true, false); }
+function maybeGuide(first) { if (first) showGuide(true); } // right after connecting: point it straight, press Centre
 function offsets() {
   let dAz = az - refAz; dAz -= 360 * Math.round(dAz / 360);
   return { x: -dAz, y: el - refEl }; // right and up of straight, in degrees
@@ -330,21 +323,14 @@ function guideFrame() {
   if (!isAir() || !motionOn || !aimTs) return;
   const o = offsets(), r = RANGES[speedIdx], now = performance.now();
   const off = Math.abs(o.x) > r * 1.15 || Math.abs(o.y) > r / 1.6 * 1.15;
-  if (off) { onSince = 0; if (!offSince) offSince = now; } else { offSince = 0; if (!onSince) onSince = now; }
-  if (!guideOn && off && now - offSince > 1200) showGuide(true, false);
-  if (guideOn && !guideReady && !off && now - onSince > 500 && lessonSeen) showGuide(false);
+  if (off) { if (!offSince) offSince = now; } else offSince = 0;
+  if (!guideOn && off && now - offSince > 1200) showGuide(true); // lost the screen: the same one step brings it back
   if (guideOn) {
     const lim = r * 1.6, k = 52, nx = Math.max(-1, Math.min(1, o.x / lim)), ny = Math.max(-1, Math.min(1, o.y / lim));
-    const b = $('bubble');
-    if (guideReady) { b.style.left = '75px'; b.style.top = '75px'; }
-    else { b.style.left = 75 + nx * k + 'px'; b.style.top = 75 - ny * k + 'px'; }
-    const v = Math.round(Math.abs(o.y)), h = Math.round(Math.abs(o.x));
-    $('gAngles').textContent = `${v}° ${o.y < 0 ? 'low' : 'high'} · ${h}° ${o.x < 0 ? 'left' : 'right'}`;
+    const b = $('bubble'); b.style.left = 75 + nx * k + 'px'; b.style.top = 75 - ny * k + 'px';
   }
 }
-$('gSet').onclick = () => { recentre(); if (!lessonSeen) showGuide(true, true); else showGuide(false); };
-$('gCenter').onclick = () => recentre();
-$('gGot').onclick = () => { lessonSeen = true; try { localStorage.setItem('pd-center-lesson', '1'); } catch {} showGuide(false); };
+$('gSet').onclick = () => { recentre(); showGuide(false); };
 
 // ---------- Air aim (SkyShot's method) ----------
 // The phone only measures two angles and sends them with their timestamps:

@@ -472,7 +472,7 @@ WORK.push({
   src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair", heroName: "Curs-air",   // heroName: how the title spells it
   headline: "point without touching.", year: "2026",
   roles: ["Product design", "UI/UX design", "Motion", "Engineering"], services: ["UI/UX design", "Motion", "Digital experiences"],
-  description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Cursair, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.\n\nTry it below. Draw a line, open a folder, play a track and see what keeps the cursor steady.",
+  description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Cursair, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.",
   meta: "Cursair — Product design", body: [], embed: "/cursair/index.html?embed",
 });
 const N = WORK.length;
