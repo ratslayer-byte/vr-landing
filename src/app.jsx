@@ -87,7 +87,7 @@ function aboutRest() {
   const y = cTop - NAV_BAND - Math.max(0, free / 2);
   return Math.round(Math.max(a, Math.min(endA, y)));
 }
-// the photo opening into Work from a click: it answers on the first frame and spends its time slowing into place
+// the photo opening into Work from a click, and the click back up to the landing (the same trip both ways): it answers on the first frame and spends its time slowing into place
 // (RV: the 1.8s S felt too slow from a click — its gentle start read as a pause). 1.3s, no slow start.
 const openS = bezier(0.22, 0.12, 0.12, 1), OPEN_CLICK_S = 1.3;
 const openWorkTo = (y) => {
@@ -526,6 +526,17 @@ function WorkBgImg({ src }) {
   const [soft, setSoft] = useState(() => softBg.get(src));
   useEffect(() => { let live = true; if (soft === undefined) softOf(src).then((u) => live && setSoft(u)); return () => { live = false; }; }, [src]);
   return soft ? <img className="soft" src={soft} alt="" /> : <img src={src} alt="" />;
+}
+
+// the project name under Work rides the same spring as the photos (pos): each name sits one step to the side per
+// project and fades as it moves off, so changing project (arrows, swipe, drag, pips) slides the names across with the
+// row instead of a separate quick fade (RV: "the text in work should slide in just like the [photos]"). Loops like the row.
+const TITLE_STEP = 90;   // px between neighbouring names
+function WorkTitle({ i, title, pos }) {
+  const x = useTransform(pos, (po) => wrapD(i - po) * TITLE_STEP);
+  const opacity = useTransform(pos, (po) => clamp01(1 - Math.abs(wrapD(i - po)) * 1.6));
+  const vis = useTransform(opacity, (o) => (o < 0.01 ? "hidden" : "visible"));
+  return <motion.span className="title" style={{ x, opacity, visibility: vis }} aria-hidden="true">{title}</motion.span>;
 }
 
 function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR, inner, fade, centreOff }) {
@@ -1294,7 +1305,7 @@ const FOOT_SETTLED = 0.16 + FOOT_FALL + FOOT_SQUASH;   // everything (letters + 
 // are half up on a 1.1s glide: ~1.6s in all, like every other trip. (It was 2.2s per run + a 1.8s glide: ~2.5s.)
 // the page's way back up runs at the same even pace as the way down (a scroll that eases out): mostly steady, softened
 // at both ends. The S alone peaked at nearly twice the downward speed (RV: "going up is not the same speed").
-const footBackEase = (t) => 0.6 * t + 0.4 * pageS(t);
+const footBackEase = openEaseFrom(1.5);   // the same shape as a scroll coming in: sets off at scrolling speed, holds it, eases out (RV: "footer going back needs to be the same as the entry")
 const FOOT_RUN = 1.6, FOOT_BACK_S = 1.5;   // going up mirrors coming down in time: down = page 1.5s, letters land ~0.25s after it; up = letters lead by ~0.25s, page 1.5s
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);   // decelerates into place and stops exactly there: no overshoot
 const segF = (v, a, b) => clamp01((v - a) / (b - a));
@@ -1774,7 +1785,7 @@ function App() {
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) (vh === LAND_VH && scrollY < el.offsetTop + (vh / 100) * innerHeight ? openWorkTo : glideTo)(el.offsetTop + (vh / 100) * innerHeight); };
+  const scrollToVh = (vh) => { const el = track.current; if (el) (scrollY <= el.offsetTop + (LAND_VH / 100) * innerHeight + 2 ? openWorkTo : glideTo)(el.offsetTop + (vh / 100) * innerHeight); };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -1845,7 +1856,7 @@ function App() {
       const y = aboutRest(); if (y == null) return;
       return glideTo(y);
     }
-    glideTo(0);
+    openWorkTo(0);   // back to the landing at the same speed and curve as the click in (RV: "same as the entry")
   };
   useEffect(() => {
     if (!inWork) return;
@@ -2036,11 +2047,9 @@ function App() {
               <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
                 <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
                   onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
-              <AnimatePresence mode="wait">
-                <motion.span key={idx} className="title" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                  {w.title}   {/* the name alone: the client / services line under it muddled the hierarchy */}
-                </motion.span>
-              </AnimatePresence>
+              {/* the name alone: the client / services line under it muddled the hierarchy */}
+              <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} pos={pos} />)}</span>
+              <span className="sr-only">{w.title}</span>
             </div>
             <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
