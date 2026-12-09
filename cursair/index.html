@@ -215,9 +215,9 @@
   .picker { --px: -50%; position: absolute; left: 50%; bottom: calc(100% + 16px); width: 300px; box-sizing: border-box; padding: 12px 14px 14px; border-radius: 22px;
     background: #FFFFFF; box-shadow: 0 16px 44px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.08); transform-origin: 50% 100%;
     opacity: 0; transform: translate(var(--px), 8px) scale(.25); filter: blur(4px); pointer-events: none;
-    transition: transform .18s cubic-bezier(.55,0,.8,.3), opacity .16s ease, filter .16s ease; }
+    transition: transform .44s cubic-bezier(.32,.72,0,1), opacity .24s ease .08s, filter .3s ease; } /* closing retraces the opening, back into the chip */
   .picker.on { opacity: 1; transform: translate(var(--px), 0) scale(1); filter: blur(0); pointer-events: auto;
-    transition: transform .46s var(--expo), opacity .22s ease, filter .3s ease; }
+    transition: transform .44s cubic-bezier(.32,.72,0,1), opacity .24s ease, filter .3s ease; }
   .picker::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: #FFFFFF; }
   .picker .tools { display: flex; justify-content: space-around; padding-bottom: 12px; border-bottom: 1px solid #ECECEF; }
   .picker .tool { width: 56px; height: 84px; border: 0; padding: 8px 0 7px; background: transparent; display: flex; flex-direction: column; align-items: center;
@@ -265,9 +265,9 @@
   #hero .screen > .hint, #hero .screen > .pill, #hero .screen > .ghost, #hero .screen > canvas { transition: opacity .3s ease; }
   #hero .stage.focus .screen > .hint, #hero .stage.focus .screen > .pill, #hero .stage.focus .screen > .ghost, #hero .stage.focus .screen > canvas { opacity: 0; }
   /* the QR code greets you: it settles in just after the card opens */
-  @keyframes qrIn { from { opacity: 0; transform: scale(.8) rotate(-5deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
-  #hero .scan > .scanpill, #hero .scan > .scancard { transition: none; transform: none; } /* the whole card fades and scales as one */
-  .scancard.on .tb-qr { animation: qrIn .8s var(--spring) .16s both; }
+  @keyframes qrIn { from { opacity: 0; transform: scale(.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+  #hero .scan > .scanpill, #hero .scan > .scancard { transition: none; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); } /* content stays centred while the box grows around it */
+  .scancard.on .tb-qr { animation: qrIn .6s cubic-bezier(.32,.72,0,1) .18s both; }
   @media (max-width: 560px) { #hero .stage:not(.linked) .scanpill .sp-label { display: inline; } }
   .scanpill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .scanpill.live svg { display: none; }
@@ -640,6 +640,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       clear() { if (active && active.clear) active.clear(); },
       phone(on) { phone = on; list.forEach((s) => s.frame.classList.toggle('phone-on', on && s === active)); if (on && active) pop(active.cursor && active.cursor()); },
       get kind() { return active ? active.kind : 'none'; },
+      get color() { return active ? getComputedStyle(active.el).backgroundColor : ''; }, // the phone wears the colour of the screen it drives
     };
   })();
   window.PhoneDrawSurfaces = Surfaces;
@@ -676,7 +677,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     // how the Wi-Fi behaves: delay range (ms), random loss, and outages where nothing gets through at all
     const NETS = {
       good: { dMin: 5, dMax: 14, loss: 0, out: 0 },
-      busy: { dMin: 30, dMax: 170, loss: 0.12, out: 2600, oMin: 180, oMax: 420 },
+      busy: { dMin: 22, dMax: 34, loss: 0.06, out: 0 }, // busy: a few go missing or arrive too late, but the link never drops
       bad: { dMin: 90, dMax: 420, loss: 0.3, out: 2200, oMin: 700, oMax: 1500 },
     };
     let net = NETS.good, outUntil = 0, nextOut = 0, lastGot = 0, backAt = 0;
@@ -790,7 +791,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       };
       ghostRun = requestAnimationFrame(step);
     }
-    whenVisible(root, () => setTimeout(playGhost, 350));
+    if (opt.ghost !== false) whenVisible(root, () => setTimeout(playGhost, 350));
     let demoRun = null;
     function demoDraw() { // the demo phone writes a wave of loops, through the same 100 Hz packets
       stopGhost(); if (demoRun) cancelAnimationFrame(demoRun); user = true; hint.classList.add('off'); clearAll(); // the phone starts on a clean board
@@ -834,7 +835,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
   }
 
   // ── 1 · hero + morphing toolbar
-  const hero = Rig(document.getElementById('hero'), { kind: 'aim' }); // a connected phone points here like a remote: hold to draw
+  const hero = Rig(document.getElementById('hero'), { kind: 'aim', ghost: false }); // a connected phone points here like a remote: hold to draw
   window.PhoneDrawHero = hero;
   window.PhoneDrawTB = (() => {
     const stage = document.querySelector('#hero .stage'), scan = stage.querySelector('.scan');
@@ -858,21 +859,21 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       if (instant) { void scan.offsetWidth; scan.style.transition = ''; }
     };
     new ResizeObserver(() => (open ? fit(true) : dock())).observe(stage); new ResizeObserver(() => dock()).observe(penbar);
-    let swap = null, flip = 0; // the card appears in place at the centre and leaves the same way: no stretching across the board
+    // origin-aware: the card grows out of the pill to the centre, and shrinks back into the pill along the same path
+    let anim = null, fades = [];
     const EASE = 'cubic-bezier(.32,.72,0,1)';
+    const box = () => { const c = getComputedStyle(scan); return { right: c.right, bottom: c.bottom, width: c.width, height: c.height, borderRadius: c.borderRadius }; };
     const face = (on) => { scan.dataset.state = on ? 'card' : 'pill'; card.classList.toggle('on', on); pill.classList.toggle('on', !on); fit(true); };
     const set = (on) => {
       if (on === open) return;
+      const from = box(); // where it is right now, even mid-animation
+      if (anim) anim.cancel(); fades.forEach((f) => f.cancel());
       open = on; stage.classList.toggle('focus', on);
-      const me = ++flip; if (swap) swap.cancel();
-      const out = scan.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.94)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' });
-      swap = out;
-      out.onfinish = () => {
-        if (me !== flip) return;
-        face(on);
-        swap = scan.animate([{ opacity: 0, transform: on ? 'scale(.9)' : 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], { duration: on ? 460 : 300, easing: EASE, fill: 'forwards' });
-        swap.onfinish = () => { if (me === flip) { swap.cancel(); swap = null; } };
-      };
+      face(on);
+      const to = box(), ms = on ? 560 : 480, inF = on ? card : pill, outF = on ? pill : card;
+      anim = scan.animate([from, to], { duration: ms, easing: EASE });
+      fades = [outF.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.3, easing: 'ease-out' }),
+        inF.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * 0.55, delay: ms * 0.3, easing: 'ease-out', fill: 'backwards' })];
       if (on && window.PhoneDrawLive) window.PhoneDrawLive.ensure();
       if (on && !live && TOUCH) demo(); // phones keep the demo; desktops pair for real
     };
@@ -891,7 +892,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       new IntersectionObserver(([e]) => {
         clearTimeout(timer);
         if (e.intersectionRatio >= 0.6 && !shown && !connected && !open) timer = setTimeout(() => { shown = true; set(true); }, 450);
-        else if (e.intersectionRatio < 0.15) { shown = false; if (open && !connected) set(false); } // left the screen: greet again next time
+        else if (e.intersectionRatio < 0.15) { if (open && !connected) set(false); } // left the screen: tuck it away (it greets only once, at the start)
       }, { threshold: [0, 0.15, 0.6] }).observe(stage);
     }
     card.querySelector('[data-scan=close]').addEventListener('click', close);
@@ -1071,10 +1072,8 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     const steps = () => SONGS[song].chords.length * SONGS[song].div * 4;
     function ensure() { // browsers only allow sound after the visitor has touched the page
       if (!ac) {
-        // inside the site, borrow the site's own window: it has already been clicked (the Work card), so the browser lets it play
-        let host = window; try { if (window.parent !== window && window.parent.AudioContext) host = window.parent; } catch {}
-        const AC = host.AudioContext || host.webkitAudioContext; if (!AC) return null;
-        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; if (host.navigator.audioSession) host.navigator.audioSession.type = 'playback'; } catch {} // iPhone: play even with the silent switch on
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // iPhone: play even with the silent switch on
         ac = new AC(); out = ac.createGain(); out.gain.value = 0;
         const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
         const echo = ac.createDelay(); echo.delayTime.value = 0.28; const fb = ac.createGain(); fb.gain.value = 0.2;
@@ -1152,7 +1151,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       progress() { return step / steps(); },
       onEnd: null,
     };
-    const unlock = () => { if (ensure() && ac.state !== 'running') ac.resume(); };
+    const unlock = () => { if (ensure() && ac.state !== 'running') ac.resume(); if (window.Clips) window.Clips.prime(); };
     ['pointerdown', 'keydown', 'touchend'].forEach((t) => { // any touch, click or key, here or on the site around it, unlocks sound for later
       addEventListener(t, unlock, { passive: true, capture: true });
       try { if (window.parent !== window) window.parent.addEventListener(t, unlock, { passive: true, capture: true }); } catch {}
@@ -1161,10 +1160,10 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
   })();
 
   // real songs: Apple Music's own 30-second previews, streamed from Apple, with a link back to the song
-  const Clips = (() => {
+  const Clips = window.Clips = (() => {
     const IDS = [321980767, 1440808883, 400324972]; // Sweet Disposition (The Temper Trap), Dirty Paws (Of Monsters and Men), Naan Varuvene (Raavanan)
-    let host = window; try { if (window.parent !== window && window.parent.Audio) host = window.parent; } catch {} // the site's window has been clicked already, so it may play
-    const el = new host.Audio(); el.preload = 'auto';
+    const el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
+    let primed = false, want = false;
     const list = IDS.map((id) => ({ id, name: '', artist: '', art: '', url: '', link: '' }));
     let i = 0;
     const api = {
@@ -1175,8 +1174,12 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
         el.src = list[0].url; return list;
       }),
       get playing() { return !el.paused; },
-      play() { if (!list[i].url) return false; if (el.src !== list[i].url) el.src = list[i].url; el.play().catch(() => {}); return true; },
-      pause() { el.pause(); },
+      play() { want = true; if (!list[i].url) return false; if (el.src !== list[i].url) el.src = list[i].url; el.muted = false; el.play().catch(() => {}); return true; },
+      pause() { want = false; el.pause(); },
+      prime() { // the first touch or click anywhere unlocks this player, so a click sent later from the phone can start it
+        if (primed || !el.src) return; primed = true;
+        el.muted = true; el.play().then(() => { if (!want) el.pause(); el.muted = false; }).catch(() => { el.muted = false; primed = false; });
+      },
       song(k) { const was = !el.paused; i = k; el.src = list[k].url; el.currentTime = 0; if (was) el.play().catch(() => {}); },
       progress() { return el.duration ? el.currentTime / el.duration : 0; },
       onEnd: null,
@@ -1419,7 +1422,7 @@ async function main() {
   // join the room when the scan card opens
   window.PhoneDrawLive = {
     ensure() { gaveUp = false; if (!ws) connectWs(); },
-    surface(kind) { sendCtrl({ type: 'surface', kind }); },
+    surface(kind) { sendCtrl({ type: 'surface', kind, color: Surf.color }); },
     padUrl: cloud ? here('pad.html') + '?cloud&room=' + room : null, // what the QR code holds // the phone's pad changes to suit (a trackpad on the trackpad screen)
   };
 
@@ -1431,7 +1434,7 @@ async function main() {
   const transport = () => (ctrl && ctrl.readyState === 'open' ? (cloud ? 'direct (WebRTC)' : 'WebRTC P2P (Wi‑Fi)') : (cloud ? 'direct (backup link)' : 'via the Mac (WebSocket)'));
   function linked() {
     if (connected) return;
-    connected = true; hero.live(true); Surf.phone(true); sendCtrl({ type: 'surface', kind: Surf.kind });
+    connected = true; hero.live(true); Surf.phone(true); sendCtrl({ type: 'surface', kind: Surf.kind, color: Surf.color });
     hero.status('your phone', transport()); TB.connected(true, transport());
   }
   function unlinked() {
@@ -1518,7 +1521,7 @@ async function main() {
     input.binaryType = 'arraybuffer';
     input.onmessage = (e) => onSample(e.data);
     ctrl = pc.createDataChannel('ctrl');
-    ctrl.onopen = () => { sendCtrl({ type: 'setup', aspect: ASPECT }); if (connected) sendCtrl({ type: 'surface', kind: Surf.kind }); if (connected) { hero.status('your phone', transport()); TB.transport(transport()); } };
+    ctrl.onopen = () => { sendCtrl({ type: 'setup', aspect: ASPECT }); if (connected) sendCtrl({ type: 'surface', kind: Surf.kind, color: Surf.color }); if (connected) { hero.status('your phone', transport()); TB.transport(transport()); } };
     ctrl.onmessage = (e) => onCtrl(JSON.parse(e.data));
     pc.onicecandidate = (e) => { if (e.candidate && ws) ws.send(JSON.stringify({ type: 'ice', candidate: e.candidate })); };
     pc.onconnectionstatechange = () => {

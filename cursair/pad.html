@@ -25,6 +25,11 @@
     transition: background .4s; }
   body.point #pad, body.aim #pad { background: #F6FBF8; }
   body.trackpad #pad { background: #F6F7FB; }
+  #pad { transition: background-color .6s cubic-bezier(.32,.72,0,1), box-shadow .2s ease; }
+  body.tinted #pad, body.tinted #pad.held { background: var(--tint); }
+  body.tinted #pad.held { box-shadow: inset 0 0 0 999px rgba(0,0,0,.12); }
+  body.tinted #hint b, body.tinted #hint span { color: rgba(255,255,255,.92); }
+  body.aim .sens { display: none; } /* pointing at the board: pens + Centre fit one bar */
   body.point #pad.held, body.aim #pad.held { background: #E4F4EA; }
   body.trackpad #pad.held { background: #EBEEF6; }
   #trail { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -75,9 +80,9 @@
   #picker { position: absolute; left: 62px; bottom: calc(100% + 12px); width: 300px; padding: 12px 14px 14px; border-radius: 22px; background: #FFFFFF;
     box-shadow: 0 16px 40px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.08); transform-origin: 50% 100%;
     opacity: 0; transform: translate(-50%, 8px) scale(.25); filter: blur(4px); pointer-events: none;
-    transition: transform .18s var(--in), opacity .16s ease, filter .16s ease; }
+    transition: transform .44s cubic-bezier(.32,.72,0,1), opacity .24s ease .08s, filter .3s ease; } /* closing retraces the opening, back into the chip */
   #picker.on { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); pointer-events: auto;
-    transition: transform .46s var(--expo), opacity .22s ease, filter .3s ease; }
+    transition: transform .44s cubic-bezier(.32,.72,0,1), opacity .24s ease, filter .3s ease; }
   #picker::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
     background: #FFFFFF; box-shadow: 1px 1px 0 .5px rgba(0,0,0,.06); }
   .tools { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -225,15 +230,17 @@ const HINTS = {
 };
 let surface = 'draw', mode = 'touch', aspect = 16 / 10;
 const isAir = () => mode === 'air';
-function setSurface(kind) {
+function setSurface(kind, color) {
   if (!HINTS[kind]) kind = 'draw';
+  document.body.classList.toggle('tinted', !!color); $('pad').style.setProperty('--tint', color || ''); // the pad wears the colour of the screen it drives
   surface = kind;
   for (const k of Object.keys(HINTS)) document.body.classList.toggle(k, k === kind);
   mode = kind === 'point' || kind === 'aim' ? 'air' : 'touch';
   morphText($('hintT'), HINTS[kind][0]); morphText($('hintS'), HINTS[kind][1]); $('hint').classList.remove('off');
-  $('drawOpts').classList.toggle('on', kind === 'draw');
+  const pens = kind === 'draw' || kind === 'aim'; // the drawing board: pick chalk, colour, undo and clear right on the phone
+  $('drawOpts').classList.toggle('on', pens);
   $('pointOpts').classList.toggle('on', isAir());
-  if (kind !== 'draw') openPicker(false);
+  if (!pens) openPicker(false);
   down = false; activeId = null; pad.classList.remove('held');
   if (isAir()) { if (!motionOn) $('perm').classList.add('show'); else maybeGuide(); }
   else { $('perm').classList.remove('show'); showGuide(false); }
@@ -469,7 +476,7 @@ function sendCtrl(m) {
 }
 function onCtrl(m) {
   if (m.type === 'setup') { aspect = m.aspect; layout(); }
-  if (m.type === 'surface') setSurface(m.kind);
+  if (m.type === 'surface') setSurface(m.kind, m.color);
   if (m.type === 'cleared') tctx.clearRect(0, 0, trail.width, trail.height);
 }
 function useRelay() {
