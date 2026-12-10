@@ -257,3 +257,5 @@ Phones / tablets (the blocks at the end of template.html):
 - killRootCoast / handoff: no more overflow hidden→auto toggle; `r.scrollTop = r.scrollTop` ends Safari's coast (removed the stall at lift leaving the footer).
 - `.foot-bg` overflow: hidden removed (iPhone redrew the blurred photos every frame: About ↔ footer 19/9 slow frames → 0).
 - Open: About sometimes refuses the first upward swipe (intermittent; suspect the window-level non-passive touchmove), small Work → About hitch, stall entering footer from About. Gemini's uncommitted spring rewrite is in `git stash` + gemini-wip.patch.
+- Phone About rescue: iPhone Safari sometimes refuses a native swipe in About (after code has moved the page; up from About after the footer never moved). If the finger travels 24px with no `pointercancel` (Safari's sign it took the scroll), tMove takes over within About (`tg.about`, clamped g.a–g.e) and tEnd glides with appleProject momentum.
+- Footer arrival: killRootCoast sets `#root` overflowY hidden for the whole glide (unlocked in runTouchSpring's done / stopTouchGlide); setting scrollTop alone let Safari's coast keep pushing (−10/−40px back-steps at the footer).

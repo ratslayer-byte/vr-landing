@@ -2330,20 +2330,21 @@ function App() {
     // Apple critically damped spring (ζ = 1.0, zero overshoot) seeded with exact finger/coast velocity (px/s)
     // handoff = true: slightly snappier critically damped catch-up (stiffness 95, damping 19.5, ~0.65s) for live coast hand-off
     const runTouchSpring = (to, vPxPerSec = 0, isSnapBack = false, handoff = false) => {
-      stopTouchGlide();
+      stopTouchAnim(); snapping = false;   // not stopTouchGlide: that turns scrolling back on, and the coast killRootCoast just ended would resume
+      const unlock = () => { const r = rootEl(); if (r && r.style.overflowY === "hidden") r.style.overflowY = ""; };
       const from = getY(), dist = to - from;
-      if (Math.abs(dist) < 1) { setY(to); lastY = to; return; }
+      if (Math.abs(dist) < 1) { setY(to); lastY = to; unlock(); return; }
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       snapping = true; snapOff();
       if (reduced) {
         touchAnim.ctl = animate(from, to, {
           duration: 0.22, ease: EASE_OUT,
           onUpdate: (v) => setY(v),
-          onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; },
+          onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; unlock(); },
         });
         return;
       }
-      const done = () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; };
+      const done = () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; unlock(); };
       if (isSnapBack) {
         const stiffness = 130, damping = 22.8, omega = Math.sqrt(stiffness);
         const sameDir = Math.sign(vPxPerSec) === Math.sign(dist);
@@ -2365,9 +2366,10 @@ function App() {
     // cancel any residual native compositor fling on #root cleanly in-place (preserving exact scrollTop)
     const killRootCoast = () => {
       const r = rootEl(); if (!r) return;
-      // set the position in place: that alone ends Safari's own coast. Switching overflow off and on (what this did)
-      // left iPhone Safari unable to scroll About afterwards: swipes at its end did nothing (RV)
-      r.scrollTop = r.scrollTop;
+      // end Safari's own coast and keep it ended for the whole glide: scrolling stays off until the glide finishes or a
+      // finger lands (stopTouchGlide turns it back on). Setting the position alone didn't stop the coast: it kept
+      // pushing and the page stepped back -10 / -40px on arriving at the footer (RV: "footer jumps")
+      const cur = r.scrollTop; r.style.overflowY = "hidden"; r.scrollTop = cur;
     };
     const settle = (to, v0, seg, fixed, ease) => {
       if (TOUCH) return runTouchSpring(to, (v0 || 0) * 1000, false);
@@ -2508,7 +2510,7 @@ function App() {
           (Math.abs(y - g.a) <= 12 && wantDown) ||
           (Math.abs(y - g.e) <= 12 && !wantDown)
         );
-        if (inAboutRead) { tg.own = false; return; }
+        if (inAboutRead) { tg.own = false; tg.g = g; return; }
         // Treat positions within ±24px of a stop as settled at that stop so fractional scrollTop / restDelta never
         // traps a swipe against the previous segment's rubber-band wall (e.g. settled 2px above Work refusing to scroll down).
         let ni = -1, best = 24;
@@ -2529,6 +2531,18 @@ function App() {
         tg.own = true;
         tg.f = g.f; tg.dim = vpH();
       }
+      // About is read with Safari's own scrolling. But after the page has been moved by code, iPhone Safari sometimes
+      // refuses a swipe there and doesn't scroll at all (RV: "it refuses and then scrolls"; sim: up from About after the
+      // footer never moved). Safari signals the moment it takes a swipe for scrolling (pointercancel); if the finger has
+      // travelled 24px without that, it refused: follow the finger ourselves, within About, like the transitions do.
+      // (The page position can't be the test: Safari reports it a few frames late, and the two would fight.)
+      if (tg.axis === "y" && !tg.own && tg.g && !tg.about && !tg.native) {
+        if (Math.abs(t.clientY - tg.lockY) > 24) {
+          const g = tg.g;
+          tg.own = true; tg.about = true; tg.minY = g.a; tg.maxY = g.e; tg.startY = getY(); tg.lockY = t.clientY;
+          tg.f = g.f; tg.dim = vpH(); tg.samples = [[performance.now(), tg.startY]];
+        }
+      }
       if (tg.axis !== "y" || !tg.own) return;
       if (e.cancelable) e.preventDefault();
       // zero DOM layout reads during 120Hz touchmove: cached bounds + progressive Apple rubber-band
@@ -2542,6 +2556,7 @@ function App() {
       tg.samples.push([now, nextY]);
       while (tg.samples.length > 2 && now - tg.samples[0][0] > 90) tg.samples.shift();
     };
+    const nativeTook = () => { if (tg) tg.native = true; };
     const tEnd = (e) => {
       if (!TOUCH) return;
       if (e.touches && e.touches.length > 0) return;
@@ -2555,6 +2570,11 @@ function App() {
       // release velocity in px/s (0 if finger deliberately paused >120ms before lifting)
       const vPxPerSec = lastS && now - lastS[0] <= 120 && lastS[0] - firstS[0] > 6
         ? ((lastS[1] - firstS[1]) / (lastS[0] - firstS[0])) * 1000 : 0;
+      if (cur.about) {   // a rescued About swipe: carry on like Safari would, and stop within About
+        const to = Math.max(cur.minY, Math.min(cur.maxY, y + appleProject(vPxPerSec, 0.9985)));
+        if (Math.abs(to - y) > 1) runTouchSpring(to, vPxPerSec, false); else runTouchSpring(Math.max(cur.minY, Math.min(cur.maxY, y)), 0, true);
+        return;
+      }
       const clamped = Math.max(cur.minY, Math.min(cur.maxY, y));
       let seg = cur.seg || segOf(g, clamped);
       if (!seg && Math.abs(vPxPerSec) > 40) {
@@ -2583,6 +2603,7 @@ function App() {
     host.addEventListener("scroll", onScroll, { passive: true });
     host.addEventListener("scrollend", onScrollEnd, { passive: true });
     addEventListener("touchstart", tStart, { passive: true });
+    document.addEventListener("pointercancel", nativeTook, true);
     addEventListener("touchmove", tMove, { passive: !TOUCH });
     addEventListener("touchend", tEnd, { passive: true });
     addEventListener("touchcancel", tEnd, { passive: true });
@@ -2590,7 +2611,7 @@ function App() {
     return () => {
       wheelGate.fn = null; clearTimeout(timer); clearTimeout(wTimer); stopTouchGlide();
       host.removeEventListener("scroll", onScroll); host.removeEventListener("scrollend", onScrollEnd);
-      removeEventListener("touchstart", tStart); removeEventListener("touchmove", tMove);
+      removeEventListener("touchstart", tStart); removeEventListener("touchmove", tMove); document.removeEventListener("pointercancel", nativeTook, true);
       removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd);
       removeEventListener("wheel", wheel);
     };
