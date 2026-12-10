@@ -71,6 +71,14 @@
   .nav a, .nav span { color: #fff; text-decoration: none; }
   .nav-shade { position: fixed; inset: 0 0 auto 0; height: 128px; z-index: 4; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, transparent 100%); opacity: 0; transition: opacity .35s ease; }
   .nav-shade[data-on="true"] { opacity: 1; }
+  /* the band hugs the header on every screen (RV: "smaller, just the header's height", "more seamless"): solid behind the
+     nav, then a long eased fade with a blur that melts away with it, so there's no edge. The element keeps its height
+     (About's resting spot is measured from it); only the drawn band changes. */
+  .nav-shade { background: none; }
+  .nav-shade::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 100px;
+    background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 52px, color-mix(in srgb, var(--bg) 85%, transparent) 64px, color-mix(in srgb, var(--bg) 55%, transparent) 78px, color-mix(in srgb, var(--bg) 22%, transparent) 90px, transparent 100px);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
   .nav a:not(.menu-link):hover { opacity: 0.6; }
   .menu-link { display: inline-flex; align-items: center; height: 1.2em; transition: transform .16s var(--ease-out); }
   .menu-link:active { transform: scale(.97); }
@@ -478,7 +486,7 @@
     .nav nav { display: none; }
     .burger { display: inline-block; }
     .mmenu { display: flex; position: fixed; inset: 0; z-index: 10; flex-direction: column; justify-content: space-between; padding: 128px 20px max(28px, env(safe-area-inset-bottom)); background: var(--bg);
-      opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .22s var(--ease-out), visibility 0s linear .22s; }
+      opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s var(--ease-out), visibility 0s linear .3s; }   /* closes as gently as it opens (RV: closing was abrupt) */
     .mmenu:focus { outline: none; }
     .mmenu[data-open="true"] { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s var(--ease-out); }
     .mmenu nav { display: flex; flex-direction: column; gap: 6px; }
@@ -494,7 +502,7 @@
     .mmenu[data-open="true"] .mmenu-foot { opacity: 1; transform: none; transition: opacity .32s var(--ease-out), transform .36s var(--ease-out); transition-delay: 160ms; }
     .mmenu-foot a { color: var(--fg); text-decoration: none; }
     .mmenu-foot a .cm-addr { text-decoration: underline; text-underline-offset: 4px; }
-    html.menu-open .nav-shade { opacity: 0; }
+    /* the header band is left exactly as it is while the menu opens and closes: the menu (same colour, above it) simply fades over it. Fading the band out on its own timing showed as a strip over the menu (RV: "that band is ugly") */
     .about-split { grid-template-columns: 1fr; }
     .about-portrait { order: -1; width: 100%; max-width: 420px; height: auto; min-height: 0; max-height: none; aspect-ratio: 3 / 4; }
     /* footer on phones: one centred column — tagline, word, a stacked list of disciplines, then email over "Perth · 2026" */
