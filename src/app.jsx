@@ -162,11 +162,11 @@ function useVisibleInterval(fn, ms) {
 }
 // focus trap + restore for modal overlays (mobile menu, photo lightbox)
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-function useFocusTrap(active, ref) {
+function useFocusTrap(active, ref, focusSelf = false) {
   useEffect(() => {
     if (!active) return;
     const prev = document.activeElement, el = ref.current;
-    if (el) { const first = el.querySelector(FOCUSABLE); (first || el).focus?.({ preventScroll: true }); }
+    if (el) { const target = focusSelf ? el : (el.querySelector(FOCUSABLE) || el); target.focus?.({ preventScroll: true }); }
     const onKey = (e) => {
       if (e.key !== "Tab" || !el) return;
       const items = [...el.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null);
@@ -994,7 +994,7 @@ function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
   // phones: full-screen menu, page scroll paused while open; a tap closes it and goes to the section
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
-  useFocusTrap(menuOpen, menuRef);
+  useFocusTrap(menuOpen, menuRef, true);
   useEffect(() => {
     if (!menuOpen) return;
     lenis?.stop(); document.documentElement.classList.add("menu-open");
@@ -1003,11 +1003,11 @@ function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
     addEventListener("keydown", key); addEventListener("resize", wide);
     return () => { lenis?.start(); document.documentElement.classList.remove("menu-open"); removeEventListener("keydown", key); removeEventListener("resize", wide); };
   }, [menuOpen]);
-  const go2 = (fn) => (e) => { lenis?.start(); setMenuOpen(false); fn(e); };
+  const go2 = (fn) => (e) => { document.documentElement.classList.remove("menu-open"); lenis?.start(); setMenuOpen(false); fn(e); };
   return (
     <>
       <header className="nav">
-        <MenuLink word="RV" label="RV, back to the top" className="mark" href="/" onClick={onTop} on={false} />
+        <MenuLink word="RV" label="RV, back to the top" className="mark" href="/" onClick={menuOpen ? go2(onTop) : onTop} on={false} />
         <nav aria-label="Primary">
           <MenuLink word="WORK" href="/#work" onClick={onWork} on={section === "work"} />
           <MenuLink word="ABOUT" href="/#about" onClick={onAbout} on={section === "about"} />
@@ -1019,7 +1019,7 @@ function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
             onClick={() => setMenuOpen((o) => !o)}><span /><span /></button>
         </div>
       </header>
-      <div ref={menuRef} id="mobile-menu" className="mmenu" data-open={menuOpen} aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
+      <div ref={menuRef} id="mobile-menu" className="mmenu" tabIndex={-1} data-open={menuOpen} aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
         <nav aria-label="Menu">
           <MenuBig word="WORK" i={0} href="/#work" onClick={go2(onWork)} on={section === "work"} />
           <MenuBig word="ABOUT" i={1} href="/#about" onClick={go2(onAbout)} on={section === "about"} />
@@ -1740,9 +1740,9 @@ function Footer({ toTop }) {
     const tick = () => {
       raf = 0;
       const y = getY(), dy = y - lastY; lastY = y;
-      if (dy) dir = Math.sign(dy);   // sticky: a glide's still last frames don't count as "down"
+      if (Math.abs(dy) >= 2) dir = Math.sign(dy);   // ignore 1px sub-pixel jitter so VIGNESH never flickers/jumps mid-drop
       const ratio = (vpH() - el.getBoundingClientRect().top) / el.offsetHeight;
-      if (ratio < 0.3 || (dir < 0 && ratio < 0.97)) go(0, FOOT_RUN);
+      if (ratio < 0.3 || (dir < 0 && ratio < 0.92)) go(0, FOOT_RUN);
       else if (dir > 0 && ratio >= wordAt.current) go(1, FOOT_RUN);
     };
     // going up: the letters rise at the same pace they fell, and the page waits until they're half up
@@ -2297,7 +2297,11 @@ function App() {
     let timer = 0, touching = false, lastY = getY(), dir = 0, snapping = false;
     let lastWheel = 0, origin = null, held = false, heldDir = 0, heldFoot = false, lastAbs = 0, peak = 0, decCount = 0;
     let tg = null;
-    const stopTouchGlide = () => { stopTouchAnim(); snapping = false; };
+    const stopTouchGlide = () => {
+      stopTouchAnim(); snapping = false;
+      const r = TOUCH ? rootEl() : null;
+      if (r && r.style.overflowY === "hidden") r.style.overflowY = "";
+    };
     const geo = () => {
       const el = track.current; if (!el) return null;
       const vh = vpH(), range = el.offsetHeight - vh; if (range <= 0) return null;
@@ -2310,10 +2314,10 @@ function App() {
       const inner = document.querySelector("#about .about-inner");
       const innerEnd = inner ? inner.offsetHeight + (inner.getBoundingClientRect().top + curY - (new DOMMatrixReadOnly(getComputedStyle(inner).transform === "none" ? undefined : getComputedStyle(inner).transform).m42)) : 0;
       const endA = Math.min(f, footTop - vh), e0 = Math.min(endA, Math.max(a, innerEnd + 32 - vh)), e = e0 - a < 24 ? a : e0;
-      const stops = [0, Math.min(f, yOf(LAND_VH)), Math.min(f, a)];
-      if (e > stops[2] + 2) stops.push(Math.min(f, e));
-      if (f > stops[stops.length - 1] + 2) stops.push(f);
-      return { a: stops[2], e: e > stops[2] + 2 ? Math.min(f, e) : stops[2], f, stops };
+      const stops = [0, Math.round(Math.min(f, yOf(LAND_VH))), Math.round(Math.min(f, a))];
+      if (e > stops[2] + 2) stops.push(Math.round(Math.min(f, e)));
+      if (f > stops[stops.length - 1] + 2) stops.push(Math.round(f));
+      return { a: stops[2], e: e > stops[2] + 2 ? stops[3] : stops[2], f: Math.round(f), stops };
     };
     // the two stops around y, or null when y sits on a stop or in About's free reading stretch
     const segOf = (g, y) => {
@@ -2339,8 +2343,8 @@ function App() {
         });
         return;
       }
-      const stiffness = isSnapBack ? 130 : handoff ? 48 : 30;
-      const damping = isSnapBack ? 22.8 : handoff ? 13.86 : 10.95;
+      const stiffness = isSnapBack ? 130 : handoff ? 48 : 34;
+      const damping = isSnapBack ? 22.8 : handoff ? 13.86 : 11.66;
       const omega = Math.sqrt(stiffness);
       // Apple asymptotic velocity compression: gentle swipes carry ~1:1 while hard flicks stay composed (no rushing);
       // also capped below ω * |dist| * 0.98 so the critically damped spring (ζ = 1.0) mathematically never overshoots.
@@ -2348,11 +2352,13 @@ function App() {
       const sameDir = Math.sign(vSoft) === Math.sign(dist);
       const maxV = omega * Math.abs(dist) * 0.98;
       const vel = sameDir ? Math.sign(vSoft) * Math.min(Math.abs(vSoft), maxV) : vSoft * 0.35;
+      const r = rootEl();
+      if (handoff && r) { const cur = r.scrollTop; r.style.overflowY = "hidden"; void r.offsetHeight; r.scrollTop = cur; }
       touchAnim.ctl = animate(from, to, {
         type: "spring", stiffness, damping, mass: 1, velocity: vel,
-        restDelta: 1.2, restSpeed: 12,
+        restDelta: 1.5, restSpeed: 15,
         onUpdate: (v) => setY(v),
-        onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; },
+        onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; if (r && r.style.overflowY === "hidden") r.style.overflowY = ""; },
       });
     };
     // cancel any residual native compositor fling on #root cleanly in-place (preserving exact scrollTop)
@@ -2458,7 +2464,9 @@ function App() {
             const to = projected >= (seg[0] + seg[1]) / 2 ? seg[1] : seg[0];
             if (y >= g.f - 6 && to < g.f - 6) footerCtl.lift?.();
             killRootCoast();
-            runTouchSpring(to, vPxPerSec, (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]), true);
+            // downward coast into Footer uses the same calm editorial spring (handoff = false) so About -> Footer never rushes;
+            // upward coast out of About into Work keeps the livelier handoff catch-up
+            runTouchSpring(to, vPxPerSec, (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]), dir < 0);
             return;
           }
         }
@@ -2489,28 +2497,35 @@ function App() {
       if (!t) return;
       const dx = t.clientX - tg.x0, dy = t.clientY - tg.y0;
       if (!tg.axis) {
-        if (Math.hypot(dx, dy) < 4) return;
-        // horizontal swipe (e.g. Work carousel): never hijack or trigger vertical settle
-        if (Math.abs(dx) > Math.abs(dy) * 0.9) { tg.axis = "x"; return; }
+        if (Math.hypot(dx, dy) < 8) return;
+        // horizontal swipe (e.g. Work carousel): only lock to x when genuinely more horizontal than vertical
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) { tg.axis = "x"; return; }
         tg.axis = "y"; tg.lockY = t.clientY; tg.startY = getY();
         const g = geo(); if (!g) return;
         const y = tg.startY, wantDown = dy < 0, hasAboutRead = g.e > g.a + 2;
         const inAboutRead = hasAboutRead && (
-          (y > g.a + 2 && y < g.e - 2) ||
-          (Math.abs(y - g.a) <= 6 && wantDown) ||
-          (Math.abs(y - g.e) <= 6 && !wantDown)
+          (y > g.a + 2 && y < g.e - 32) ||
+          (y >= g.e - 32 && y < g.e - 2 && !wantDown) ||
+          (Math.abs(y - g.a) <= 12 && wantDown) ||
+          (Math.abs(y - g.e) <= 12 && !wantDown)
         );
         if (inAboutRead) { tg.own = false; return; }
-        const seg = segOf(g, y);
+        // Treat positions within ±24px of a stop as settled at that stop so fractional scrollTop / restDelta never
+        // traps a swipe against the previous segment's rubber-band wall (e.g. settled 2px above Work refusing to scroll down).
+        let ni = -1, best = 24;
+        g.stops.forEach((st, i) => { const d = Math.abs(y - st); if (d <= best) { best = d; ni = i; } });
+        const seg = ni >= 0 ? null : segOf(g, y);
         if (seg) {
           tg.minY = seg[0]; tg.maxY = seg[1]; tg.seg = seg;
         } else {
-          let ni = 0, best = 1e9;
-          g.stops.forEach((st, i) => { const d = Math.abs(y - st); if (d < best) { best = d; ni = i; } });
+          if (ni < 0) {
+            best = 1e9;
+            g.stops.forEach((st, i) => { const d = Math.abs(y - st); if (d < best) { best = d; ni = i; } });
+          }
           tg.minY = ni > 0 ? g.stops[ni - 1] : g.stops[0];
           tg.maxY = ni < g.stops.length - 1 ? g.stops[ni + 1] : g.stops[g.stops.length - 1];
-          if (hasAboutRead && Math.abs(y - g.a) <= 6 && !wantDown) tg.maxY = g.a;
-          if (hasAboutRead && Math.abs(y - g.e) <= 6 && wantDown) tg.minY = g.e;
+          if (hasAboutRead && Math.abs(y - g.a) <= 24 && !wantDown) tg.maxY = g.a;
+          if (hasAboutRead && y >= g.e - 32 && y <= g.e + 24 && wantDown) tg.minY = Math.min(y, g.e);
         }
         tg.own = true;
         tg.f = g.f; tg.dim = vpH();
@@ -2542,7 +2557,11 @@ function App() {
       const vPxPerSec = lastS && now - lastS[0] <= 120 && lastS[0] - firstS[0] > 6
         ? ((lastS[1] - firstS[1]) / (lastS[0] - firstS[0])) * 1000 : 0;
       const clamped = Math.max(cur.minY, Math.min(cur.maxY, y));
-      const seg = cur.seg || segOf(g, clamped);
+      let seg = cur.seg || segOf(g, clamped);
+      if (!seg && Math.abs(vPxPerSec) > 40) {
+        const probe = Math.max(cur.minY, Math.min(cur.maxY, clamped + Math.sign(vPxPerSec) * 6));
+        seg = segOf(g, probe);
+      }
       if (!seg) {
         let near = cur.minY;
         for (const st of g.stops) if (Math.abs(y - st) < Math.abs(y - near)) near = st;
@@ -2553,8 +2572,8 @@ function App() {
       const [A, B] = seg, moved = y - cur.startY;
       const projected = y + appleProject(vPxPerSec, 0.9985);
       const mid = (A + B) / 2;
-      // Commit on projected endpoint past midpoint, or a deliberate >20% thumb drag in one direction without reversing
-      const deliberate = Math.abs(moved) > (B - A) * 0.2 && (vPxPerSec === 0 || Math.sign(vPxPerSec) === Math.sign(moved));
+      // Commit on projected endpoint past midpoint, or a deliberate >12% thumb drag in one direction without reversing (matches desktop 12%)
+      const deliberate = Math.abs(moved) > (B - A) * 0.12 && (vPxPerSec === 0 || Math.sign(vPxPerSec) === Math.sign(moved));
       const to = deliberate ? (moved > 0 ? B : A) : (projected >= mid ? B : A);
       const isSnapBack = (to === A && moved > 0 && vPxPerSec >= 0) || (to === B && moved < 0 && vPxPerSec <= 0);
       if (cur.startY >= g.f - 6 && to < g.f - 6) footerCtl.lift?.();
