@@ -2499,8 +2499,9 @@ function App() {
       const dx = t.clientX - tg.x0, dy = t.clientY - tg.y0;
       if (!tg.axis) {
         if (Math.hypot(dx, dy) < 8) return;
-        // horizontal swipe (e.g. Work carousel): only lock to x when genuinely more horizontal than vertical
-        if (Math.abs(dx) > Math.abs(dy) * 1.15) { tg.axis = "x"; return; }
+        // sideways (Work carousel) vs up/down, decided at once (no wait): anything that leans sideways is sideways. Leaning
+        // to up/down (old 1.15 bias) let a thumb's slightly diagonal sideways swipe slip into a page glide to the landing (RV).
+        if (Math.abs(dx) >= Math.abs(dy)) { tg.axis = "x"; return; }
         tg.axis = "y"; tg.lockY = t.clientY; tg.startY = getY();
         const g = geo(); if (!g) return;
         const y = tg.startY, wantDown = dy < 0, hasAboutRead = g.e > g.a + 2;
