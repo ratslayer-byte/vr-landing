@@ -647,7 +647,7 @@
   .dr-foot .foot-bg { top: 12vh; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%); mask-image: linear-gradient(to bottom, transparent 0%, #000 22%); }
   .dr-foot .foot-seam { top: -4px; height: 28%; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 20%, transparent 100%); }
   /* quiet downward arrow cue shared by Landing, Work & About (hidden in Footer and mid-transition) */
-  .dr-cue { position: fixed; z-index: 9; left: 50%; bottom: calc(max(12px, 1.8vh) + env(safe-area-inset-bottom)); width: 40px; height: 40px; margin-left: -20px; padding: 0; border: 0; background: none; color: var(--fg-70); cursor: pointer; display: grid; place-items: center; transition: transform .16s var(--ease-out), color .2s ease; }
+  .dr-cue { position: fixed; z-index: 9; left: 50%; bottom: calc(max(18px, 2.4vh) + env(safe-area-inset-bottom)); width: 40px; height: 40px; margin-left: -20px; padding: 0; border: 0; background: none; color: var(--fg-70); cursor: pointer; display: grid; place-items: center; transition: transform .16s var(--ease-out), color .2s ease; }
   .dr-cue:hover { color: var(--fg); }
   .dr-cue:active { transform: scale(.94); }
   .dr-cue:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 999px; }
@@ -656,8 +656,11 @@
   .dr-cue[data-work="true"]:hover { color: #fff; }
   :root[data-theme="light"] .dr-cue[data-work="true"] { color: var(--fg-70); filter: drop-shadow(0 0 8px rgba(255,255,255,.35)); }
   :root[data-theme="light"] .dr-cue[data-work="true"]:hover { color: var(--fg); }
-  .dr-stage .work-ui { top: min(calc(50% + var(--cw) / 3 + 12px), calc(100% - 58px - 102px)); }
-  .dr-stage .work-nav { margin-top: 8px; }
+  /* Desktop Work optical balance: card capped at 80vh and lifted gently to 46% (via JS workShiftY) so caption, arrows & bottom cue breathe evenly */
+  .dr-stage .card, .dr-stage .hero-frame { --cw: min(calc(var(--cap) * .54), 80vh); }
+  .dr-stage .work-ui { --cw: min(calc(var(--cap) * .54), 80vh); top: calc(46% + var(--cw) / 3 + 24px); }
+  .dr-stage .work-nav { margin-top: 12px; }
+  .dr-stage .work-nav .arrow { height: 40px; }
   @media (max-width: 700px) {
     /* Mobile 3:4 portrait Work tiles: tight landscape Landing window smoothly unfolds taller into 3:4 card */
     .dr-stage .card, .dr-stage .hero-frame {

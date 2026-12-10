@@ -263,7 +263,7 @@ const INTRO_S = 0.62;              // the name's size while loading, as a share 
 const INTRO_REVEAL_S = 2;
 const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
 let introPlayed = false;
-function HeroFrame({ scale, opacity, win, frozen, onShow, mobile }) {
+function HeroFrame({ scale, opacity, y, win, frozen, onShow, mobile }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. Pauses when the tab is hidden.
   const [[n, prev], setPair] = useState([0, null]);
   const reduce = useReducedMotion();
@@ -284,7 +284,7 @@ function HeroFrame({ scale, opacity, win, frozen, onShow, mobile }) {
   }, [frozen, n, mobile]);
   useEffect(() => { onShow(n); }, [n]);
   return (
-    <motion.div className="hero-frame" style={{ scale, opacity }} aria-hidden="true">
+    <motion.div className="hero-frame" style={{ scale, opacity, y }} aria-hidden="true">
       {/* the window: a rounded box scaled to the visible share while the photo inside is counter-scaled, so the photo
           stays put and only the box's edges move. Looks the same as clipping, but runs on the GPU (Safari redrew the
           whole photo every frame for an animated clip-path: the lag opening and closing Work) */}
@@ -1906,8 +1906,8 @@ const MAX_W = 1728;
 const capW = () => Math.min(innerWidth, MAX_W);
 function calcDims() {
   const m = innerWidth < 700, W = capW();
-  // phones: 3:4 portrait poster cards (72% wide, capped at 39% height so shorter phones keep clean room for caption + arrow cue)
-  const cw = m ? Math.min(innerWidth * 0.72, innerHeight * 0.39) : Math.min(W * 0.56, innerHeight * 0.9);
+  // phones: 3:4 portrait poster cards; desktop: capped at 80vh so card + caption + nav + bottom arrow breathe evenly
+  const cw = m ? Math.min(innerWidth * 0.72, innerHeight * 0.39) : Math.min(W * 0.54, innerHeight * 0.8);
   const heroS = m ? 0.69 : 0.42;
   return { cw, ch: m ? cw * (4 / 3) : cw * (2 / 3), gap: m ? innerWidth * 0.06 : W * 0.035, margin: m ? 20 : 26, nameIdle: m ? 0.96 : 0.55, heroS, heroH: m ? heroS * 0.5 : heroS, mobile: m };
 }
@@ -2030,13 +2030,19 @@ function App() {
   // Deep silky blur (0 → 56px) melts all edges & corners cleanly into air as it lifts
   const stripBlur = useTransform(q, (e) => { if (reduce) return "none"; const b = (DESKTOP_ROOMS ? seg2(e, 0.20, 0.78) * 56 : seg2(e, X_FADE - 0.05, 0.97) * 30); return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
   const uiOut = useTransform(q, (e) => seg(e, 0, DESKTOP_ROOMS ? 0.22 : 0.12));
-  const stripUpScroll = useTransform(uScroll, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
-  // Stay anchored in centre while tucking & closing, then glide gently upward (-38vh) as it blurs away completely
-  const stripUpRoom = useTransform(qRoom, (e) => (e > 0.30 ? `${(-seg(e, 0.30, 0.88) * 38).toFixed(3)}vh` : "0vh"));
-  const stripUp = DESKTOP_ROOMS ? stripUpRoom : stripUpScroll;
   const [dims, setDims] = useState(() => calcDims());
   const dimsRef = useRef(dims); dimsRef.current = dims;
   useEffect(() => { const r = () => setDims(calcDims()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  const stripUpScroll = useTransform(uScroll, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
+  // Desktop optically centres Work at 46% (-4vh lift from Landing's 50%) so caption + arrows + bottom cue breathe evenly;
+  // stays anchored at -4vh while tucking & closing, then glides gently upward as it blurs away completely
+  const workShiftY = useTransform(p, (v) => (dimsRef.current.mobile ? "0vh" : `${(-v * 4).toFixed(3)}vh`));
+  const stripUpRoom = useTransform([p, qRoom], ([v, e]) => {
+    const base = dimsRef.current.mobile ? 0 : -v * 4;
+    const lift = e > 0.30 ? -seg(e, 0.30, 0.88) * 38 : 0;
+    return `${(base + lift).toFixed(3)}vh`;
+  });
+  const stripUp = DESKTOP_ROOMS ? stripUpRoom : stripUpScroll;
   useMotionValueEvent(posTarget, "change", (v) => setIdx(mod(v)));
   // in Work: from the photo being full size until the exit starts (the card cursor goes the moment you scroll out).
   // Read from the scroll itself: p stops changing once it reaches 1, so it can't tell when you leave.
@@ -2980,7 +2986,7 @@ function App() {
 
       {atTop && !intro && <Trail images={TRAIL_IMAGES} />}
 
-      <HeroFrame scale={heroScale} opacity={heroOp} win={heroWin} frozen={!atTop || intro} mobile={dims.mobile} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
+      <HeroFrame scale={heroScale} opacity={heroOp} y={DESKTOP_ROOMS ? workShiftY : undefined} win={heroWin} frozen={!atTop || intro} mobile={dims.mobile} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
       <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur, y: stripUp }}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
         {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} centreOff={centreOff} />)}
