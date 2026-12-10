@@ -192,9 +192,10 @@
   .caption .titles { display: grid; justify-items: center; width: 100%; overflow: hidden; padding: 4px 0; margin: -4px 0; }   /* every name stacked in one cell (height = the tallest); each slides on the row's spring (app.jsx WorkTitle) */
   .caption .titles .title { grid-area: 1 / 1; will-change: transform, opacity; }
   /* Work caption hierarchy: count (label) → name (body, the one thing to read) → category (label, quieter) */
-  .caption .title { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .caption .title-name { font-size: var(--fs-body); font-weight: 500; line-height: 1.2; }
-  .caption .title-cat { font-size: var(--fs-label); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .62; }
+  /* name leads (larger, tight), category sits under it small and quiet in sentence case (RV: "not hierarchical") */
+  .caption .title { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .caption .title-name { font-size: clamp(20px, 1.6vw, 26px); font-weight: 500; line-height: 1.15; letter-spacing: -.015em; }
+  .caption .title-cat { font-size: var(--fs-ui); font-weight: 400; letter-spacing: 0; opacity: .55; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .caption { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: var(--fs-body); }
   .about { position: relative; z-index: 1; min-height: 100vh; background: transparent; color: var(--fg); display: flex; align-items: center; padding: 14vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2) 6vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2); box-sizing: border-box; }
@@ -379,8 +380,10 @@
   .mini-mail .cm-addr { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   @media (hover: hover) and (pointer: fine) { .mini-mail:hover .cm-addr { text-decoration-thickness: 2px; } }
   /* project pages: content fades away under the menu (eased, so there's no visible line) */
-  .proj-shade { position: fixed; inset: 0 0 auto 0; height: 150px; z-index: 4; pointer-events: none;
-    background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 34%, color-mix(in srgb, var(--bg) 86%, transparent) 48%, color-mix(in srgb, var(--bg) 62%, transparent) 62%, color-mix(in srgb, var(--bg) 34%, transparent) 77%, color-mix(in srgb, var(--bg) 12%, transparent) 90%, transparent 100%); }
+  .proj-shade { position: fixed; inset: 0 0 auto 0; height: 100px; z-index: 4; pointer-events: none;   /* same band as the home page's (RV: "detailed work" header) */
+    background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 52px, color-mix(in srgb, var(--bg) 85%, transparent) 64px, color-mix(in srgb, var(--bg) 55%, transparent) 78px, color-mix(in srgb, var(--bg) 22%, transparent) 90px, transparent 100px);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
   /* photography pages: an even grid of tiles; every photo keeps its own shape and sits centred in its row */
   .photo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(48px, 8vh, 110px) clamp(24px, 3.8vw, 74px); align-items: center; margin: clamp(24px, 4vh, 48px) 0 14vh; }
   .photo-tile { display: block; width: 100%; padding: 0; border: 0; background: var(--tile); cursor: zoom-in; overflow: hidden; }

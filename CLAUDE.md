@@ -262,3 +262,5 @@ Phones / tablets (the blocks at the end of template.html):
 - Header band (.nav-shade, all screens): drawn by ::before, 100px tall: solid to 52px then an eased fade with a masked 10px blur (RV: "smaller, just the header's height", "seamless"). The element itself keeps 128/120px because About's resting spot reads its offsetHeight.
 - Phone menu: closes over .3s like it opens (was .22s, "abrupt"); the header band is not faded with it any more (it faded on its own timing and showed as a strip).
 - Phone swipe direction: decided at 8px with no wait; anything leaning sideways (|dx| ≥ |dy|) is sideways. The old 1.15 bias towards up/down let a diagonal thumb swipe on the Work carousel slip into a glide to the landing.
+- Header band: off over Work and the footer (it drew a dark strip on their coloured backgrounds); project pages' `.proj-shade` uses the same short blurred band as home.
+- Work caption: name leads (20–26px, -.015em), category below in sentence case, 14px, .55 opacity. Photography projects read "Shot by Vignesh".

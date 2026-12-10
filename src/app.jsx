@@ -581,11 +581,11 @@ WORK.push({
 });
 // the category line under each name in the Work caption (Work row only), by slug
 const CATEGORY = {
-  "tara": "Creative Direction", "nyc-and-back": "Photography", "award-school": "Art Direction",
-  "algorithm-and-blues": "Creative Technology", "project-09": "Art Direction", "photography": "Photography",
+  "tara": "Creative Direction", "nyc-and-back": "Shot by Vignesh", "award-school": "Art Direction",
+  "algorithm-and-blues": "Creative Technology", "project-09": "Art Direction", "photography": "Shot by Vignesh",
   "cursair": "Creative Technology", "match-the-mood": "Creative Direction",
 };
-WORK.forEach((w) => { w.category = CATEGORY[w.slug] || (w.layout === "photography" ? "Photography" : ""); });
+WORK.forEach((w) => { w.category = CATEGORY[w.slug] || (w.layout === "photography" ? "Shot by Vignesh" : ""); });
 const N = WORK.length;
 // landing → Work: the first 69% of the scroll opens the photo to full size (207vh, the pace it always had); the rest is
 // the side cards sliding out, given its own long stretch so they open at the same gentle pace as the photo did (they
@@ -2073,7 +2073,9 @@ function App() {
       // the shade under the nav only once About's text actually reaches the nav: at rest (all of it in view, just below
       // the nav) it stays off, so the ABOUT label isn't washed out by the fade
       const r = a.getBoundingClientRect(), c = (a.querySelector(".about-inner") || a).getBoundingClientRect();
-      setShade(c.top < 76 && r.bottom > 64);
+      // …and never over Work or the footer: there it drew a dark strip across their coloured backgrounds (RV)
+      const ft = f ? f.getBoundingClientRect().top : Infinity;
+      setShade(c.top < 76 && r.bottom > 64 && ft > 64 && !inWorkNow.current);
       const mid = vpH() * 0.5;
       setSection(f && f.getBoundingClientRect().top < mid ? "contact" : r.top < mid ? "about" : inWorkNow.current ? "work" : null);
     };
