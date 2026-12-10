@@ -225,3 +225,4 @@ Phones / tablets (the blocks at the end of template.html):
 - Hairline under the closing Work window (iPhone): photo's bottom row leaking past scaled `.card-clip`. Fix: `will-change: transform` on `.card-clip` (sim: 7/40 frames before, 0/26 after).
 - 900ms toolbar wait removed from check(): settles at once both ways.
 - Work entry ~0.1s hitches (row switching on) remain. Tried stripOp 0.001 instead of 0: worse (234ms), reverted.
+- Work exit blur restored exactly as first built (30px on .strip as About comes in), now on all screens incl. phones (RV: "exactly like we planned initially"). Sim: Work→About same frame times as without it.

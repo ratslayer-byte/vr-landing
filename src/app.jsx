@@ -1772,7 +1772,7 @@ function App() {
   const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, X_SHRINK, 0.85)));
   const exitFade = useTransform(q, (e) => 1 - seg2(e, X_FADE, 0.97));
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = "none";   // desktop too now (RV: "every section is freezing"): a 30px blur over the closing row re-rendered every frame in Safari   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
+  const stripBlur = useTransform(q, (e) => { const b = seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // Work exit blur, as first planned, on all screens (RV: "exactly like we planned initially")
   const uiOut = useTransform(q, (e) => seg(e, 0, 0.12));
   const stripUp = useTransform(u, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
   const [dims, setDims] = useState(() => calcDims());
