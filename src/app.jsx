@@ -1215,13 +1215,6 @@ function ProjectPage({ p }) {
   const back = (e) => { e?.preventDefault(); backToWork(p); };
   // arriving from a Work card: the photo flies into place, so skip the hero's own reveal and let the text follow it
   const [viaCard] = useState(() => document.documentElement.classList.contains("vt-page"));
-  const headRef = useRef(null);
-  const [pastHead, setPastHead] = useState(false);
-  useEffect(() => {
-    const el = headRef.current; if (!el) return;
-    const io = new IntersectionObserver(([en]) => setPastHead(!en.isIntersecting && en.boundingClientRect.top < 0), { threshold: 0 });
-    io.observe(el); return () => io.disconnect();
-  }, []);
   useEffect(() => { document.title = `${p.layout === "photography" ? p.title : p.client} — Vignesh Ravichandran`; return () => { document.title = "Vignesh Ravichandran — Image Trail"; }; }, [p]);
   useEffect(() => { const k = (e) => { if (e.key === "Escape" && !document.documentElement.classList.contains("lb-open")) back(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [p]);
   const photoPage = p.layout === "photography";
@@ -1241,7 +1234,7 @@ function ProjectPage({ p }) {
     <main className="page proj" data-slug={p.slug}>
       <div className="proj-shade" aria-hidden="true" />
       <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); }} />
-      <header ref={headRef} className="proj-head">
+      <header className="proj-head">
         <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
         <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>{p.sep ?? ","}<br />{p.headline}</> : null}</motion.h1>
         {p.description && <motion.div className="proj-desc" {...rise(2)}><Description text={p.description} /></motion.div>}
@@ -1267,13 +1260,6 @@ function ProjectPage({ p }) {
       )}
       {p.embed && <EmbedStory src={p.embed} title={`${p.client}, the interactive story`} />}
       {lightbox >= 0 && <Lightbox photos={p.photos} start={lightbox} onClose={closePhoto} />}
-      {/* quiet floating return + back-to-top pill once scrolled past the header */}
-      <div className="proj-float" data-on={pastHead && lightbox < 0} aria-hidden={!pastHead || lightbox >= 0}>
-        <a href="/#work" onClick={back} tabIndex={pastHead && lightbox < 0 ? 0 : -1}><span aria-hidden="true">←</span> Work</a>
-        <button type="button" onClick={() => smoothTo(0)} aria-label="Back to top" tabIndex={pastHead && lightbox < 0 ? 0 : -1}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
-        </button>
-      </div>
       {/* previous / next: the chosen photo flies up into that project's hero, so people can browse without going back */}
       <nav className="proj-pager" aria-label="More projects">
         {[[prev, "proj-prev", <><span aria-hidden="true">←</span> Previous</>], [next, "proj-fwd", <>Next <span aria-hidden="true">→</span></>]].map(([q, cls, label]) => (

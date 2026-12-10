@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0b">
-<meta name="color-scheme" content="dark light">
 <title>Vignesh Ravichandran — Image Trail</title>
 <style>
   /*FONTS*/
@@ -402,25 +401,10 @@
   .proj-hero { margin: 0 0 14vh; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--tile); }
   .proj-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* a project's own interactive page (PhoneDraw): sized to its content by EmbedStory, so it scrolls with the site */
-  .proj-embed { position: relative; margin: -6vh 0 14vh; border-radius: 10px; overflow: hidden; }
-  .proj-embed[data-loaded="false"] { background: var(--tile); }
-  .proj-embed iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; transition: opacity .35s cubic-bezier(.23,1,.32,1); }
+  .proj-embed { position: relative; margin: -6vh 0 14vh; }
+  .proj-embed[data-loaded="false"] { background: var(--tile); border-radius: 10px; }
+  .proj-embed iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; transition: opacity .35s var(--ease-out); }
   .proj-embed[data-loaded="true"] iframe { opacity: 1; }
-  /* quiet floating return / back-to-top pill on scrolled project pages */
-  .proj-float { position: fixed; right: var(--side); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 2px;
-    padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 76%, transparent); border: 1px solid var(--line-strong);
-    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-    opacity: 0; transform: translateY(8px) scale(.96); pointer-events: none;
-    transition: opacity .22s cubic-bezier(.23,1,.32,1), transform .22s cubic-bezier(.23,1,.32,1); }
-  .proj-float[data-on="true"] { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
-  .proj-float a, .proj-float button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
-    color: var(--fg); font: inherit; font-size: var(--fs-label); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; cursor: pointer;
-    transition: background-color .18s ease, transform .16s cubic-bezier(.23,1,.32,1); -webkit-tap-highlight-color: transparent; }
-  .proj-float button { width: 32px; padding: 0; justify-content: center; }
-  @media (hover: hover) and (pointer: fine) { .proj-float a:hover, .proj-float button:hover { background: var(--glass-hover); } }
-  .proj-float a:active, .proj-float button:active { transform: scale(.96); }
-  .proj-float a:focus-visible, .proj-float button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-  .proj-float svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   /* case-study page blocks from Sanity: Full bleed = the page width, Wide = a little in, Inset = the reading column */
   .proj-body { display: flex; flex-direction: column; gap: clamp(40px, 8vh, 96px); margin: 0 0 14vh; }
   .pb { margin: 0; }
@@ -582,8 +566,8 @@
   .nav, .foot-links { letter-spacing: .08em; }
   @media (max-width: 700px) { .tagline { font-size: var(--fs-label); letter-spacing: .08em; text-wrap: balance; } }
   @media (prefers-reduced-motion: reduce) {
-    .hero-frame, .card img, .photo-tile img, .proj-next-media img, .mmenu-item, .proj-float, .story-body, .story-more, .story-toggle svg { transition-duration: 0.01ms !important; }
-    .mmenu-item, .proj-float { transform: none !important; }
+    .hero-frame, .card img, .photo-tile img, .proj-next-media img, .mmenu-item, .story-body, .story-more, .story-toggle svg { transition-duration: 0.01ms !important; }
+    .mmenu-item { transform: none !important; }
   }
 </style>
 </head>

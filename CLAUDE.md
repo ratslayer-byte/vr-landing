@@ -236,7 +236,7 @@ Phones / tablets (the blocks at the end of template.html):
   - Work row drag has multi-touch protection (`pointerId` guard) + velocity flick detection; `Lightbox` supports live 1:1 horizontal drag with velocity flick, vertical swipe-down to dismiss, and instant open using the loaded tile (`openPhoto` starts `viewMorph` immediately while full-res loads; `transitionTo` pre-decode capped at 80ms).
   - Background photo intervals (`HeroFrame`, `Footer`, `MiniFooter`) pause on `document.visibilitychange`.
   - Calm landing photo (`heroHit`) has subtle hover scale (`1.022`) + press feedback (`0.985`, `data-hero-press`); `CardCursor` arrows nudge 3px on press.
-  - `EmbedStory` starts with a `480px` `--tile` placeholder and fades the iframe in once measured; `ProjectPage` shows a quiet bottom-right `.proj-float` (`← Work` + `↑`) pill once scrolled past `.proj-head`; `ProjectPage` `rise()` no longer animates `filter: blur`.
+  - `EmbedStory` starts with a `480px` `--tile` placeholder and fades the iframe in once measured; `ProjectPage` `rise()` no longer animates `filter: blur`.
   - Focus trap + focus restoration (`useFocusTrap`) wired into `#mobile-menu` and `Lightbox`.
 - Mobile cross-browser touch scroll (2-phase gesture engine in `src/app.jsx` + baseline in `template.html`):
   - On transition zones (`Landing ↔ Work ↔ About`, `About-end ↔ Footer`), vertical `touchmove` is owned 1:1 (`preventDefault` on locked vertical axis only, with 0.18× rubber-band past 1-stop boundary) so native compositor momentum never fights `touchGlide` across Safari, Chrome iOS, Android Chrome, or Firefox, and no `lenis.stop()` `overflow: clip` jump occurs at the footer.
