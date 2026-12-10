@@ -72,6 +72,7 @@
     html.embed-full .phone::before { display: none; }
     html.embed-full #story, html.embed-full #wrap { padding-top: max(56px, calc(env(safe-area-inset-top) + 20px)); padding-bottom: max(22px, env(safe-area-inset-bottom)); }
     html.embed-full .dm-head, html.embed-full .scroll-top { padding-top: max(56px, calc(env(safe-area-inset-top) + 20px)); }
+    html.embed-full .dm-head, html.embed-full .scroll-top .row { padding-right: 44px; }
     html.embed-full .dm-foot { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
     html.embed-full .swipe-bar { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
   }
@@ -136,17 +137,18 @@
 
   /* 2b · swipeable reels */
   .scroll-top { position: absolute; top: 0; left: 0; right: 0; padding: 42px 20px 12px; z-index: 5; background: linear-gradient(var(--paper) 70%, transparent); }
-  .scroll-top .row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .scroll-top .row { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
   .titlebar { display: flex; align-items: baseline; gap: 8px; }
   .titlebar span { font: italic 400 17px/1 "Instrument Serif", serif; color: var(--mute); }
   .scroll-top .row .titlebar { margin-right: auto; }
-  .stop { display: none; align-items: center; gap: 7px; height: 30px; padding: 0 13px 0 11px; margin-right: 6px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; }
+  .stop { display: none; align-items: center; gap: 7px; height: 30px; padding: 0 13px 0 11px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; }
   .stop i { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
   .stop.on { display: inline-flex; animation: pop .3s var(--ease); }
   .stop:active { transform: scale(.95); }
   @keyframes pop { from { opacity: 0; transform: scale(.9); } }
-  .close { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
+  .close { width: 30px; height: 30px; margin-left: -6px; display: grid; place-items: center; border-radius: 50%; transition: background .2s, transform .15s; }
   .close:hover { background: var(--soft); }
+  .close:active { transform: scale(.94); }
   .reels { flex: 1; display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; cursor: grab; user-select: none; -webkit-user-select: none; }
   .reels.dragging { cursor: grabbing; scroll-snap-type: none; }
   .reels::-webkit-scrollbar { display: none; }
@@ -236,9 +238,9 @@
         <div class="scroll-top">
           <div class="bars" id="scrollBars"></div>
           <div class="row">
+            <button class="close" id="closeScroll" aria-label="Back to messages"><svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
             <div class="titlebar"><div class="mark sm" data-mark></div><span id="scrollName"></span></div>
             <button class="stop" id="stopMusic" aria-label="Stop music"><i></i>Stop</button>
-            <button class="close" id="closeScroll" aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </div>
         <div class="reels" id="reels"></div>
@@ -321,8 +323,14 @@
       $('#stopMusic').classList.add('on');
     }
   }));
+  let clearReelsT = 0;
   function show(id) {
-    if (id !== 'scroll') { stopMusic(null, true); $('#reels').innerHTML = ''; }
+    clearTimeout(clearReelsT);
+    if (id !== 'scroll') {
+      stopMusic(null, true);
+      // Clear reels only after the .screen fade-out completes (360ms), avoiding any blank flash mid-transition
+      clearReelsT = setTimeout(() => { if (!$('#scroll').classList.contains('on')) $('#reels').innerHTML = ''; }, 360);
+    }
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
     document.querySelectorAll('.step').forEach((b) => b.classList.toggle('on', b.dataset.step === STEP_OF[id]));
   }
@@ -379,7 +387,7 @@
   function openScroll() {
     const s = SCROLLS[choice], reels = $('#reels');
     const panels = [
-      ...s.lists.map((p, i) => `<section class="reel"><span class="k">0${i + 1} / 0${s.lists.length}${i === 0 ? ' · swipe for more' : ''}</span><h2>${p.name}</h2><p>${p.line}</p>
+      ...s.lists.map((p, i) => `<section class="reel"><span class="k">0${i + 1} / 0${s.lists.length}</span><h2>${p.name}</h2><p>${p.line}</p>
          <div class="embed" data-src="https://open.spotify.com/embed/playlist/${p.id}?utm_source=generator&theme=0"></div></section>`),
       `<section class="reel outro"><h2>That’s your ${choice} break.</h2><p>Come back tomorrow. Your mood might change.</p>
          <button class="ghost" id="toWrap">See your week</button></section>`,
@@ -508,21 +516,22 @@ if (document.documentElement.classList.contains('embed')) (() => {
     document.documentElement.classList.add('embed-full');
     parent.postMessage({ type: 'embed-full', phase: 'open' }, '*');
     if (reduced()) { busy = false; return; }
-    phone.style.visibility = 'hidden';
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Measure immediately on the next frame (after parent's synchronous flushSync resize) with zero 2-frame hidden blink
+    requestAnimationFrame(() => {
       const r1 = phone.getBoundingClientRect();
       const endR = getComputedStyle(phone).borderRadius;
-      phone.style.visibility = '';
       curAnim = phone.animate(
         [{ transform: flipTf(savedRect, r1), borderRadius: '52px' }, { transform: 'translate3d(0,0,0) scale(1)', borderRadius: endR }],
-        { duration: 580, easing: EASE_SITE }
+        { duration: 560, easing: EASE_SITE }
       );
       curAnim.onfinish = curAnim.oncancel = () => { curAnim = null; busy = false; };
-    }));
+    });
   };
   const closeFull = () => {
     if (!phone || !document.documentElement.classList.contains('embed-full')) return;
-    stopMusic(null, true); $('#reels').innerHTML = '';
+    // Cancel any in-flight DM timers and smoothly crossfade back to the first page of the story while the phone glides home
+    dmRun++;
+    openStory();
     curAnim?.cancel();
     const finish = () => {
       curAnim?.cancel(); curAnim = null; busy = false;
@@ -535,12 +544,17 @@ if (document.documentElement.classList.contains('embed')) (() => {
     const startR = getComputedStyle(phone).borderRadius;
     curAnim = phone.animate(
       [{ transform: 'translate3d(0,0,0) scale(1)', borderRadius: startR }, { transform: flipTf(savedRect, r1), borderRadius: '52px' }],
-      { duration: 580, easing: EASE_SITE, fill: 'forwards' }
+      { duration: 560, easing: EASE_SITE, fill: 'forwards' }
     );
     curAnim.onfinish = finish;
   };
   phone?.addEventListener('click', openFull);
   document.querySelector('.try-live')?.addEventListener('click', openFull);
+  // Clicking the empty backdrop around the phone in fullscreen requests a seamless close
+  document.addEventListener('click', (e) => {
+    if (!document.documentElement.classList.contains('embed-full') || busy) return;
+    if (!e.target.closest('.phone')) parent.postMessage({ type: 'embed-full', phase: 'request-close' }, '*');
+  });
   addEventListener('message', (e) => {
     if (e.data && e.data.type === 'embed-full' && e.data.phase === 'close') closeFull();
   });

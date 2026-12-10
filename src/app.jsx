@@ -1230,11 +1230,14 @@ function viewMorph(name, from, update, to) {
 }
 const openProject = (p, from) => transitionTo(`/work/${p.slug}`, { from });
 const backToWork = (p, push = true) => transitionTo("/", { from: document.querySelector(".proj-hero, .pb img.is-hero, .photo-tile.is-hero"), target: "work", index: WORK.indexOf(p), push });
+const embedFullCtl = { close: null, ignorePop: false };
 function Root() {
   const [path, setPath] = useState(currentRoute);
   setRoute = setPath;
   useEffect(() => {
     const pop = () => {
+      if (embedFullCtl.ignorePop) { embedFullCtl.ignorePop = false; return; }
+      if (embedFullCtl.close) { embedFullCtl.close(true); return; }
       const cur = document.querySelector(".proj")?.dataset.slug, from = cur && WORK.find((w) => w.slug === cur);
       const to = currentRoute();
       if (from && to === "/") backToWork(from, false);   // browser back from a project: fold the page back into its card
@@ -1440,7 +1443,11 @@ function EmbedStory({ src, title }) {
   const [phase, setPhase] = useState("idle");   // "idle" | "open" | "closing"
   const ref = useRef(null);
   const closeTimer = useRef(0);
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  const pushedHist = useRef(false);
+  useEffect(() => () => {
+    clearTimeout(closeTimer.current);
+    if (embedFullCtl.close) embedFullCtl.close = null;
+  }, []);
   useEffect(() => {
     const f = ref.current; let ro = null;
     const hook = () => {
@@ -1455,9 +1462,16 @@ function EmbedStory({ src, title }) {
     f.addEventListener("load", hook); hook();
     return () => { f.removeEventListener("load", hook); ro?.disconnect(); };
   }, []);
-  const requestClose = () => {
+  const requestClose = (fromPop = false) => {
     setPhase((cur) => {
       if (cur !== "open") return cur;
+      if (fromPop) {
+        pushedHist.current = false;
+      } else if (pushedHist.current) {
+        pushedHist.current = false;
+        embedFullCtl.ignorePop = true;
+        history.back();
+      }
       ref.current?.contentWindow?.postMessage({ type: "embed-full", phase: "close" }, "*");
       clearTimeout(closeTimer.current);
       // safety fallback if child never replies
@@ -1468,7 +1482,12 @@ function EmbedStory({ src, title }) {
   useEffect(() => {
     const onMsg = (e) => {
       if (e.source !== ref.current?.contentWindow || !e.data || e.data.type !== "embed-full") return;
-      if (e.data.phase === "open") { clearTimeout(closeTimer.current); flushSync(() => setPhase("open")); }
+      if (e.data.phase === "open") {
+        clearTimeout(closeTimer.current);
+        if (!pushedHist.current) { history.pushState({ embedFull: true }, "", location.href); pushedHist.current = true; }
+        flushSync(() => setPhase("open"));
+      }
+      else if (e.data.phase === "request-close") { requestClose(false); }
       else if (e.data.phase === "closed") { clearTimeout(closeTimer.current); flushSync(() => setPhase("idle")); }
     };
     addEventListener("message", onMsg);
@@ -1477,10 +1496,14 @@ function EmbedStory({ src, title }) {
   const active = phase !== "idle";
   useEffect(() => {
     if (!active) return;
+    embedFullCtl.close = (fromPop) => requestClose(fromPop);
     lenis?.stop(); document.documentElement.classList.add("embed-open");
-    const onKey = (e) => { if (e.key === "Escape") requestClose(); };
+    const onKey = (e) => { if (e.key === "Escape") requestClose(false); };
     addEventListener("keydown", onKey);
-    return () => { lenis?.start(); document.documentElement.classList.remove("embed-open"); removeEventListener("keydown", onKey); };
+    return () => {
+      embedFullCtl.close = null;
+      lenis?.start(); document.documentElement.classList.remove("embed-open"); removeEventListener("keydown", onKey);
+    };
   }, [active]);
   return (
     <motion.section className="proj-embed" data-loaded={loaded} style={{ height: h }}
@@ -1488,10 +1511,10 @@ function EmbedStory({ src, title }) {
       viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: reduce ? 0.3 : 0.9, ease: EASE_OUT }}>
       {/* outer section keeps its in-flow height so scroll never shifts while the inner frame glides fullscreen */}
       <div className="proj-embed-frame" data-phase={phase}>
-        <div className="proj-embed-bg" onClick={requestClose} aria-hidden="true" />
+        <div className="proj-embed-bg" onClick={() => requestClose(false)} aria-hidden="true" />
         <iframe ref={ref} src={src} aria-label={title} />
         {active && (
-          <button className="embed-close" type="button" onClick={requestClose} aria-label="Close live preview">
+          <button className="embed-close" type="button" onClick={() => requestClose(false)} aria-label="Close live preview">
             <span /><span />
           </button>
         )}
