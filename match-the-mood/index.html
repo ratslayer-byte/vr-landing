@@ -73,6 +73,7 @@
     html.embed-full #story, html.embed-full #wrap { padding-top: max(56px, calc(env(safe-area-inset-top) + 20px)); padding-bottom: max(22px, env(safe-area-inset-bottom)); }
     html.embed-full .dm-head, html.embed-full .scroll-top { padding-top: max(56px, calc(env(safe-area-inset-top) + 20px)); }
     html.embed-full .dm-foot { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+    html.embed-full .swipe-bar { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
   }
 
   /* ---------- phone ---------- */
@@ -133,7 +134,7 @@
   @keyframes blink { 0%,100% { opacity: .3 } 50% { opacity: 1 } }
   .dm-foot { padding: 10px 16px 22px; display: flex; }
 
-  /* 2b · scroll */
+  /* 2b · swipeable reels */
   .scroll-top { position: absolute; top: 0; left: 0; right: 0; padding: 42px 20px 12px; z-index: 5; background: linear-gradient(var(--paper) 70%, transparent); }
   .scroll-top .row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
   .titlebar { display: flex; align-items: baseline; gap: 8px; }
@@ -146,9 +147,10 @@
   @keyframes pop { from { opacity: 0; transform: scale(.9); } }
   .close { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
   .close:hover { background: var(--soft); }
-  .reels { flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+  .reels { flex: 1; display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .reels.dragging { cursor: grabbing; scroll-snap-type: none; }
   .reels::-webkit-scrollbar { display: none; }
-  .reel { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; justify-content: center; padding: 104px 18px 30px; }
+  .reel { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; justify-content: center; padding: 104px 18px 66px; }
   .reel .k { font-size: 12px; color: var(--mute); letter-spacing: .08em; }
   .reel h2 { font: 400 32px/1.05 "Instrument Serif", serif; margin: 8px 0 6px; }
   .reel p { color: var(--mute); font-size: 14px; margin-bottom: 16px; }
@@ -157,6 +159,14 @@
   .reel.outro { align-items: center; text-align: center; }
   .ghost { margin-top: 22px; padding: 12px 24px; border: 1.5px solid var(--ink); border-radius: 999px; font-weight: 500; }
   .ghost:hover { background: var(--ink); color: var(--paper); }
+  .swipe-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 8px 18px 20px; pointer-events: none; }
+  .swipe-btn { pointer-events: auto; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--soft); background: var(--paper); color: var(--ink); display: grid; place-items: center; transition: opacity .2s, background .2s, border-color .2s, transform .15s; }
+  .swipe-btn:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  .swipe-btn:active:not(:disabled) { transform: scale(.94); }
+  .swipe-btn:disabled { opacity: .22; cursor: default; }
+  .swipe-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .swipe-hint { font-size: 12px; letter-spacing: .06em; color: var(--mute); text-transform: uppercase; }
+  .bars span { cursor: pointer; }
 
   /* 3 · wrap */
   .wrap-body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
@@ -232,6 +242,11 @@
           </div>
         </div>
         <div class="reels" id="reels"></div>
+        <div class="swipe-bar">
+          <button class="swipe-btn" id="prevReel" type="button" aria-label="Previous playlist"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="swipe-hint" id="swipeHint">Swipe for more</span>
+          <button class="swipe-btn" id="nextReel" type="button" aria-label="Next playlist"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
       </section>
 
       <section class="screen" id="wrap">
@@ -268,11 +283,11 @@
       { id: '37i9dQZF1DX76Wlfdnj7AP', name: 'Beast Mode',       line: 'For the second cup.' },
       { id: '37i9dQZF1DXcBWIGoYBM5M', name: 'Today’s Top Hits', line: 'What everyone’s playing right now.' },
     ]},
-    tea: { title: 'Tea scroll.', note: 'Soothing picks for your tea break', lists: [
-      { id: '37i9dQZF1DX4sWSpwq3LiO', name: 'Peaceful Piano',         line: 'Slow keys for a slow sip.' },
+    tea: { title: 'Tea scroll.', note: 'Soothing lofi picks for your tea break', lists: [
       { id: '37i9dQZF1DWWQRwui0ExPn', name: 'lofi beats',             line: 'Soft beats while it steeps.' },
-      { id: '37i9dQZF1DX889U0CL85jj', name: 'Chill Vibes',            line: 'Kick back for ten minutes.' },
-      { id: '37i9dQZF1DWV7EzJMK2FUI', name: 'Jazz in the Background', line: 'Quiet jazz, warm cup.' },
+      { id: '37i9dQZF1DX9RwfGbeGQwP', name: 'lofi cafe',              line: 'Warm cups and quiet corners.' },
+      { id: '37i9dQZF1DX8Uebhn9wzrS', name: 'Chill Lofi Study Beats', line: 'Easy rhythms to slow the pace.' },
+      { id: '0vvXsWCC9xrXsKd4FyS8kM', name: 'Lofi Girl',              line: 'Beats to relax and unwind to.' },
     ]},
   };
   const SEED = { coffee: 6, tea: 11 };   // the week's votes so far, so the wrap has something to show
@@ -345,7 +360,22 @@
     push('Tap to open', 'tap msg');
   }
 
-  let io;
+  let io, curReel = 0, reelTotal = 0;
+  function goReel(n) {
+    const reels = $('#reels');
+    if (!reels || !reelTotal) return;
+    const idx = Math.max(0, Math.min(reelTotal - 1, n));
+    curReel = idx;
+    reels.scrollTo({ left: idx * reels.clientWidth, behavior: 'smooth' });
+  }
+  function syncSwipeUI(n, listLen) {
+    curReel = n;
+    const bars = $('#scrollBars');
+    [...bars.children].forEach((b, i) => b.classList.toggle('done', i <= n));
+    $('#prevReel').disabled = n <= 0;
+    $('#nextReel').disabled = n >= reelTotal - 1;
+    $('#swipeHint').textContent = n === 0 ? 'Swipe for more' : n < listLen ? `0${n + 1} / 0${listLen}` : 'All done';
+  }
   function openScroll() {
     const s = SCROLLS[choice], reels = $('#reels');
     const panels = [
@@ -354,7 +384,8 @@
       `<section class="reel outro"><h2>That’s your ${choice} break.</h2><p>Come back tomorrow. Your mood might change.</p>
          <button class="ghost" id="toWrap">See your week</button></section>`,
     ];
-    reels.innerHTML = panels.join(''); reels.scrollTop = 0;
+    reelTotal = panels.length; curReel = 0;
+    reels.innerHTML = panels.join(''); reels.scrollLeft = 0;
     $('#scrollName').textContent = s.title.replace('.', '');
     $('#toWrap').addEventListener('click', openWrap);
     const load = (r) => { const em = r?.querySelector('.embed[data-src]'); if (!em) return;
@@ -362,19 +393,64 @@
       em.removeAttribute('data-src'); };
     load(reels.children[0]); load(reels.children[1]);
     const bars = $('#scrollBars');
-    bars.innerHTML = panels.map(() => '<span></span>').join('');
-    const setBar = (n) => [...bars.children].forEach((b, i) => b.classList.toggle('done', i <= n));
-    setBar(0);
+    bars.innerHTML = panels.map((_, i) => `<span data-i="${i}"></span>`).join('');
+    [...bars.children].forEach((b, i) => b.addEventListener('click', () => goReel(i)));
+    syncSwipeUI(0, s.lists.length);
     io?.disconnect();
     io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
-      setBar([...reels.children].indexOf(e.target));
+      const idx = [...reels.children].indexOf(e.target);
+      syncSwipeUI(idx, s.lists.length);
       stopMusic(e.target.querySelector('iframe'));   // swiping on stops the one you left
-      [e.target, e.target.nextElementSibling].forEach(load);   // this playlist and the next
+      [e.target, e.target.nextElementSibling, e.target.previousElementSibling].forEach(load);
     }), { root: reels, threshold: 0.6 });
     [...reels.children].forEach((r) => io.observe(r));
     show('scroll');
   }
+  $('#prevReel').addEventListener('click', () => goReel(curReel - 1));
+  $('#nextReel').addEventListener('click', () => goReel(curReel + 1));
+  // Mouse drag-to-swipe + keyboard left/right + vertical wheel fallback inside horizontal .reels
+  (() => {
+    const reels = $('#reels');
+    let drag = null, wheelLock = 0;
+    reels.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('button, a, iframe')) return;
+      drag = { id: e.pointerId, x: e.clientX, left: reels.scrollLeft, t: performance.now(), moved: false };
+      reels.classList.add('dragging');
+      reels.setPointerCapture?.(e.pointerId);
+    });
+    reels.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 4) drag.moved = true;
+      if (drag.moved) reels.scrollLeft = drag.left - dx;
+    });
+    const endDrag = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const d = drag; drag = null;
+      reels.classList.remove('dragging');
+      if (!d.moved) return;
+      const dx = (e ? e.clientX : d.x) - d.x, dt = Math.max(1, performance.now() - d.t);
+      const base = Math.round(d.left / Math.max(1, reels.clientWidth));
+      const step = Math.abs(dx) > 42 || Math.abs(dx) / dt > 0.35 ? (dx < 0 ? 1 : -1) : 0;
+      goReel(base + step);
+    };
+    reels.addEventListener('pointerup', endDrag);
+    reels.addEventListener('pointercancel', endDrag);
+    reels.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // native horizontal trackpad swipe
+      e.preventDefault();
+      const now = performance.now();
+      if (now < wheelLock || Math.abs(e.deltaY) < 8) return;
+      wheelLock = now + 380;
+      goReel(curReel + Math.sign(e.deltaY));
+    }, { passive: false });
+    addEventListener('keydown', (e) => {
+      if (!$('#scroll').classList.contains('on')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); goReel(curReel + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); goReel(curReel - 1); }
+    });
+  })();
   $('#closeScroll').addEventListener('click', () => show('dm'));
   $('#stopMusic').addEventListener('click', () => { stopMusic(); window.focus(); });
 
