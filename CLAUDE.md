@@ -269,3 +269,5 @@ Phones / tablets (the blocks at the end of template.html):
 - Phones: below Work (About and footer) is all native Safari scrolling (segOf returns null for any segment from About's top down on touch; tMove leaves it alone). Only About-top → Work upward stays controlled.
 - Pointer page: section 07 (Try it on your Mac) and the AimMac credit line removed here only (PhoneDraw source still has them).
 - Pointer point-and-click: only the hovered icon grows (CSS .icon.hover .tile scale 1.12, centre origin); no proximity swell or lean. Caption updated to match.
+- Desktop Work shows the ‹ › arrows too (the mouse-only hide rule is gone; RV wanted them).
+- `.nav-shade` is visibility: hidden when off (not just opacity 0): its backdrop blur was still drawn under the landing trail every frame (RV: "trail is laggy").

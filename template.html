@@ -69,8 +69,8 @@
 
   .nav { position: fixed; inset: 0 0 auto 0; z-index: 12; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 22px max(clamp(20px, 3vw, 38px), (100% - var(--max)) / 2); font-size: var(--fs-ui); letter-spacing: 0.01em; }   /* no difference blend (it re-blended the nav against everything moving under it, every frame); the phones never had it */
   .nav a, .nav span { color: #fff; text-decoration: none; }
-  .nav-shade { position: fixed; inset: 0 0 auto 0; height: 128px; z-index: 4; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, transparent 100%); opacity: 0; transition: opacity .35s ease; }
-  .nav-shade[data-on="true"] { opacity: 1; }
+  .nav-shade { position: fixed; inset: 0 0 auto 0; height: 128px; z-index: 4; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, transparent 100%); opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
+  .nav-shade[data-on="true"] { opacity: 1; visibility: visible; transition: opacity .35s ease, visibility 0s; }   /* hidden (not just faded) when off: its backdrop blur cost every frame under the landing trail (RV: "trail is laggy") */
   /* the band hugs the header on every screen (RV: "smaller, just the header's height", "more seamless"): solid behind the
      nav, then a long eased fade with a blur that melts away with it, so there's no edge. The element keeps its height
      (About's resting spot is measured from it); only the drawn band changes. */
@@ -158,7 +158,6 @@
   .cc-ink path { stroke: #0b0b0b; stroke-width: 110; stroke-linejoin: round; paint-order: stroke fill; }   /* the lit menu's dark cut edge */
   @media (hover: hover) and (pointer: fine) { html[data-card-cursor] .stage[data-home="true"] .card { cursor: none; } }
   @media (hover: hover) and (pointer: fine) { html[data-arrow-cursor] .stage[data-home="true"] { cursor: none; } }
-  @media (hover: hover) and (pointer: fine) { .work-ui .arrow { visibility: hidden; } }   /* the cursor says PREV / NEXT; touch keeps the buttons */
   .work-bg { position: absolute; inset: -60px; z-index: 0; will-change: opacity; }   /* its own layer: fading it never redraws the picture */
   /* the backdrop pictures arrive already blurred (softOf in app.jsx): NO filter here. A live blur on a full-screen layer
      froze iPhone Safari for 1–2s on every section change. Brightness is a plain tinted layer on top instead. */
