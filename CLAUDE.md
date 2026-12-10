@@ -264,3 +264,4 @@ Phones / tablets (the blocks at the end of template.html):
 - Phone swipe direction: decided at 8px with no wait; anything leaning sideways (|dx| ≥ |dy|) is sideways. The old 1.15 bias towards up/down let a diagonal thumb swipe on the Work carousel slip into a glide to the landing.
 - Header band: off over Work and the footer (it drew a dark strip on their coloured backgrounds); project pages' `.proj-shade` uses the same short blurred band as home.
 - Work caption: name leads (20–26px, -.015em), category below in sentence case, 14px, .55 opacity. Photography projects read "Shot by Vignesh".
+- Cursair is shown as "Pointer" (slug and /cursair/ stay). cursair/index.html and pad.html were edited here; `npm run cursair` re-copies from ../PhoneDraw and would undo the rename and demo fixes (point-mode icons follow without a transform transition, smaller window, trackpad cursor shows only while moving).

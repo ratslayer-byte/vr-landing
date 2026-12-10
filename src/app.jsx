@@ -563,11 +563,11 @@ const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({
 // projects that live in the code, not in Sanity: Cursair's page embeds its interactive story (cursair/, copied to
 // dist/cursair by build.js). On the public site the phone parts play as demos; on a Mac running PhoneDraw they pair for real.
 WORK.push({
-  src: cursairCover, title: "Cursair", slug: "cursair", layout: "case", client: "Cursair", heroName: "Cursair", sep: ".",   // heroName: how the title spells it; sep: what joins it to the headline
+  src: cursairCover, title: "Pointer", slug: "cursair", layout: "case", client: "Pointer", heroName: "Pointer", sep: ".",   // heroName: how the title spells it; sep: what joins it to the headline
   headline: "Point without touching.", year: "2026",
   roles: ["Product design", "UI/UX design", "Motion", "Engineering"], services: ["UI/UX design", "Motion", "Digital experiences"],
-  description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Cursair, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.",
-  meta: "Cursair — Product design", body: [], embed: "/cursair/index.html?embed",
+  description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Pointer, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.",
+  meta: "Pointer — Product design", body: [], embed: "/cursair/index.html?embed",
 });
 // Match the Mood: a campaign concept; its page embeds the live prototype (match-the-mood/, copied to dist by build.js)
 WORK.push({

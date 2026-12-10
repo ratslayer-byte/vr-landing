@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cursair: point without touching</title>
-<meta name="description" content="Cursair. Point without touching. Your iPhone as a pointer, a pen and a trackpad for the big screen. Scan a QR code, no app, nothing leaves your Wi-Fi.">
+<title>Pointer: point without touching</title>
+<meta name="description" content="Pointer. Point without touching. Your iPhone as a pointer, a pen and a trackpad for the big screen. Scan a QR code, no app, nothing leaves your Wi-Fi.">
 <script>(function () { // ?embed: shown inside the portfolio's project page; take its theme before the first paint
   if (!/[?&]embed\b/.test(location.search)) return;
   var d = document.documentElement; d.classList.add('embed');
@@ -87,6 +87,7 @@
   /* macOS pointer + menu bar for the desktop demos */
   .arrow { position: absolute; width: 17px; height: 24px; margin: -1px 0 0 -1px; pointer-events: none; z-index: 6; transition: transform .12s var(--out), opacity .3s;
     filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); }
+  #track .arrow { opacity: 0; } #track .arrow.on { opacity: 1; }   /* trackpad: hidden until a finger moves it */
   .arrow.press { transform: scale(.86); }
   .tapfx { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.9); pointer-events: none; z-index: 5;
     animation: tapfx .45s var(--out) forwards; }
@@ -125,7 +126,7 @@
   .file span:last-child { margin-left: auto; color: #8a8a8e; }
   .wbody img { display: block; width: 100%; border-radius: 6px; aspect-ratio: 16 / 10; object-fit: cover; background: var(--green); }
   .cap { color: #8a8a8e; margin-top: 7px; }
-  #desk .win { left: 50%; top: 74%; width: min(250px, 58%); }
+  #desk .win { left: 50%; top: 72%; width: min(220px, 48%); font-size: 12px; }   /* small and clear of the icons (RV) */
 
   /* music player for the trackpad demo */
   .player { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 74%); z-index: 2; background: #fbfbfa; color: #1d1d1f;
@@ -342,7 +343,7 @@
     .scancard .sc-head { grid-column: 2; font-size: 13px; } .scancard .sc-sub { grid-column: 2; font-size: 11px; } .scancard .tb-qr { grid-row: 1 / span 4; grid-column: 1; width: 92px; height: 92px; padding: 5px; margin: 0; }
     .scancard .tb-steps { grid-column: 2; margin: 4px 0 0; } .scancard .tb-st { grid-column: 2; justify-content: flex-start; margin-top: 2px; font-size: 11px; } .scancard .tb-off { grid-column: 1 / -1; }
     .aimgrid { grid-template-columns: 1fr; } .aimside { height: auto; min-height: 0; } .phonebox { flex: none; height: 200px; }
-    #desk .win { top: 70%; width: 66%; font-size: 11px; } #desk .wbody { padding: 8px; }
+    #desk .win { top: 75%; width: 52%; font-size: 10px; } #desk .wbar { height: 20px; } #desk .wbody { padding: 6px; }
       .tb-card .tb-head { grid-column: 2; margin: 0; } .tb-qr { grid-row: 1 / span 3; grid-column: 1; width: 96px; height: 96px; padding: 5px; margin: 0; }
     .tb-st { grid-column: 2; justify-content: flex-start; margin-top: 4px; } .tb-help { grid-column: 2; text-align: left; margin-top: 2px; }
     .controls { gap: 8px 6px; } .seg button { padding: 4px 8px; } .btn { padding: 5px 9px; }
@@ -372,7 +373,7 @@
 <main>
   <a class="back" href="/">↩ Open the canvas</a>
 
-  <h1>Cursair</h1>
+  <h1>Pointer</h1>
   <div class="date">27 November 2026</div>
 
   <p id="introPair">I wanted pairing to be as simple as scanning a QR code. Your iPhone opens a page in Safari and connects directly to your Mac over WiFi. No phone app. No account. Once you’re connected, the same phone controls every demo as you scroll.</p>
@@ -531,7 +532,7 @@
   <!-- 6 · private -->
   <h2><span class="num">06</span><span id="privTitle">On your WiFi</span></h2>
   <ul class="plain" id="privacy">
-    <li><strong>No outside servers.</strong> Cursair connects using local WiFi addresses, without STUN or TURN. It never sends your public IP to a third party.</li>
+    <li><strong>No outside servers.</strong> Pointer connects using local WiFi addresses, without STUN or TURN. It never sends your public IP to a third party.</li>
     <li><strong>A backup on your Mac.</strong> If the direct connection drops, drawing falls back to the server on your Mac.</li>
     <li><strong>HTTPS for motion.</strong> Safari on iPhone needs a secure page to access motion sensors. Your Mac creates a certificate for its WiFi address.</li>
     <li><strong>A room code inside the QR code.</strong> Your Mac never displays the room code as text.</li>
@@ -539,12 +540,12 @@
 
   <!-- 7 · try -->
   <h2><span class="num">07</span>Try it on your Mac</h2>
-  <p>Cursair runs on a small Node server and a few web pages. Start it on your Mac.</p>
+  <p>Pointer runs on a small Node server and a few web pages. Start it on your Mac.</p>
   <pre><code>cd PhoneDraw
 npm install
 npm start</code><button class="btn copy" data-copy>Copy</button></pre>
   <p>Open <code>localhost:4848</code> for the canvas or <code>localhost:4848/about</code> for the interactive story. Connect your iPhone to the same WiFi and scan the QR code.</p>
-  <p class="note2">Safari shows a warning the first time because your Mac signed its own certificate. For your own Cursair server, you only need to accept it once.</p>
+  <p class="note2">Safari shows a warning the first time because your Mac signed its own certificate. For your own Pointer server, you only need to accept it once.</p>
 
   <footer>The maths behind Steady Aim comes from Sky Shot, which adapts AimMac’s laser pointer model (MIT).</footer>
 </main>
@@ -977,6 +978,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
         const t = ic.querySelector('.tile'), b = ic.getBoundingClientRect();
         const cx = b.left + b.width / 2 - r.left, cy = b.top + 6 + t.offsetHeight / 2 - r.top;
         const d = Math.hypot(px - cx, py - cy), k = smooth(Math.max(0, 1 - d / reach));
+        t.style.transition = 'background .2s, box-shadow .2s'; // follows the cursor every frame: a restarting .22s ease on each move made the icons jump
         t.style.transform = k ? `translateY(${(-5 * k).toFixed(2)}px) scale(${(1 + 0.38 * k).toFixed(3)})` : '';
         const pk = smooth(Math.max(0, 1 - d / snap)) * 0.85;
         if (pk > pull) { pull = pk; tx = px + (cx - px) * pk; ty = py + (cy - py) * pk; }
@@ -989,7 +991,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       }
       return { x: tx / r.width, y: ty / r.height };
     }
-    function release() { icons.forEach((ic) => { ic.querySelector('.tile').style.transform = ''; }); setHover(null); }
+    function release() { icons.forEach((ic) => { const t = ic.querySelector('.tile'); t.style.transition = ''; t.style.transform = ''; }); setHover(null); }
     function move(x, y) { const m = magnet(clamp01(x), clamp01(y)); cur = m; place(); setHover(hitTest(screen, cur.x, cur.y)); }
     function click() {
       arrow.classList.add('press'); setTimeout(() => arrow.classList.remove('press'), 140);
@@ -1227,9 +1229,11 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     let cur = { x: 0.24, y: 0.3 }, hovered = null, user = false, busy = false, idx = 0, playing = false, prog = 0, lastT = 0;
     const place = () => { arrow.style.left = cur.x * 100 + '%'; arrow.style.top = cur.y * 100 + '%'; };
     const setHover = (el) => { if (el === hovered) return; if (hovered) hovered.classList.remove('hover'); hovered = el; if (el) el.classList.add('hover'); };
-    function nudge(dx, dy) { cur = { x: clamp01(cur.x + dx), y: clamp01(cur.y + dy) }; place(); setHover(hitTest(screen, cur.x, cur.y)); }
+    // like a real trackpad: the cursor shows only while a finger moves it, then fades (RV)
+    let hideT = 0; const wake = () => { arrow.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => arrow.classList.remove('on'), 1200); };
+    function nudge(dx, dy) { wake(); cur = { x: clamp01(cur.x + dx), y: clamp01(cur.y + dy) }; place(); setHover(hitTest(screen, cur.x, cur.y)); }
     function click() {
-      arrow.classList.add('press'); setTimeout(() => arrow.classList.remove('press'), 140); tapFx(screen, cur.x, cur.y);
+      wake(); arrow.classList.add('press'); setTimeout(() => arrow.classList.remove('press'), 140); tapFx(screen, cur.x, cur.y);
       const el = hitTest(screen, cur.x, cur.y); if (el) el.click();
     }
     const show = () => { song.textContent = SONGS[idx][0]; artist.textContent = SONGS[idx][1];
@@ -1273,7 +1277,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       const slide = async (ms, share) => {
         const start = { ...cur }, goal = { x: cur.x + (target.x - cur.x) * share, y: cur.y + (target.y - cur.y) * share }, t0 = performance.now();
         await new Promise((res) => { const f = (now) => { const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-          cur = { x: start.x + (goal.x - start.x) * e, y: start.y + (goal.y - start.y) * e }; place(); setHover(hitTest(screen, cur.x, cur.y));
+          cur = { x: start.x + (goal.x - start.x) * e, y: start.y + (goal.y - start.y) * e }; wake(); place(); setHover(hitTest(screen, cur.x, cur.y));
           if (t < 1 && !user) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
         await sleep(260);
       };
@@ -1412,7 +1416,7 @@ if (document.documentElement.classList.contains('embed')) (() => {
 <script type="module">
 async function main() {
   if (!location.protocol.startsWith('http')) return;
-  let info = null; // served by Cursair on this Mac: pair over the Wi-Fi through it
+  let info = null; // served by Pointer on this Mac: pair over the Wi-Fi through it
   try { const r = await fetch('/info', { cache: 'no-store' }); if (r.ok && /json/.test(r.headers.get('content-type') || '')) info = await r.json(); } catch {}
   const cloud = !info; // the public website: pair through the cloud instead
   if (cloud && matchMedia('(pointer: coarse)').matches) return; // on a phone there's no second phone to scan with: the demo stays
@@ -1437,7 +1441,7 @@ async function main() {
       + '<li><strong>Then direct.</strong> Once you’re paired, everything you draw goes straight between your iPhone and this page.</li>'
       + '<li><strong>HTTPS for motion.</strong> Safari on iPhone needs a secure page to access motion sensors. This site is already secure.</li>'
       + '<li><strong>A room code inside the QR code.</strong> The page never displays the room code as text, and it changes every time you load the page.</li>'
-      + '<li><strong>Fully local on your Mac.</strong> Run Cursair yourself and it connects using local WiFi addresses only, with no outside servers.</li>';
+      + '<li><strong>Fully local on your Mac.</strong> Run Pointer yourself and it connects using local WiFi addresses only, with no outside servers.</li>';
   }
   TB.enableLive(qrSrc);
   const idle = cloud ? 'no phone yet' : 'demo phone';
@@ -1536,7 +1540,7 @@ async function main() {
     ws.onclose = (e) => {
       ws = null;
       if (e.code === 4000) { gaveUp = true; unlinked(); TB.status('The canvas tab has the phone now', 'mid'); return; }
-      if (e.code >= 4001) { gaveUp = true; TB.status('Couldn’t join Cursair (' + (e.reason || e.code) + ')'); return; }
+      if (e.code >= 4001) { gaveUp = true; TB.status('Couldn’t join Pointer (' + (e.reason || e.code) + ')'); return; }
       if (!gaveUp) setTimeout(connectWs, 1000);
     };
   }
