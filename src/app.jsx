@@ -977,9 +977,6 @@ const routeUrl = (path) => {
 // back up to the landing on its own. So after every page change the wheel is ignored until the stream pauses
 // (a 220ms gap means the fingers are off and any new swipe is a real one), for at most 2s.
 // The first 0.7s is ignored outright: the page change itself can stall a frame long enough to look like a pause.
-// when the browser's toolbars last changed the visible screen (phones): the scroll settle leaves those moments alone
-let vpMoved = 0;
-if (typeof window !== "undefined" && window.visualViewport) visualViewport.addEventListener("resize", () => { vpMoved = performance.now(); });
 let inertiaUntil = 0, inertiaLast = 0, inertiaHard = 0;
 const swallowInertia = () => { const t = performance.now(); inertiaUntil = t + 2000; inertiaHard = t + 700; inertiaLast = t; };
 if (typeof window !== "undefined") addEventListener("wheel", (e) => {
@@ -1581,9 +1578,12 @@ function Footer({ toTop }) {
   // its text. The layout inside keeps its proportions to the footer's height. Desktop and tablets keep the full screen.
   const footH = PHONE ? Math.round(vpH() - 48) : null;
   const sh = footH || vp.h;   // the footer's own height
-  // word centred just above the middle; on phones centred on the screen itself (RV: "move VIGNESH to the middle of
-  // the page"), which is 24px above the footer's own middle since the footer is 48px shorter and ends at the bottom
-  const base = (PHONE ? (sh + 48) / 2 - 48 : sh * 0.48) + fs * 0.36;
+  // word centred just above the middle. Phones (RV: "move it above, to the centre"): the word and the disciplines
+  // under it are centred together on the screen as one block (the screen's middle is 24px above the footer's own,
+  // since the footer is 48px shorter and ends at the bottom)
+  const linksRef = useRef(null), [linksH, setLinksH] = useState(120);
+  useLayoutEffect(() => { const el = linksRef.current; if (!el) return; const ro = new ResizeObserver(() => setLinksH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect(); }, []);
+  const base = PHONE ? (sh + 48) / 2 - 48 - (fs * 0.72 + sh * 0.05 + linksH) / 2 + fs * 0.72 : sh * 0.48 + fs * 0.36;
   const wordW = lay.width * fs, capTop = base - fs * 0.72;
   const tagTop = Math.max(sh * 0.12, capTop - sh * 0.12);
   const linksTop = base + sh * 0.05;
@@ -1674,7 +1674,7 @@ function Footer({ toTop }) {
             onPointerDown={() => { downAt.current = performance.now(); heat(); }}
             onClick={keep}
             onContextMenu={(e) => e.preventDefault()} />
-          <motion.ul className="foot-links" aria-label="Disciplines" style={{ top: linksTop, left: Math.max(16, left), width: Math.min(vp.w - 32, wordW), ...linksIn }}>
+          <motion.ul ref={linksRef} className="foot-links" aria-label="Disciplines" style={{ top: linksTop, left: Math.max(16, left), width: Math.min(vp.w - 32, wordW), ...linksIn }}>
             <li>/ Art direction</li><li>/ Creative strategy</li><li>/ UI/UX design</li><li>/ Motion</li><li>/ Digital experiences</li>
           </motion.ul>
           <motion.div className="foot-bottom" style={bottomIn}>
@@ -2169,9 +2169,6 @@ function App() {
       // phones: only once a fling from About's reading stretch has come to rest between two stops (the finger already
       // lifted, no scroll for 160ms, so nothing native is moving). A few % off a stop is Safari's toolbar shifting the
       // page, not a half-way state: left alone (correcting it read as the page fixing itself)
-      // …and never just after the browser's bars moved: Chrome and Safari shift the page when their toolbars come and
-      // go, and "settling" that shift was a jump every time the bottom bar came up (RV, Chrome on iPhone)
-      if (TOUCH && performance.now() - vpMoved < 900) return;
       if (TOUCH) { if (touching) return; const g0 = geo(); if (!g0 || g0.stops.some((st) => Math.abs(scrollY - st) < vpH() * 0.06)) return; }
       if (touching || snapping || clickGlide.on || introRef.current || document.documentElement.classList.contains("menu-open")) return;
       const g = geo(); if (!g || !dir) return;

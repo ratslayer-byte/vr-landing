@@ -134,7 +134,7 @@
   @media (hover: hover) and (pointer: fine) { html[data-card-cursor] .stage[data-home="true"] .card { cursor: none; } }
   @media (hover: hover) and (pointer: fine) { html[data-arrow-cursor] .stage[data-home="true"] { cursor: none; } }
   @media (hover: hover) and (pointer: fine) { .work-ui .arrow { visibility: hidden; } }   /* the cursor says PREV / NEXT; touch keeps the buttons */
-  .work-bg { position: absolute; inset: -60px; z-index: 0; overflow: hidden; will-change: opacity; }   /* its own layer: fading it never redraws the picture */
+  .work-bg { position: absolute; inset: -60px; z-index: 0; will-change: opacity; }   /* its own layer: fading it never redraws the picture */
   /* the backdrop pictures arrive already blurred (softOf in app.jsx): NO filter here. A live blur on a full-screen layer
      froze iPhone Safari for 1–2s on every section change. Brightness is a plain tinted layer on top instead. */
   .work-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); }
