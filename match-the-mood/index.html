@@ -50,10 +50,28 @@
   .step b { font-weight: 500; font-size: clamp(19px, 1.7vw, 24px); letter-spacing: -.015em; line-height: 1.2; }
   .step span:last-child { grid-column: 2; font-size: 15px; margin-top: 6px; }
   .step:hover, .step.on { color: var(--fg); }
-  .hint { margin-top: 18px; font-size: 13px; color: var(--fg-55); }
+  .try-badge { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 25;
+    display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
+    background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
+    white-space: nowrap; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.16);
+    transition: opacity .25s var(--ease), transform .25s var(--ease); }
+  .try-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2bbf98; }
+  html.embed:not(.embed-full) .phone { cursor: pointer; transition: transform .24s var(--ease); }
+  @media (hover: hover) and (pointer: fine) { html.embed:not(.embed-full) .phone:hover { transform: scale(1.015); } }
+  html.embed:not(.embed-full) .phone:active { transform: scale(.985); }
+  html.embed-full, html.embed-full body { height: 100%; height: 100dvh; overflow: hidden; }
+  html.embed-full .brief, html.embed-full .steps-col, html.embed-full .try-badge { display: none; }
+  html.embed-full .study { grid-template-columns: 1fr; max-width: none; height: 100%; height: 100dvh; padding: 0; }
+  html.embed-full .stage { width: 100%; height: 100%; }
+  html.embed-full .phone { max-height: calc(100dvh - 48px); }
   @media (max-width: 760px) {
     .study { grid-template-columns: 1fr; }
-    .steps { order: -1; }
+    .steps-col { order: -1; }
+    html.embed-full .phone { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+    html.embed-full .phone::before { display: none; }
+    html.embed-full #story, html.embed-full #wrap { padding-top: max(48px, calc(env(safe-area-inset-top) + 18px)); padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+    html.embed-full .dm-head, html.embed-full .scroll-top { padding-top: max(48px, calc(env(safe-area-inset-top) + 18px)); }
+    html.embed-full .dm-foot { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
   }
 
   /* ---------- phone ---------- */
@@ -227,16 +245,16 @@
         <div class="wrap-foot"><span>(Sip selflessly)<br>mood.org.au · All profits help save young lives.</span><button id="again">Vote again</button></div>
       </section>
 
+      <span class="try-badge" aria-hidden="true">Try it live</span>
     </main>
   </div>
 
-  <div>
+  <div class="steps-col">
     <ol class="steps">
       <li><button class="step on" data-step="story"><span class="n">01</span><b>Vote on the story</b><span>Coffee or tea. One tap, one mood.</span></button></li>
       <li><button class="step" data-step="dm"><span class="n">02</span><b>Get a scroll in your DMs</b><span>Energizing playlists for coffee, soothing ones for tea.</span></button></li>
       <li><button class="step" data-step="wrap"><span class="n">03</span><b>See the weekly wrap</b><span>Your mood swings, in two numbers.</span></button></li>
     </ol>
-    <p class="hint">Try it. The phone is live, the playlists are real.</p>
   </div>
 
 </div>
@@ -268,14 +286,16 @@
       ${tea ? '<path d="M52 36v-8"/><rect x="48" y="20" width="8" height="8" rx="1"/>' : '<ellipse cx="40" cy="36" rx="18" ry="3"/>'}</svg>`;
 
   const STEP_OF = { story: 'story', dm: 'dm', scroll: 'dm', wrap: 'wrap' };
-  // music: Spotify's embed gives no play state, so a playlist counts as playing once it's been clicked into
-  // (focus moves into its frame). Stopping reloads the frame, which resets it to stopped.
-  function stopMusic(keep) {
-    document.querySelectorAll('.embed iframe[data-live]').forEach((f) => {
+  // music: Spotify's embed gives no play state (and mobile browsers often skip blur on cross-origin iframes),
+  // so stopping clears/reloads EVERY inactive Spotify iframe — guaranteeing music always stops on the final score (#wrap).
+  function stopMusic(keep, destroy = false) {
+    document.querySelectorAll('.embed iframe').forEach((f) => {
       if (f === keep) return;
-      f.removeAttribute('data-live'); f.src = f.src;
+      f.removeAttribute('data-live');
+      if (destroy) { f.src = 'about:blank'; f.remove(); }
+      else f.src = f.src;
     });
-    $('#stopMusic').classList.toggle('on', !!document.querySelector('.embed iframe[data-live]'));
+    $('#stopMusic').classList.toggle('on', !!(keep && keep.hasAttribute('data-live')));
   }
   addEventListener('blur', () => setTimeout(() => {
     const f = document.activeElement;
@@ -286,7 +306,7 @@
     }
   }));
   function show(id) {
-    if (id !== 'scroll') stopMusic();
+    if (id !== 'scroll') { stopMusic(null, true); $('#reels').innerHTML = ''; }
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
     document.querySelectorAll('.step').forEach((b) => b.classList.toggle('on', b.dataset.step === STEP_OF[id]));
   }
@@ -392,6 +412,21 @@ if (document.documentElement.classList.contains('embed')) (() => {
   }, { passive: false });
   const theme = () => { const t = P.documentElement.dataset.theme; if (t) document.documentElement.dataset.theme = t; };
   new parent.MutationObserver(theme).observe(P.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  // clicking the embedded phone naturally expands it into fullscreen; parent's × / Esc exits and stops music
+  const setFull = (on) => {
+    document.documentElement.classList.toggle('embed-full', on);
+    if (!on) { stopMusic(null, true); $('#reels').innerHTML = ''; }
+    parent.postMessage({ type: 'embed-full', on }, '*');
+  };
+  document.querySelector('.phone')?.addEventListener('click', () => {
+    if (!document.documentElement.classList.contains('embed-full')) setFull(true);
+  });
+  addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'embed-full' && !e.data.on) {
+      document.documentElement.classList.remove('embed-full');
+      stopMusic(null, true); $('#reels').innerHTML = '';
+    }
+  });
 })();
 </script>
 </body>

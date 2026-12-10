@@ -18,31 +18,37 @@ import G3 from "./glyphs3.json";
 import SIZES from "./photo-sizes.json";   // [width, height] of img/00–10.jpg, so photo tiles reserve their exact shape before loading
 import Lenis from "lenis";
 
-// touch screens: Safari grows and shrinks its toolbar as you scroll (and brings it back at the foot of the page),
-// firing a resize each time. Everything that re-measured on it (the Work row, the footer layout, the scroll-linked
-// animations) jumped mid-scroll. Registered before anything else, this swallows resizes that change only the height,
-// so the page keeps the layout it arrived with; turning the phone still changes the width and goes through, and so
-// do the app's own synthetic resizes (re-measuring after Read more).
+// touch screens: scroll lives inside #root (height: 100dvh, overflow-y: auto) while html/body stay locked, so
+// Chrome/Safari toolbars never collapse or expand mid-scroll. Desktop keeps window + Lenis untouched.
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 if (typeof window !== "undefined" && TOUCH) {
   let w = innerWidth;
   addEventListener("resize", (e) => { if (!e.isTrusted) return; if (innerWidth === w) e.stopImmediatePropagation(); else w = innerWidth; }, true);
 }
-// the screen height to lay stops out with. On phones, innerHeight grows and shrinks as Safari's toolbar slides in and
-// out, which moved every computed stop by ~40–80px: the page then "corrected" itself to the moved stop and the footer
-// could lift its letters (RV: "when the browser tab at the bottom comes in, frames jump"). The root's clientHeight
-// stays put while the toolbar moves (and is what the scroll-linked animations measure against), so stops never move.
-const vpH = () => (TOUCH ? document.documentElement.clientHeight : innerHeight);
+const rootEl = () => (typeof document !== "undefined" ? document.getElementById("root") : null);
+const scrollHost = () => (TOUCH ? rootEl() || window : window);
+const getY = () => (TOUCH ? (rootEl()?.scrollTop || 0) : window.scrollY);
+const setY = (y) => { if (TOUCH) { const r = rootEl(); if (r) r.scrollTop = y; } else window.scrollTo(0, y); };
+const maxScrollY = () => {
+  if (TOUCH) { const r = rootEl(); return r ? Math.max(0, r.scrollHeight - r.clientHeight) : 0; }
+  return Math.max(0, document.documentElement.scrollHeight - innerHeight);
+};
+const vpH = () => (TOUCH ? (rootEl()?.clientHeight || document.documentElement.clientHeight) : innerHeight);
 // scroll-linked progress stays 1:1 on touch too (no trailing spring behind the finger or Work's exit)
 function useTouchSoft(mv) { return mv; }
 
-// smooth scrolling for the whole page. Sideways swipes are left alone so the Work row keeps them.
-// Touch keeps native scrolling; reduced-motion users get plain scrolling (lenis respects the setting).
+// Apple Fluid Interfaces (WWDC 2018) helpers for touch scrolling:
+// exponential momentum projection (d = 0.998 = UIScrollView.DecelerationRate.normal) + progressive rubber-banding
+const appleProject = (vPxPerSec, d = 0.998) => (vPxPerSec / 1000) * d / (1 - d);
+const appleRubber = (over, dim, c = 0.55) => (over * dim * c) / (dim + c * Math.abs(over));
+// single interruptible animation handle for touch glides (both gesture springs and clicked nav trips)
+const touchAnim = { ctl: null };
+const stopTouchAnim = () => { if (touchAnim.ctl) { touchAnim.ctl.stop(); touchAnim.ctl = null; } };
+
+// smooth scrolling for desktop (wheel only). Touch uses #root + Apple spring physics (no Lenis).
 const wheelGate = { fn: null };   // App installs the one-stop-per-flick hold here (it needs the page geometry)
-// the footer registers lift() here: starts the letters rising and returns how long (ms) the page should wait before it
-// glides away, so going up leads with the letters, the mirror of coming down (page arrives, then letters fall)
 const footerCtl = { lift: null, up: false };   // up: the word is lifting (FallLetter eases each letter off its spot)
-const lenis = typeof window !== "undefined" ? new Lenis({
+const lenis = typeof window !== "undefined" && !TOUCH ? new Lenis({
   autoRaf: true, lerp: 0.09,
   virtualScroll: (data) => !(data.event.shiftKey || Math.abs(data.deltaX) > Math.abs(data.deltaY)) && (wheelGate.fn ? wheelGate.fn(data) : true),
 }) : null;
@@ -75,7 +81,22 @@ const clickGlide = { on: false };
 // phones used to snap natively (html.snap); that's gone (it re-snapped, a jump, whenever a toolbar moved the screen,
 // and its settle was rushed). The glides still clear the class in case an old page state carries it.
 const snapOff = () => { if (TOUCH) document.documentElement.classList.remove("snap"); };
+const touchScrollTo = (y, dur, ease) => {
+  stopTouchAnim();
+  const target = Math.max(0, Math.min(maxScrollY(), typeof y === "number" ? y : 0));
+  const from = getY();
+  if (Math.abs(target - from) < 1) { setY(target); clickGlide.on = false; return; }
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  clickGlide.on = true;
+  touchAnim.ctl = animate(from, target, {
+    duration: reduced ? 0.2 : dur,
+    ease: reduced ? [0.23, 1, 0.32, 1] : ease,
+    onUpdate: (v) => setY(v),
+    onComplete: () => { setY(target); touchAnim.ctl = null; clickGlide.on = false; },
+  });
+};
 const glideTo = (y) => {
+  if (TOUCH) return touchScrollTo(y, OPEN_S, openEase);
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
   clickGlide.on = true; snapOff();
   lenis.scrollTo(y, { duration: OPEN_S, easing: openEase, onComplete: () => { clickGlide.on = false; } });
@@ -87,12 +108,13 @@ const glideTo = (y) => {
 const NAV_BAND = 64;
 function aboutRest() {
   const ab = document.getElementById("about"); if (!ab) return null;
-  const a = ab.getBoundingClientRect().top + scrollY, c = (ab.querySelector(".about-inner") || ab).getBoundingClientRect();
-  const ft = document.getElementById("contact"), endA = (ft ? ft.getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight) - vpH();
+  const curY = getY();
+  const a = ab.getBoundingClientRect().top + curY, c = (ab.querySelector(".about-inner") || ab).getBoundingClientRect();
+  const ft = document.getElementById("contact"), endA = (ft ? ft.getBoundingClientRect().top + curY : maxScrollY() + vpH()) - vpH();
   // where the content sits at rest, not where its scroll-linked slide-in has it right now
   const inner = ab.querySelector(".about-inner"), m = inner && getComputedStyle(inner).transform;
   const slide = m && m !== "none" ? new DOMMatrixReadOnly(m).m42 : 0;
-  const cTop = c.top + scrollY - slide, free = vpH() - NAV_BAND - c.height;
+  const cTop = c.top + curY - slide, free = vpH() - NAV_BAND - c.height;
   // taller than the screen (phones): its top rests just below the nav's shade, so the ABOUT label shows and the shade
   // never lays a dark band across the portrait
   const shade = document.querySelector(".nav-shade")?.offsetHeight || NAV_BAND;
@@ -105,12 +127,14 @@ function aboutRest() {
 // (RV: the 1.8s S felt too slow from a click — its gentle start read as a pause). 1.3s, no slow start.
 const openS = bezier(0.22, 0.12, 0.12, 1), OPEN_CLICK_S = 1.3;
 const openWorkTo = (y) => {
+  if (TOUCH) return touchScrollTo(y, OPEN_CLICK_S, openS);
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
   clickGlide.on = true; snapOff();
   lenis.scrollTo(y, { duration: OPEN_CLICK_S, easing: openS, onComplete: () => { clickGlide.on = false; } });
 };
 // the nav links (WORK / ABOUT / CONTACT) and the footer's back-to-top ride the same 1.8s glide as the clicks
 const smoothTo = (target) => {
+  if (TOUCH) return touchScrollTo(target, GLIDE_S, glideEase);
   if (!lenis) return scrollTo({ top: typeof target === "number" ? target : 0, behavior: "smooth" });
   clickGlide.on = true; snapOff();
   lenis.scrollTo(target, { duration: GLIDE_S, easing: glideEase, onComplete: () => { clickGlide.on = false; } });
@@ -646,7 +670,7 @@ function useSoft(src, sat) {
 // the browser's idle time. iPhone Safari has no requestIdleCallback, and the old 300ms-timer stand-in decoded photos
 // in the middle of the first scroll — the stutter when starting on a phone
 let lastMove = 0;
-if (typeof window !== "undefined") ["scroll", "touchmove", "wheel"].forEach((t) => addEventListener(t, () => { lastMove = performance.now(); }, { passive: true }));
+if (typeof window !== "undefined") ["scroll", "touchmove", "wheel"].forEach((t) => document.addEventListener(t, () => { lastMove = performance.now(); }, { passive: true, capture: true }));
 function whenQuiet(f) {
   const ric = window.requestIdleCallback;
   const tryRun = () => { const wait = 250 - (performance.now() - lastMove); if (wait > 0) return setTimeout(tryRun, wait + 30); ric ? ric(f, { timeout: 2000 }) : setTimeout(f, 60); };
@@ -1099,7 +1123,7 @@ function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cl
       v.replaceWith(cv);
     });
     c.querySelectorAll("iframe").forEach((f) => { const d = document.createElement("div"); d.className = f.className; d.style.cssText = "width:100%;height:100%"; f.replaceWith(d); });
-    if (el.id === "root") Object.assign(c.style, { position: "absolute", left: "0", top: `${-scrollY}px`, width: `${root.clientWidth}px` });
+    if (el.id === "root") Object.assign(c.style, { position: "absolute", left: "0", top: `${-getY()}px`, width: `${root.clientWidth}px`, height: "auto", overflow: "visible" });
     veil.appendChild(c);
   });
   from?.removeAttribute("data-glide-from");
@@ -1187,7 +1211,7 @@ function Root() {
     addEventListener("popstate", pop); return () => removeEventListener("popstate", pop);
   }, []);
   const arriving = pendingTarget;   // read during render: the home page clears it in its own (earlier-running) effect
-  useLayoutEffect(() => { if (!arriving) { scrollTo(0, 0); lenis?.scrollTo(0, { immediate: true, force: true }); } }, [path]);
+  useLayoutEffect(() => { if (!arriving) { stopTouchAnim(); setY(0); lenis?.scrollTo(0, { immediate: true, force: true }); } }, [path]);
   const m = path.match(/^\/work\/([^/]+)\/?$/);
   const project = m && WORK.find((w) => w.slug === m[1]);
   return project ? <ProjectPage key={project.slug} p={project} /> : <App />;
@@ -1233,7 +1257,7 @@ function ProjectPage({ p }) {
   return (
     <main className="page proj" data-slug={p.slug}>
       <div className="proj-shade" aria-hidden="true" />
-      <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); }} />
+      <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(maxScrollY()); }} />
       <header className="proj-head">
         <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
         <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>{p.sep ?? ","}<br />{p.headline}</> : null}</motion.h1>
@@ -1381,21 +1405,44 @@ function EmbedStory({ src, title }) {
   const reduce = useReducedMotion();
   const [h, setH] = useState(480);
   const [loaded, setLoaded] = useState(false);
+  const [full, setFull] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
     const f = ref.current; let ro = null;
     const hook = () => {
       const b = f && f.contentDocument && f.contentDocument.body; if (!b) return;
-      const measure = () => { const nh = Math.ceil(b.getBoundingClientRect().height); if (nh > 40) { setH(nh); setLoaded(true); } };
+      const measure = () => {
+        if (f.contentDocument?.documentElement.classList.contains("embed-full")) return;
+        const nh = Math.ceil(b.getBoundingClientRect().height);
+        if (nh > 40) { setH(nh); setLoaded(true); }
+      };
       measure(); ro?.disconnect(); ro = new ResizeObserver(measure); ro.observe(b);
     };
     f.addEventListener("load", hook); hook();
     return () => { f.removeEventListener("load", hook); ro?.disconnect(); };
   }, []);
+  // allow embedded prototypes (e.g. Match the Mood) to expand smoothly into fullscreen and return cleanly
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e.source !== ref.current?.contentWindow || !e.data || e.data.type !== "embed-full") return;
+      setFull(!!e.data.on);
+    };
+    addEventListener("message", onMsg);
+    return () => removeEventListener("message", onMsg);
+  }, []);
+  useEffect(() => {
+    if (!full) return;
+    lenis?.stop(); document.documentElement.classList.add("embed-open");
+    const onKey = (e) => { if (e.key === "Escape") { setFull(false); ref.current?.contentWindow?.postMessage({ type: "embed-full", on: false }, "*"); } };
+    addEventListener("keydown", onKey);
+    return () => { lenis?.start(); document.documentElement.classList.remove("embed-open"); removeEventListener("keydown", onKey); };
+  }, [full]);
+  const exitFull = () => { setFull(false); ref.current?.contentWindow?.postMessage({ type: "embed-full", on: false }, "*"); };
   return (
-    <motion.section className="proj-embed" data-loaded={loaded} style={{ height: h }}
+    <motion.section className="proj-embed" data-loaded={loaded} data-full={full} style={{ height: full ? undefined : h }}
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: reduce ? 0.3 : 0.9, ease: EASE_OUT }}>
+      {full && <button className="embed-close" type="button" onClick={exitFull} aria-label="Exit fullscreen"><span /><span /></button>}
       <iframe ref={ref} src={src} aria-label={title} />
     </motion.section>
   );
@@ -1661,7 +1708,8 @@ function Footer({ toTop }) {
   const wordAt = useRef(0.6);   // share of the footer that must be in view before the word's spot shows (set below)
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    let run = null, to = 0, lastY = scrollY, dir = 1, raf = 0;
+    const host = scrollHost();
+    let run = null, to = 0, lastY = getY(), dir = 1, raf = 0;
     const go = (target, full) => {
       if (to === target) return;
       to = target; run?.stop(); footerCtl.up = target === 0;
@@ -1671,7 +1719,7 @@ function Footer({ toTop }) {
     };
     const tick = () => {
       raf = 0;
-      const y = scrollY, dy = y - lastY; lastY = y;
+      const y = getY(), dy = y - lastY; lastY = y;
       if (dy) dir = Math.sign(dy);   // sticky: a glide's still last frames don't count as "down"
       const ratio = (vpH() - el.getBoundingClientRect().top) / el.offsetHeight;
       if (ratio < 0.3 || (dir < 0 && ratio < 0.97)) go(0, FOOT_RUN);
@@ -1680,8 +1728,8 @@ function Footer({ toTop }) {
     // going up: the letters rise at the same pace they fell, and the page waits until they're half up
     footerCtl.lift = () => { const v = Math.min(f.get(), FOOT_SETTLED); dir = -1; go(0, FOOT_RUN); return 0; };   // no wait: the page sets off with the letters, at the same speed and for the same time as it came in (RV: "just mirror the way it came in")
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(tick); };
-    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll); tick();
-    return () => { footerCtl.lift = null; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); cancelAnimationFrame(raf); run?.stop(); };
+    host.addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll); tick();
+    return () => { footerCtl.lift = null; host.removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); cancelAnimationFrame(raf); run?.stop(); };
   }, [f]);
   const [vp, setVp] = useState(() => ({ w: innerWidth, h: vpH() }));
   useEffect(() => { const r = () => setVp({ w: innerWidth, h: vpH() }); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
@@ -1867,8 +1915,10 @@ function App() {
   });
   const topRef = useRef(pendingTarget == null);   // arriving back from a project mid-page: not "at the top", so the landing window can't reset the Work row
   const track = useRef(null);
+  const scrollerRef = useMemo(() => (TOUCH ? { current: rootEl() } : undefined), []);
+  const scrollContainer = scrollerRef ? { container: scrollerRef } : {};
 
-  const { scrollYProgress: prog } = useScroll({ target: track, offset: ["start start", "end end"] });
+  const { scrollYProgress: prog } = useScroll({ ...scrollContainer, target: track, offset: ["start start", "end end"] });
   const u = useTransform(prog, (v) => v * (TRACK_VH - 100));           // scroll distance in vh
   const p = useTransform(u, landP);   // landing → work
   const posTarget = useMotionValue(returnIndex ?? 0);                   // changed only by sideways input (or set to the project we came back from)
@@ -1996,17 +2046,21 @@ function App() {
   const inWorkNow = useRef(false); inWorkNow.current = inWork;
   useEffect(() => { setSection((s) => (s === "about" || s === "contact" ? s : inWork ? "work" : null)); }, [inWork]);
   useEffect(() => {
+    let raf = 0;
     const check = () => {
+      raf = 0;
       const a = document.getElementById("about"), f = document.getElementById("contact"); if (!a) return;
       // the shade under the nav only once About's text actually reaches the nav: at rest (all of it in view, just below
       // the nav) it stays off, so the ABOUT label isn't washed out by the fade
       const r = a.getBoundingClientRect(), c = (a.querySelector(".about-inner") || a).getBoundingClientRect();
       setShade(c.top < 76 && r.bottom > 64);
-      const mid = innerHeight * 0.5;
+      const mid = vpH() * 0.5;
       setSection(f && f.getBoundingClientRect().top < mid ? "contact" : r.top < mid ? "about" : inWorkNow.current ? "work" : null);
     };
-    check(); addEventListener("scroll", check, { passive: true }); addEventListener("resize", check);
-    return () => { removeEventListener("scroll", check); removeEventListener("resize", check); };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    const host = scrollHost();
+    check(); host.addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+    return () => { cancelAnimationFrame(raf); host.removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); };
   }, []);
   const [storyOpen, setStoryOpen] = useState(false);   // the rest of the story opens on Read more
   // desktop: the story is cut off level with the bottom of the portrait, Read more sitting right where the photo ends;
@@ -2037,7 +2091,7 @@ function App() {
     ro.observe(document.body);
     return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
-  const { scrollYProgress: aboutInRaw } = useScroll({ target: aboutInner, offset: ["start end", "start 0.35"] });
+  const { scrollYProgress: aboutInRaw } = useScroll({ ...scrollContainer, target: aboutInner, offset: ["start end", "start 0.35"] });
   const aboutIn = useTouchSoft(aboutInRaw);
   // About rises on the same smootherstep curve as Work dissolves, so the two read as one motion
   const ab = (v) => { const t = clamp01((v - 0.02) / 0.93); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -2050,7 +2104,7 @@ function App() {
   // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),
   // picking up right as the Work window closes and dissolves
   const split = useRef(null);
-  const { scrollYProgress: pInRaw } = useScroll({ target: split, offset: ["start end", "start 0.25"] });
+  const { scrollYProgress: pInRaw } = useScroll({ ...scrollContainer, target: split, offset: ["start end", "start 0.25"] });
   const pIn = useTouchSoft(pInRaw);
   // done like the landing window: an inner window scaled to the visible share, with the photo counter-scaled inside, so
   // it all runs on the GPU. (An animated clip-path re-drew the portrait, and with it the whole blurred About block,
@@ -2090,7 +2144,7 @@ function App() {
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) (scrollY <= trackY(el, LAND_VH) + 2 ? openWorkTo : glideTo)(trackY(el, vh)); };
+  const scrollToVh = (vh) => { const el = track.current; if (el) (getY() <= trackY(el, LAND_VH) + 2 ? openWorkTo : glideTo)(trackY(el, vh)); };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -2211,26 +2265,30 @@ function App() {
     addEventListener("keydown", key); return () => removeEventListener("keydown", key);
   }, [inWork]);
 
-  // Apple-style scroll (decided with RV: "natural, not forced anywhere"). Desktop uses Lenis wheel + soft settle.
-  // Touch uses a 2-phase cross-browser gesture controller (1:1 finger track on section transitions, zero competing
-  // native momentum, velocity-seeded ease-out on release, 100% interruptible) while keeping About reading & horizontal
-  // Work swipes native.
+  // Apple Fluid Interfaces scroll:
+  // - Desktop uses Lenis wheel + soft settle (unchanged).
+  // - Touch scrolls inside locked #root (100dvh, so Chrome/Safari toolbars never slide or jump):
+  //   1:1 direct manipulation on section transitions + progressive iOS rubber-banding at 1-stop boundaries,
+  //   exponential momentum projection (d = 0.998) on release to pick the stop, and a critically damped spring
+  //   (bounce: 0) seeded with the exact finger velocity — zero kick, zero pause, 100% interruptible.
+  //   About's reading area & horizontal Work swipes stay native.
   useEffect(() => {
-    let timer = 0, touching = false, lastY = scrollY, dir = 0, snapping = false;
+    const host = scrollHost();
+    let timer = 0, touching = false, lastY = getY(), dir = 0, snapping = false;
     let lastWheel = 0, origin = null, held = false, lastAbs = 0, peak = 0;
-    let touchGlide = 0, tg = null;
-    const stopTouchGlide = () => { if (touchGlide) { cancelAnimationFrame(touchGlide); touchGlide = 0; } snapping = false; };
+    let tg = null;
+    const stopTouchGlide = () => { stopTouchAnim(); snapping = false; };
     const geo = () => {
       const el = track.current; if (!el) return null;
       const vh = vpH(), range = el.offsetHeight - vh; if (range <= 0) return null;
+      const curY = getY();
       const yOf = (uu) => el.offsetTop + (uu / (TRACK_VH - 100)) * range;
       const a = aboutRest() ?? yOf(TRACK_VH - 100);   // About's resting point: all of it in view
       const ft = document.getElementById("contact");
-      // true reachable bottom scroll across all mobile browsers (never unreachable when toolbars expand/collapse)
-      const f = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-      const footTop = ft ? ft.getBoundingClientRect().top + scrollY : f;
+      const f = maxScrollY();
+      const footTop = ft ? ft.getBoundingClientRect().top + curY : f;
       const inner = document.querySelector("#about .about-inner");
-      const innerEnd = inner ? inner.offsetHeight + (inner.getBoundingClientRect().top + scrollY - (new DOMMatrixReadOnly(getComputedStyle(inner).transform === "none" ? undefined : getComputedStyle(inner).transform).m42)) : 0;
+      const innerEnd = inner ? inner.offsetHeight + (inner.getBoundingClientRect().top + curY - (new DOMMatrixReadOnly(getComputedStyle(inner).transform === "none" ? undefined : getComputedStyle(inner).transform).m42)) : 0;
       const endA = Math.min(f, footTop - vh), e0 = Math.min(endA, Math.max(a, innerEnd + 32 - vh)), e = e0 - a < 24 ? a : e0;
       const stops = [0, Math.min(f, yOf(LAND_VH)), Math.min(f, a)];
       if (e > stops[2] + 2) stops.push(Math.min(f, e));
@@ -2245,52 +2303,46 @@ function App() {
       }
       return null;
     };
-    // touch-only velocity-seeded rAF glide (never uses lenis.scrollTo or overflow:clip, works identically across
-    // iOS Safari, Chrome iOS, Android Chrome, and Firefox)
-    const runTouchGlide = (to, v0, seg, isSnapBack = false) => {
+    // Apple critically damped spring (ζ = 1.0, zero overshoot) seeded with exact finger velocity (px/s)
+    const runTouchSpring = (to, vPxPerSec = 0, isSnapBack = false) => {
       stopTouchGlide();
-      const from = scrollY, dist = to - from;
-      if (Math.abs(dist) < 1.5) { scrollTo(0, to); lastY = scrollY; lenis?.scrollTo(scrollY, { immediate: true, force: true }); return; }
+      const from = getY(), dist = to - from;
+      if (Math.abs(dist) < 1) { setY(to); lastY = to; return; }
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const absD = Math.abs(dist);
-      const moving = !reduced && v0 && Math.sign(v0) === Math.sign(dist) && Math.abs(v0) > 0.06;
-      let dur, ease;
-      if (reduced) {
-        dur = 0.22; ease = openEaseFrom(1.6);
-      } else if (isSnapBack) {
-        dur = Math.min(0.6, Math.max(0.25, absD / 850));
-        ease = openEaseFrom(1.8);
-      } else if (moving) {
-        dur = Math.min(1.15, Math.max(0.32, (2.6 * absD) / Math.abs(v0) / 1000));
-        const s0 = Math.min(3, Math.max(1.2, (Math.abs(v0) * dur * 1000) / absD));
-        ease = openEaseFrom(s0);
-      } else {
-        const segLen = seg ? Math.max(1, seg[1] - seg[0]) : vpH();
-        dur = Math.min(1.15, Math.max(0.24, 1.05 * Math.sqrt(Math.min(1, absD / segLen))));
-        ease = openEaseFrom(1.5);
-      }
-      const t0 = performance.now();
       snapping = true; snapOff();
-      const step = (now) => {
-        if (!snapping) return;
-        const t = Math.min(1, (now - t0) / (dur * 1000));
-        scrollTo(0, from + dist * ease(t));
-        if (t < 1) touchGlide = requestAnimationFrame(step);
-        else { touchGlide = 0; snapping = false; lastY = scrollY; lenis?.scrollTo(scrollY, { immediate: true, force: true }); }
-      };
-      touchGlide = requestAnimationFrame(step);
+      if (reduced) {
+        touchAnim.ctl = animate(from, to, {
+          duration: 0.22, ease: EASE_OUT,
+          onUpdate: (v) => setY(v),
+          onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; },
+        });
+        return;
+      }
+      // Forward section transition: response ~0.91s (stiffness 48, damping 13.86 -> ζ=1.0)
+      // Tiny nudge snap-back: crisp response ~0.55s (stiffness 130, damping 22.8 -> ζ=1.0)
+      const stiffness = isSnapBack ? 130 : 48;
+      const damping = isSnapBack ? 22.8 : 13.86;
+      const omega = Math.sqrt(stiffness);
+      // Cap initial velocity to ω * |dist| * 0.98 so a critically damped spring mathematically never overshoots
+      const sameDir = Math.sign(vPxPerSec) === Math.sign(dist);
+      const maxV = omega * Math.abs(dist) * 0.98;
+      const vel = sameDir ? Math.sign(vPxPerSec) * Math.min(Math.abs(vPxPerSec), maxV) : vPxPerSec * 0.35;
+      touchAnim.ctl = animate(from, to, {
+        type: "spring", stiffness, damping, mass: 1, velocity: vel,
+        restDelta: 0.5, restSpeed: 4,
+        onUpdate: (v) => setY(v),
+        onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; },
+      });
     };
     const settle = (to, v0, seg, fixed, ease) => {
-      if (TOUCH) return runTouchGlide(to, v0, seg, false);
-      const y = scrollY, dist = to - y; if (Math.abs(dist) < 2) return;
+      if (TOUCH) return runTouchSpring(to, (v0 || 0) * 1000, false);
+      const y = getY(), dist = to - y; if (Math.abs(dist) < 2) return;
       const moving = v0 && Math.sign(v0) === Math.sign(dist) && Math.abs(v0) > 0.08;
-      // already moving: a plain ease-out that starts at exactly that speed (1-(1-t)³ starts at 3× its average speed),
-      // so the page never slows and picks up again, and never drags; 0.6–1.4s. From rest (or turning back): the S.
       const dur = fixed || moving ? fixed || Math.min(1.4, Math.max(0.6, (3 * Math.abs(dist)) / Math.abs(v0) / 1000))
-        : Math.max(0.7, GLIDE_S * Math.sqrt(Math.min(1, Math.abs(dist) / (seg[1] - seg[0]))));   // a short way home is shorter
+        : Math.max(0.7, GLIDE_S * Math.sqrt(Math.min(1, Math.abs(dist) / (seg[1] - seg[0]))));
       const s0 = moving ? (v0 * dur * 1000) / dist : 0;
       snapping = true; snapOff();
-      const done = () => { snapping = false; lastY = scrollY; };
+      const done = () => { snapping = false; lastY = getY(); };
       if (lenis) lenis.scrollTo(to, { duration: dur, easing: moving ? openEaseFrom(s0) : ease || openEase, force: true, onComplete: done });
       else { scrollTo({ top: to, behavior: "smooth" }); setTimeout(done, dur * 1000); }
     };
@@ -2298,16 +2350,14 @@ function App() {
       if (!d.event.type.includes("wheel")) return true;
       const t = performance.now(), dy = d.deltaY, ad = Math.abs(dy);
       const swallow = () => { if (d.event.cancelable) d.event.preventDefault(); return false; };
-      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; peak = 0; }   // a new gesture
+      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; peak = 0; }
       lastWheel = t;
       if (held) {
-        if (ad > lastAbs * 1.15 + 1) { held = false; peak = ad; cancel(); origin = lenis.targetScroll; }   // a fresh push: it takes over
-        else { lastAbs = ad; return swallow(); }                                       // the flick's fading tail
+        if (ad > lastAbs * 1.15 + 1) { held = false; peak = ad; cancel(); origin = lenis.targetScroll; }
+        else { lastAbs = ad; return swallow(); }
       }
       const g = geo(); if (!g || introRef.current || !dy) return true;
       const from = lenis.targetScroll, to = from + dy;
-      // leaving the footer upward: as before, the letters lead (they rise first, the way they came down) and the page
-      // then glides back to About on the one 1.8s glide. The rest of that gesture is absorbed.
       if (dy < 0 && from >= g.f - 2 && !snapping) {
         const back = g.stops[g.stops.length - 2], wait = footerCtl.lift?.() || 0;
         held = true; lastAbs = ad; snapping = true;
@@ -2315,11 +2365,11 @@ function App() {
         return swallow();
       }
       for (const st of g.stops) {
-        if (Math.abs(origin - st) <= 2) continue;   // the stop this gesture set off from never holds it
+        if (Math.abs(origin - st) <= 2) continue;
         if ((from < st - 0.5 && to >= st) || (from > st + 0.5 && to <= st)) { held = true; lastAbs = ad; lenis.scrollTo(st); return swallow(); }
       }
       peak = Math.max(peak, ad);
-      if (!snapping && !clickGlide.on && peak > 6 && ad < peak * 0.5 && segOf(g, scrollY)) {
+      if (!snapping && !clickGlide.on && peak > 6 && ad < peak * 0.5 && segOf(g, getY())) {
         dir = Math.sign(dy); check();
         if (snapping) { held = true; lastAbs = ad; return swallow(); }
       }
@@ -2328,45 +2378,44 @@ function App() {
     const check = () => {
       if (touching || snapping || clickGlide.on || introRef.current || document.documentElement.classList.contains("menu-open")) return;
       const g = geo(); if (!g) return;
-      const y = scrollY, seg = segOf(g, y); if (!seg) return;
+      const y = getY(), seg = segOf(g, y); if (!seg) return;
       if (TOUCH) {
-        // after a native coast inside About lands inside a transition zone, settle smoothly via touchGlide using real scrollY
         const frac = (y - seg[0]) / Math.max(1, seg[1] - seg[0]);
         const to = dir > 0 ? (frac > 0.14 ? seg[1] : seg[0]) : dir < 0 ? (frac < 0.86 ? seg[0] : seg[1]) : (frac >= 0.5 ? seg[1] : seg[0]);
         if (y >= g.f - 6 && to < g.f - 6) footerCtl.lift?.();
-        runTouchGlide(to, 0, seg, (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]));
+        runTouchSpring(to, 0, (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]));
         return;
       }
       if (!dir) return;
-      const rest = lenis ? lenis.targetScroll : y;   // where the scroll is already heading
+      const rest = lenis ? lenis.targetScroll : y;
       const p = (rest - seg[0]) / (seg[1] - seg[0]);
       const t0 = trail[0], now = performance.now();
-      const v = t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;   // its speed right now, px/ms
+      const v = t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;
       settle(dir > 0 ? (p > 0.12 ? seg[1] : seg[0]) : (p < 0.88 ? seg[0] : seg[1]), v, seg);
     };
-    const trail = [];   // recent scroll positions, to read a swipe's speed on desktop
+    const trail = [];
     const onScroll = () => {
-      const y = scrollY, now = performance.now();
+      const y = getY(), now = performance.now();
       trail.push([now, y]); while (trail.length && now - trail[0][0] > 100) trail.shift();
       if (!snapping && Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY); lastY = y;
-      if (!touching && !snapping) { clearTimeout(timer); timer = setTimeout(check, TOUCH ? 150 : 180); }
+      if (!touching && !snapping) { clearTimeout(timer); timer = setTimeout(check, TOUCH ? 140 : 180); }
       if (!TOUCH && !snapping && !touching && lenis && now - lastWheel > 40 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
     const onScrollEnd = () => { if (TOUCH && !touching && !snapping && !tg) { clearTimeout(timer); check(); } };
     const cancel = () => {
       stopTouchGlide();
-      if (snapping || clickGlide.on) { snapping = false; clickGlide.on = false; lenis?.scrollTo(scrollY, { immediate: true, force: true }); }
+      if (snapping || clickGlide.on) { snapping = false; clickGlide.on = false; lenis?.scrollTo(getY(), { immediate: true, force: true }); }
     };
-    // 2-phase touch handler: 1:1 finger tracking on section transitions, native scroll inside About & horizontal Work swipes
+    // 2-phase Apple touch controller: 1:1 tracking + progressive rubber-banding -> momentum projection + critically damped spring
     const tStart = (e) => {
       if (!TOUCH) return;
       if (e.touches.length > 1) { tg = null; return; }   // multi-touch protection
       touching = true; clearTimeout(timer);
       stopTouchGlide();
-      if (clickGlide.on) { clickGlide.on = false; lenis?.scrollTo(scrollY, { immediate: true, force: true }); }
+      clickGlide.on = false;
       if (introRef.current || document.documentElement.classList.contains("menu-open") || document.documentElement.classList.contains("lb-open")) { tg = null; return; }
-      const t = e.touches[0];
-      tg = { id: t.identifier, x0: t.clientX, y0: t.clientY, lockY: t.clientY, startY: scrollY, axis: null, own: false, minY: 0, maxY: 0, seg: null, samples: [[performance.now(), scrollY]] };
+      const t = e.touches[0], curY = getY();
+      tg = { id: t.identifier, x0: t.clientX, y0: t.clientY, lockY: t.clientY, startY: curY, axis: null, own: false, minY: 0, maxY: 0, seg: null, samples: [[performance.now(), curY]] };
     };
     const tMove = (e) => {
       if (!TOUCH || !tg) return;
@@ -2375,10 +2424,10 @@ function App() {
       if (!t) return;
       const dx = t.clientX - tg.x0, dy = t.clientY - tg.y0;
       if (!tg.axis) {
-        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.hypot(dx, dy) < 4) return;
         // horizontal swipe (e.g. Work carousel): never hijack or trigger vertical settle
         if (Math.abs(dx) > Math.abs(dy) * 0.9) { tg.axis = "x"; return; }
-        tg.axis = "y"; tg.lockY = t.clientY; tg.startY = scrollY;
+        tg.axis = "y"; tg.lockY = t.clientY; tg.startY = getY();
         const g = geo(); if (!g) return;
         const y = tg.startY, wantDown = dy < 0, hasAboutRead = g.e > g.a + 2;
         const inAboutRead = hasAboutRead && (
@@ -2387,7 +2436,6 @@ function App() {
           (Math.abs(y - g.e) <= 6 && !wantDown)
         );
         if (inAboutRead) { tg.own = false; return; }
-        // section transition zone: clamp gesture to at most one stop in either direction (never skip Work!)
         const seg = segOf(g, y);
         if (seg) {
           tg.minY = seg[0]; tg.maxY = seg[1]; tg.seg = seg;
@@ -2400,58 +2448,57 @@ function App() {
           if (hasAboutRead && Math.abs(y - g.e) <= 6 && wantDown) tg.minY = g.e;
         }
         tg.own = true;
+        tg.f = g.f; tg.dim = vpH();
       }
       if (tg.axis !== "y" || !tg.own) return;
       if (e.cancelable) e.preventDefault();
-      const g = geo();
+      // zero DOM layout reads during 120Hz touchmove: cached bounds + progressive Apple rubber-band
       const raw = tg.startY - (t.clientY - tg.lockY);
-      // rubber-band damping past the 1-stop boundary so it feels physical, never a hard wall
       let nextY = raw;
-      if (raw < tg.minY) nextY = tg.minY - Math.min(48, (tg.minY - raw) * 0.18);
-      else if (raw > tg.maxY) nextY = tg.maxY + Math.min(48, (raw - tg.maxY) * 0.18);
-      nextY = Math.max(0, Math.min(g ? g.f : nextY, nextY));
-      scrollTo(0, nextY);
+      if (raw < tg.minY) nextY = tg.minY - appleRubber(tg.minY - raw, tg.dim, 0.55);
+      else if (raw > tg.maxY) nextY = tg.maxY + appleRubber(raw - tg.maxY, tg.dim, 0.55);
+      nextY = Math.max(0, Math.min(tg.f, nextY));
+      setY(nextY);
       const now = performance.now();
       tg.samples.push([now, nextY]);
       while (tg.samples.length > 2 && now - tg.samples[0][0] > 90) tg.samples.shift();
     };
     const tEnd = (e) => {
       if (!TOUCH) return;
-      if (e.touches && e.touches.length > 0) return;   // wait until all fingers lift
+      if (e.touches && e.touches.length > 0) return;
       touching = false; clearTimeout(timer);
       const cur = tg; tg = null;
       if (!cur || cur.axis === "x") return;
-      if (!cur.own) { timer = setTimeout(check, 150); return; }
+      if (!cur.own) { timer = setTimeout(check, 140); return; }
       const g = geo(); if (!g) return;
-      const y = scrollY, now = performance.now();
+      const y = getY(), now = performance.now();
       const lastS = cur.samples[cur.samples.length - 1], firstS = cur.samples[0];
-      // if finger paused >80ms before lifting, release velocity is 0 (no surprise fling)
-      const v = lastS && now - lastS[0] <= 80 && lastS[0] - firstS[0] > 6 ? (lastS[1] - firstS[1]) / (lastS[0] - firstS[0]) : 0;
+      // release velocity in px/s (0 if finger deliberately paused >120ms before lifting)
+      const vPxPerSec = lastS && now - lastS[0] <= 120 && lastS[0] - firstS[0] > 6
+        ? ((lastS[1] - firstS[1]) / (lastS[0] - firstS[0])) * 1000 : 0;
       const clamped = Math.max(cur.minY, Math.min(cur.maxY, y));
       const seg = cur.seg || segOf(g, clamped);
       if (!seg) {
-        // rubber-banded slightly past a boundary stop: snap cleanly onto it
         let near = cur.minY;
         for (const st of g.stops) if (Math.abs(y - st) < Math.abs(y - near)) near = st;
-        if (Math.abs(y - near) > 1.5) runTouchGlide(near, 0, null, true);
+        if (Math.abs(y - near) > 1) runTouchSpring(near, 0, true);
         return;
       }
+      // Apple WWDC 2018 momentum projection: project resting endpoint, snap to nearest stop in [A, B]
       const [A, B] = seg, moved = y - cur.startY;
-      const moveDir = Math.abs(v) > 0.1 ? Math.sign(v) : Math.sign(moved);
-      const frac = Math.abs(moved) / Math.max(1, B - A);
-      const flick = Math.abs(v) > 0.22;
-      let to;
-      if (moveDir > 0) to = frac > 0.14 || flick || (y - A) / (B - A) > 0.5 ? B : A;
-      else if (moveDir < 0) to = frac > 0.14 || flick || (B - y) / (B - A) > 0.5 ? A : B;
-      else to = Math.abs(y - A) <= Math.abs(y - B) ? A : B;
-      const isSnapBack = (to === A && moved > 0 && v >= 0) || (to === B && moved < 0 && v <= 0);
+      const projected = y + appleProject(vPxPerSec, 0.9985);
+      const mid = (A + B) / 2;
+      // Commit on projected endpoint past midpoint, or a deliberate >20% thumb drag in one direction without reversing
+      const deliberate = Math.abs(moved) > (B - A) * 0.2 && (vPxPerSec === 0 || Math.sign(vPxPerSec) === Math.sign(moved));
+      const to = deliberate ? (moved > 0 ? B : A) : (projected >= mid ? B : A);
+      const isSnapBack = (to === A && moved > 0 && vPxPerSec >= 0) || (to === B && moved < 0 && vPxPerSec <= 0);
       if (cur.startY >= g.f - 6 && to < g.f - 6) footerCtl.lift?.();
-      runTouchGlide(to, v, seg, isSnapBack);
+      runTouchSpring(to, vPxPerSec, isSnapBack);
     };
     let wTimer = 0;
     const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
-    addEventListener("scroll", onScroll, { passive: true });
-    addEventListener("scrollend", onScrollEnd, { passive: true });
+    host.addEventListener("scroll", onScroll, { passive: true });
+    host.addEventListener("scrollend", onScrollEnd, { passive: true });
     addEventListener("touchstart", tStart, { passive: true });
     addEventListener("touchmove", tMove, { passive: !TOUCH });
     addEventListener("touchend", tEnd, { passive: true });
@@ -2459,26 +2506,26 @@ function App() {
     addEventListener("wheel", wheel, { passive: true });
     return () => {
       wheelGate.fn = null; clearTimeout(timer); clearTimeout(wTimer); stopTouchGlide();
-      removeEventListener("scroll", onScroll); removeEventListener("scrollend", onScrollEnd);
+      host.removeEventListener("scroll", onScroll); host.removeEventListener("scrollend", onScrollEnd);
       removeEventListener("touchstart", tStart); removeEventListener("touchmove", tMove);
       removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd);
       removeEventListener("wheel", wheel);
     };
   }, []);
   const toY = (frac) => (e) => { e.preventDefault(); scrollToVh(frac ? LAND_VH : 0); };
-  const toContact = (e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); };
+  const toContact = (e) => { e.preventDefault(); smoothTo(maxScrollY()); };
   const toAbout = (e) => { e.preventDefault(); const y = aboutRest(); if (y != null) smoothTo(y); };
   const stop = (e) => e.preventDefault();
   // arriving back from a project page: jump straight to the section that was asked for
   useLayoutEffect(() => {   // before paint, so the page never shows its top first
     const t = pendingTarget; pendingTarget = null; if (!t) return;
     const at = () => { const el = track.current; return t === "work" ? trackY(el, LAND_VH)
-      : t === "about" ? aboutRest() : document.documentElement.scrollHeight; };
-    const land = () => { const y = at(); lenis?.resize(); scrollTo(0, y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
+      : t === "about" ? aboutRest() : maxScrollY(); };
+    const land = () => { const y = at(); lenis?.resize(); stopTouchAnim(); setY(y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
     land();
     // hold it there for a moment: a late layout change, the browser's scroll restoration or leftover smooth-scroll
     // momentum from the project page could otherwise drift it back up towards the landing
-    let n = 0; const keep = () => { if (Math.abs(scrollY - at()) > 2) land(); if (++n < 20) requestAnimationFrame(keep); };
+    let n = 0; const keep = () => { if (Math.abs(getY() - at()) > 2) land(); if (++n < 20) requestAnimationFrame(keep); };
     requestAnimationFrame(keep);
     {
       if (returnIndex != null) {   // the card the project page folds back into

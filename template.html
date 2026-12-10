@@ -405,6 +405,17 @@
   .proj-embed[data-loaded="false"] { background: var(--tile); border-radius: 10px; }
   .proj-embed iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; transition: opacity .35s var(--ease-out); }
   .proj-embed[data-loaded="true"] iframe { opacity: 1; }
+  .proj-embed[data-full="true"] { position: fixed; inset: 0; z-index: 40; margin: 0 !important; height: 100vh !important; height: 100dvh !important; background: var(--bg);
+    animation: embed-in .32s var(--ease-out); }
+  @keyframes embed-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+  .embed-close { position: fixed; top: max(16px, env(safe-area-inset-top)); right: max(16px, clamp(16px, 2.6vw, 32px)); z-index: 41; width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    padding: 0; cursor: pointer; transition: transform .16s var(--ease-out); }
+  .embed-close:active { transform: scale(.95); }
+  .embed-close span { position: absolute; left: 11px; right: 11px; top: 18px; height: 1.6px; background: var(--fg); }
+  .embed-close span:first-child { transform: rotate(45deg); } .embed-close span:last-child { transform: rotate(-45deg); }
+  html.embed-open { overflow: hidden; }
+  html.embed-open #root { overflow: hidden; }
   /* case-study page blocks from Sanity: Full bleed = the page width, Wide = a little in, Inset = the reading column */
   .proj-body { display: flex; flex-direction: column; gap: clamp(40px, 8vh, 96px); margin: 0 0 14vh; }
   .pb { margin: 0; }
@@ -538,16 +549,18 @@
     /* a project can keep its cover's own shape on phones (mobileRatio) instead of the 4:5 crop */
     .proj-hero.has-mobile { aspect-ratio: var(--m-ratio, 1); }
   }
-  /* touch screens: the landing stage keeps one height, the screen as it is on arrival (toolbar showing). 100dvh changed
-     size the moment Safari's toolbar shrank on the first scroll, re-centring the whole landing mid-swipe: the jolt when
-     starting on a phone. The Work backdrop reaches down under the space the toolbar frees, so no band shows there */
+  /* touch screens: lock scroll inside #root (100dvh) so window never scrolls and Chrome/Safari toolbars never slide in or out */
   @media (pointer: coarse) {
-    .track { height: calc(var(--track-vh, 300) * 1svh) !important; }
-    .about { margin-top: calc(var(--about-pull, 85) * -1svh) !important; }
-    .stage { height: 100svh; overflow: clip visible; }
-    .foot-stage { height: 100svh; }
-    .nav { mix-blend-mode: normal; }   /* the difference blend made Safari re-blend the nav against everything moving underneath */   /* same for the footer: 100dvh resized it when Safari re-showed its toolbar at the page foot, jolting the final state */
-    .work-bg { bottom: calc(-60px - (100lvh - 100svh)); }
+    html, body { height: 100%; height: 100dvh; overflow: hidden; }
+    #root { position: relative; height: 100%; height: 100dvh; overflow-y: auto; overflow-x: clip; overscroll-behavior: none; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #root::-webkit-scrollbar { display: none; }
+    html[data-intro] #root, html.menu-open #root, html.lb-open #root { overflow: hidden; touch-action: none; }
+    .track { height: calc(var(--track-vh, 300) * 1dvh) !important; }
+    .about { margin-top: calc(var(--about-pull, 85) * -1dvh) !important; }
+    .stage { height: 100dvh; overflow: clip visible; }
+    .foot-stage { height: 100dvh; }
+    .nav { mix-blend-mode: normal; }
+    .work-bg { bottom: -60px; }
   }
   /* the intro (app.jsx, INTRO_S): the corners wait while the name loads, then fade up with the reveal; no scrolling till it's done */
   html[data-intro] { overflow: hidden; }
