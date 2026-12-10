@@ -67,9 +67,7 @@ const bezier = (x1, y1, x2, y2) => {
     return c(y1, y2, t);
   };
 };
-const EASE_OUT = [0.23, 1, 0.32, 1];
-const EASE_IO = [0.65, 0, 0.35, 1];
-const pageS = bezier(...EASE_IO);
+const pageS = bezier(0.65, 0, 0.35, 1);
 const LEAD = 0.18;   // share of steady motion mixed in: starts at ~0.2x the average speed, no dead pause
 const GLIDE_S = 1.8, OPEN_S = GLIDE_S;
 const openEase = (t) => (1 - LEAD) * pageS(t) + LEAD * t, glideEase = openEase;
@@ -92,7 +90,7 @@ const touchScrollTo = (y, dur, ease) => {
   clickGlide.on = true;
   touchAnim.ctl = animate(from, target, {
     duration: reduced ? 0.2 : dur,
-    ease: reduced ? EASE_OUT : ease,
+    ease: reduced ? [0.23, 1, 0.32, 1] : ease,
     onUpdate: (v) => setY(v),
     onComplete: () => { setY(target); touchAnim.ctl = null; clickGlide.on = false; },
   });
@@ -149,7 +147,9 @@ function useBus(fn, deps) {
   useEffect(() => { listeners.add(fn); return () => listeners.delete(fn); }, deps);
 }
 
-/* ---------- UI helpers ---------- */
+/* ---------- shared easings & UI helpers ---------- */
+const EASE_OUT = [0.23, 1, 0.32, 1];
+const EASE_IO = [0.65, 0, 0.35, 1];
 // pause background intervals when the tab is hidden so timers never queue up
 function useVisibleInterval(fn, ms) {
   const cb = useRef(fn); cb.current = fn;
@@ -245,7 +245,7 @@ const HERO_ZOOM = 1.15;  // photo starts at 115% inside the frame
 // in together: the lines part and grow, the window opens between them, the corners and tagline fade up
 const INTRO_S = 0.62;              // the name's size while loading, as a share of its resting size
 const INTRO_REVEAL_S = 2;
-const INTRO_EASE = EASE_OUT;   // leaves immediately and slows smoothly into place
+const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
 let introPlayed = false;
 function HeroFrame({ scale, opacity, win, frozen, onShow }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. Pauses when the tab is hidden.
@@ -322,7 +322,7 @@ function Trail({ images }) {
             style={{ left: it.x, top: it.y, width: it.w, height: it.h, marginLeft: -it.w / 2, marginTop: -it.h / 2 }}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, x: it.fx, y: it.fy }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, transition: { duration: 0.4, ease: EASE_OUT } }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] } }}
             transition={{ type: "spring", stiffness: 260, damping: 24, mass: 0.6 }}
           />
         ))}
@@ -1655,23 +1655,25 @@ function footMorphs() {
 const LBOX = { w: 1.2, h: 1.4, bl: 1.1 };
 function FallLetter({ l, i, f, x, base, fs, vh, m, reduce }) {
   const el = useRef(null), path = useRef(null);
-  const leg = useRef({ up: false, t0: 0, e0: 0, e: 0, tf: "", op: "" });
+  const leg = useRef({ up: false, t0: 0, e0: 0, e: 0 });
   // scroll-linked fall: drops from above the frame, swinging in and settling upright in its place in the word
   useEffect(() => {
     const blPx = LBOX.bl * fs, mid = fs * 0.36, half = (LBOX.w * fs) / 2;
-    const g = leg.current; g.tf = ""; g.op = "";
+    const g = leg.current;
     const set = () => {
       const v = f.get();
       if (reduce) {
         if (el.current) {
-          const tf = `translate(${x.toFixed(2)} ${base.toFixed(2)}) translate(${-half} ${-blPx})`;
-          const op = clamp01(v / FOOT_SETTLED).toFixed(3);
-          if (tf !== g.tf) { g.tf = tf; el.current.setAttribute("transform", tf); }
-          if (op !== g.op) { g.op = op; el.current.setAttribute("opacity", op); }
+          el.current.setAttribute("transform", `translate(${x.toFixed(2)} ${base.toFixed(2)}) translate(${-half} ${-blPx})`);
+          el.current.setAttribute("opacity", clamp01(v / FOOT_SETTLED).toFixed(3));
         }
         return;
       }
       const t = segF(v, l.d, l.d + FOOT_FALL);
+      // the same speed both ways (RV: "the footer words are not going back up at the same speed they dropped"): falling,
+      // a letter arrives fast and eases into its spot; lifting, it leaves its spot just as fast and eases out of view.
+      // (Playing the fall backwards made it crawl off its spot while the page was already pulling it down.) Each leg
+      // starts from wherever the letter is, so turning round mid-way never jumps.
       const up = footerCtl.up;
       if (up !== g.up) { g.up = up; g.t0 = t; g.e0 = g.e; }
       let e;
@@ -1680,19 +1682,17 @@ function FallLetter({ l, i, f, x, base, fs, vh, m, reduce }) {
       g.e = e;
       let y = lerp(-fs * 0.3 - vh * 0.1, base, e);
       if (base - y < 0.5) y = base;
-      const r = up || g.e0 > 0 ? lerp(l.r, 0, e) : lerp(l.r, 0, easeOut(clamp01(t / 0.85)));
+      const r = up || g.e0 > 0 ? lerp(l.r, 0, e) : lerp(l.r, 0, easeOut(clamp01(t / 0.85)));   // upright as it lands
+      // plastic: a gentle squeeze that builds over the last stretch of the fall and releases after
       const p = segF(v, l.d + FOOT_FALL * 0.8, l.d + FOOT_FALL + FOOT_SQUASH);
-      const k = !up && p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;
+      const k = !up && p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;   // the squeeze is the landing only
+      // the same placement the old span had (its box's top-left at the origin, turning about (half, baseline)),
+      // written as an SVG transform: the letter is now a hole in the wash's mask (see Footer)
       let tf = `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
       if (Math.abs(r) > 0.02) tf += ` translate(0 ${-mid}) rotate(${r.toFixed(3)}) translate(0 ${mid})`;
       if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)} ${(1 - 0.07 * k).toFixed(4)})`;
       tf += ` translate(${-half} ${-blPx})`;
-      // skip redundant DOM writes once a letter has landed or hasn't started: avoids dirtying the full-screen SVG mask every frame
-      if (el.current && tf !== g.tf) {
-        g.tf = tf;
-        if (g.op) { g.op = ""; el.current.removeAttribute("opacity"); }
-        el.current.setAttribute("transform", tf);
-      }
+      if (el.current) { el.current.removeAttribute("opacity"); el.current.setAttribute("transform", tf); }
     };
     set();
     return f.on("change", set);
@@ -1980,7 +1980,7 @@ function App() {
     // scrolling back up after opening from the morph: let the morph go, easing the window onto the normal landing path,
     // so it closes straight to the landing state. It used to shrink to the morph's slit and then reopen at the top.
     if (fm.get() === 1 && !top && v < lastP.current - 0.001) {
-      animate(fm, 0, { duration: 0.6, ease: EASE_IO }); animate(k, 1, { duration: 0.6, ease: EASE_IO });
+      animate(fm, 0, { duration: 0.6, ease: [0.4, 0, 0.2, 1] }); animate(k, 1, { duration: 0.6, ease: [0.4, 0, 0.2, 1] });
       setFromMorph(false);
     }
     lastP.current = v;
@@ -1995,7 +1995,7 @@ function App() {
   const morphOn = (active || holding) && atTop;
   useEffect(() => {
     if (fromMorph) return;   // the name stays as it was while it scrolls away; the window opens on its own (below)
-    const c = animate(k, morphOn ? 0 : 1, { duration: morphOn ? 0.5 : 0.38, ease: EASE_IO }); return () => c.stop();
+    const c = animate(k, morphOn ? 0 : 1, { duration: morphOn ? 0.5 : 0.38, ease: [0.65, 0, 0.35, 1] }); return () => c.stop();
   }, [morphOn, fromMorph]);
   // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail (mouse / pen only: on
   // phones and tablets the name stays as it is, no paper morph)
@@ -2606,7 +2606,7 @@ function App() {
         <div className="stage" onClick={backHome} data-home={inWork}>
           <motion.div className="work-bg" style={{ opacity: bgOp }} aria-hidden="true">
             <AnimatePresence initial={false}>
-              <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: EASE_IO }}><WorkBgImg src={w.src} /></motion.div>
+              <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: [0.42, 0, 0.58, 1] }}><WorkBgImg src={w.src} /></motion.div>
             </AnimatePresence>
           </motion.div>
 
