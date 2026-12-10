@@ -38,7 +38,7 @@
   .brief h3 { font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); margin-bottom: 12px; }
   .brief p { max-width: 33em; font-size: 16px; line-height: 1.6; }
   @media (max-width: 760px) { .brief { grid-template-columns: 1fr; gap: 28px; } }
-  .stage { display: grid; place-items: center; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .steps { list-style: none; display: flex; flex-direction: column; gap: 4px; }
   .step {
     display: grid; grid-template-columns: 28px 1fr; gap: 0 14px; width: 100%;
@@ -50,27 +50,28 @@
   .step b { font-weight: 500; font-size: clamp(19px, 1.7vw, 24px); letter-spacing: -.015em; line-height: 1.2; }
   .step span:last-child { grid-column: 2; font-size: 15px; margin-top: 6px; }
   .step:hover, .step.on { color: var(--fg); }
-  .try-badge { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 25;
-    display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
-    background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
-    white-space: nowrap; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.16);
-    transition: opacity .25s var(--ease), transform .25s var(--ease); }
-  .try-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2bbf98; }
-  html.embed:not(.embed-full) .phone { cursor: pointer; transition: transform .24s var(--ease); }
+  /* quiet label-tier prompt right underneath the phone, matching the site's 12px/.08em uppercase labels */
+  .try-live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 2px; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--fg-55); transition: color .2s ease, transform .16s cubic-bezier(.23,1,.32,1); }
+  .try-live i { width: 6px; height: 6px; border-radius: 50%; background: #2bbf98; flex: none; }
+  @media (hover: hover) and (pointer: fine) { .try-live:hover { color: var(--fg); } }
+  .try-live:active { transform: scale(.97); }
+  html:not(.embed) .try-live { display: none; }
+  html.embed:not(.embed-full) .phone { cursor: pointer; transition: transform .24s cubic-bezier(.23,1,.32,1); }
   @media (hover: hover) and (pointer: fine) { html.embed:not(.embed-full) .phone:hover { transform: scale(1.015); } }
   html.embed:not(.embed-full) .phone:active { transform: scale(.985); }
-  html.embed-full, html.embed-full body { height: 100%; height: 100dvh; overflow: hidden; }
-  html.embed-full .brief, html.embed-full .steps-col, html.embed-full .try-badge { display: none; }
+  html.embed-full, html.embed-full body { height: 100%; height: 100dvh; overflow: hidden; background: transparent; }
+  html.embed-full .brief, html.embed-full .steps-col, html.embed-full .try-live { display: none; }
   html.embed-full .study { grid-template-columns: 1fr; max-width: none; height: 100%; height: 100dvh; padding: 0; }
-  html.embed-full .stage { width: 100%; height: 100%; }
-  html.embed-full .phone { max-height: calc(100dvh - 48px); }
+  html.embed-full .stage { width: 100%; height: 100%; justify-content: center; gap: 0; }
+  html.embed-full .phone { max-height: calc(100dvh - 48px); will-change: transform; }
   @media (max-width: 760px) {
     .study { grid-template-columns: 1fr; }
     .steps-col { order: -1; }
     html.embed-full .phone { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
     html.embed-full .phone::before { display: none; }
-    html.embed-full #story, html.embed-full #wrap { padding-top: max(48px, calc(env(safe-area-inset-top) + 18px)); padding-bottom: max(22px, env(safe-area-inset-bottom)); }
-    html.embed-full .dm-head, html.embed-full .scroll-top { padding-top: max(48px, calc(env(safe-area-inset-top) + 18px)); }
+    html.embed-full #story, html.embed-full #wrap { padding-top: max(56px, calc(env(safe-area-inset-top) + 20px)); padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+    html.embed-full .dm-head, html.embed-full .scroll-top { padding-top: max(56px, calc(env(safe-area-inset-top) + 20px)); }
     html.embed-full .dm-foot { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
   }
 
@@ -245,8 +246,8 @@
         <div class="wrap-foot"><span>(Sip selflessly)<br>mood.org.au · All profits help save young lives.</span><button id="again">Vote again</button></div>
       </section>
 
-      <span class="try-badge" aria-hidden="true">Try it live</span>
     </main>
+    <button class="try-live" type="button"><i aria-hidden="true"></i>Try it live</button>
   </div>
 
   <div class="steps-col">
@@ -412,20 +413,60 @@ if (document.documentElement.classList.contains('embed')) (() => {
   }, { passive: false });
   const theme = () => { const t = P.documentElement.dataset.theme; if (t) document.documentElement.dataset.theme = t; };
   new parent.MutationObserver(theme).observe(P.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  // clicking the embedded phone naturally expands it into fullscreen; parent's × / Esc exits and stops music
-  const setFull = (on) => {
-    document.documentElement.classList.toggle('embed-full', on);
-    if (!on) { stopMusic(null, true); $('#reels').innerHTML = ''; }
-    parent.postMessage({ type: 'embed-full', on }, '*');
+  // symmetric site-style FLIP glide into fullscreen and mirror reverse out (matching glide()/viewMorph() cubic-bezier .65,0,.35,1)
+  const phone = document.querySelector('.phone');
+  const EASE_SITE = 'cubic-bezier(.65, 0, .35, 1)';
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let savedRect = null, busy = false, curAnim = null;
+  const flipTf = (from, to) => {
+    const dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+    const dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+    const sx = from.width / Math.max(1, to.width), sy = from.height / Math.max(1, to.height);
+    return `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
   };
-  document.querySelector('.phone')?.addEventListener('click', () => {
-    if (!document.documentElement.classList.contains('embed-full')) setFull(true);
-  });
-  addEventListener('message', (e) => {
-    if (e.data && e.data.type === 'embed-full' && !e.data.on) {
+  const openFull = () => {
+    if (!phone || busy || document.documentElement.classList.contains('embed-full')) return;
+    busy = true; curAnim?.cancel();
+    const pr = phone.getBoundingClientRect(), fr = frameElement?.getBoundingClientRect() || { left: 0, top: 0 };
+    savedRect = { left: fr.left + pr.left, top: fr.top + pr.top, width: pr.width, height: pr.height };
+    document.documentElement.classList.add('embed-full');
+    parent.postMessage({ type: 'embed-full', phase: 'open' }, '*');
+    if (reduced()) { busy = false; return; }
+    phone.style.visibility = 'hidden';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const r1 = phone.getBoundingClientRect();
+      const endR = getComputedStyle(phone).borderRadius;
+      phone.style.visibility = '';
+      curAnim = phone.animate(
+        [{ transform: flipTf(savedRect, r1), borderRadius: '52px' }, { transform: 'translate3d(0,0,0) scale(1)', borderRadius: endR }],
+        { duration: 560, easing: EASE_SITE }
+      );
+      curAnim.onfinish = curAnim.oncancel = () => { curAnim = null; busy = false; };
+    }));
+  };
+  const closeFull = () => {
+    if (!phone || !document.documentElement.classList.contains('embed-full')) return;
+    stopMusic(null, true); $('#reels').innerHTML = '';
+    curAnim?.cancel();
+    const finish = () => {
+      curAnim?.cancel(); curAnim = null; busy = false;
       document.documentElement.classList.remove('embed-full');
-      stopMusic(null, true); $('#reels').innerHTML = '';
-    }
+      parent.postMessage({ type: 'embed-full', phase: 'closed' }, '*');
+    };
+    if (reduced() || !savedRect) return finish();
+    busy = true;
+    const r1 = phone.getBoundingClientRect();
+    const startR = getComputedStyle(phone).borderRadius;
+    curAnim = phone.animate(
+      [{ transform: 'translate3d(0,0,0) scale(1)', borderRadius: startR }, { transform: flipTf(savedRect, r1), borderRadius: '52px' }],
+      { duration: 480, easing: EASE_SITE, fill: 'forwards' }
+    );
+    curAnim.onfinish = finish;
+  };
+  phone?.addEventListener('click', openFull);
+  document.querySelector('.try-live')?.addEventListener('click', openFull);
+  addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'embed-full' && e.data.phase === 'close') closeFull();
   });
 })();
 </script>

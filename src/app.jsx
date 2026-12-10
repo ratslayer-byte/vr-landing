@@ -1405,8 +1405,10 @@ function EmbedStory({ src, title }) {
   const reduce = useReducedMotion();
   const [h, setH] = useState(480);
   const [loaded, setLoaded] = useState(false);
-  const [full, setFull] = useState(false);
+  const [phase, setPhase] = useState("idle");   // "idle" | "open" | "closing"
   const ref = useRef(null);
+  const closeTimer = useRef(0);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
   useEffect(() => {
     const f = ref.current; let ro = null;
     const hook = () => {
@@ -1421,29 +1423,47 @@ function EmbedStory({ src, title }) {
     f.addEventListener("load", hook); hook();
     return () => { f.removeEventListener("load", hook); ro?.disconnect(); };
   }, []);
-  // allow embedded prototypes (e.g. Match the Mood) to expand smoothly into fullscreen and return cleanly
+  const requestClose = () => {
+    setPhase((cur) => {
+      if (cur !== "open") return cur;
+      ref.current?.contentWindow?.postMessage({ type: "embed-full", phase: "close" }, "*");
+      clearTimeout(closeTimer.current);
+      // safety fallback if child never replies
+      closeTimer.current = setTimeout(() => setPhase("idle"), 620);
+      return "closing";
+    });
+  };
   useEffect(() => {
     const onMsg = (e) => {
       if (e.source !== ref.current?.contentWindow || !e.data || e.data.type !== "embed-full") return;
-      setFull(!!e.data.on);
+      if (e.data.phase === "open") { clearTimeout(closeTimer.current); flushSync(() => setPhase("open")); }
+      else if (e.data.phase === "closed") { clearTimeout(closeTimer.current); flushSync(() => setPhase("idle")); }
     };
     addEventListener("message", onMsg);
     return () => removeEventListener("message", onMsg);
   }, []);
+  const active = phase !== "idle";
   useEffect(() => {
-    if (!full) return;
+    if (!active) return;
     lenis?.stop(); document.documentElement.classList.add("embed-open");
-    const onKey = (e) => { if (e.key === "Escape") { setFull(false); ref.current?.contentWindow?.postMessage({ type: "embed-full", on: false }, "*"); } };
+    const onKey = (e) => { if (e.key === "Escape") requestClose(); };
     addEventListener("keydown", onKey);
     return () => { lenis?.start(); document.documentElement.classList.remove("embed-open"); removeEventListener("keydown", onKey); };
-  }, [full]);
-  const exitFull = () => { setFull(false); ref.current?.contentWindow?.postMessage({ type: "embed-full", on: false }, "*"); };
+  }, [active]);
   return (
-    <motion.section className="proj-embed" data-loaded={loaded} data-full={full} style={{ height: full ? undefined : h }}
+    <motion.section className="proj-embed" data-loaded={loaded} style={{ height: h }}
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: reduce ? 0.3 : 0.9, ease: EASE_OUT }}>
-      {full && <button className="embed-close" type="button" onClick={exitFull} aria-label="Exit fullscreen"><span /><span /></button>}
-      <iframe ref={ref} src={src} aria-label={title} />
+      {/* outer section keeps its in-flow height so scroll never shifts while the inner frame glides fullscreen */}
+      <div className="proj-embed-frame" data-phase={phase}>
+        <div className="proj-embed-bg" onClick={requestClose} aria-hidden="true" />
+        <iframe ref={ref} src={src} aria-label={title} />
+        {active && (
+          <button className="embed-close" type="button" onClick={requestClose} aria-label="Close live preview">
+            <span /><span />
+          </button>
+        )}
+      </div>
     </motion.section>
   );
 }
@@ -2303,8 +2323,9 @@ function App() {
       }
       return null;
     };
-    // Apple critically damped spring (ζ = 1.0, zero overshoot) seeded with exact finger velocity (px/s)
-    const runTouchSpring = (to, vPxPerSec = 0, isSnapBack = false) => {
+    // Apple critically damped spring (ζ = 1.0, zero overshoot) seeded with exact finger/coast velocity (px/s)
+    // handoff = true: slightly snappier critically damped catch-up (stiffness 95, damping 19.5, ~0.65s) for live coast hand-off
+    const runTouchSpring = (to, vPxPerSec = 0, isSnapBack = false, handoff = false) => {
       stopTouchGlide();
       const from = getY(), dist = to - from;
       if (Math.abs(dist) < 1) { setY(to); lastY = to; return; }
@@ -2318,10 +2339,8 @@ function App() {
         });
         return;
       }
-      // Forward section transition: response ~0.91s (stiffness 48, damping 13.86 -> ζ=1.0)
-      // Tiny nudge snap-back: crisp response ~0.55s (stiffness 130, damping 22.8 -> ζ=1.0)
-      const stiffness = isSnapBack ? 130 : 48;
-      const damping = isSnapBack ? 22.8 : 13.86;
+      const stiffness = isSnapBack ? 130 : handoff ? 95 : 48;
+      const damping = isSnapBack ? 22.8 : handoff ? 19.5 : 13.86;
       const omega = Math.sqrt(stiffness);
       // Cap initial velocity to ω * |dist| * 0.98 so a critically damped spring mathematically never overshoots
       const sameDir = Math.sign(vPxPerSec) === Math.sign(dist);
@@ -2333,6 +2352,15 @@ function App() {
         onUpdate: (v) => setY(v),
         onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; },
       });
+    };
+    // cancel any residual native compositor fling on #root cleanly in-place (preserving exact scrollTop)
+    const killRootCoast = () => {
+      const r = rootEl(); if (!r) return;
+      const cur = r.scrollTop;
+      r.style.overflowY = "hidden";
+      void r.offsetHeight;
+      r.style.overflowY = "";
+      r.scrollTop = cur;
     };
     const settle = (to, v0, seg, fixed, ease) => {
       if (TOUCH) return runTouchSpring(to, (v0 || 0) * 1000, false);
@@ -2380,10 +2408,19 @@ function App() {
       const g = geo(); if (!g) return;
       const y = getY(), seg = segOf(g, y); if (!seg) return;
       if (TOUCH) {
-        const frac = (y - seg[0]) / Math.max(1, seg[1] - seg[0]);
-        const to = dir > 0 ? (frac > 0.14 ? seg[1] : seg[0]) : dir < 0 ? (frac < 0.86 ? seg[0] : seg[1]) : (frac >= 0.5 ? seg[1] : seg[0]);
+        const t0 = trail[0], now = performance.now();
+        const vPxPerSec = t0 && now - t0[0] > 8 && now - trail[trail.length - 1][0] <= 100
+          ? ((y - t0[1]) / (now - t0[0])) * 1000 : 0;
+        const projected = y + appleProject(vPxPerSec, 0.9985);
+        const mid = (seg[0] + seg[1]) / 2;
+        const to = Math.abs(vPxPerSec) > 40 ? (projected >= mid ? seg[1] : seg[0])
+          : (dir > 0 ? ((y - seg[0]) / Math.max(1, seg[1] - seg[0]) > 0.14 ? seg[1] : seg[0])
+            : dir < 0 ? ((y - seg[0]) / Math.max(1, seg[1] - seg[0]) < 0.86 ? seg[0] : seg[1])
+            : (y >= mid ? seg[1] : seg[0]));
         if (y >= g.f - 6 && to < g.f - 6) footerCtl.lift?.();
-        runTouchSpring(to, 0, (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]));
+        killRootCoast();
+        const isSnapBack = (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]);
+        runTouchSpring(to, vPxPerSec, isSnapBack, true);
         return;
       }
       if (!dir) return;
@@ -2394,14 +2431,34 @@ function App() {
       settle(dir > 0 ? (p > 0.12 ? seg[1] : seg[0]) : (p < 0.88 ? seg[0] : seg[1]), v, seg);
     };
     const trail = [];
+    let coastCheck = false;   // true only after a native About swipe lifts
     const onScroll = () => {
       const y = getY(), now = performance.now();
       trail.push([now, y]); while (trail.length && now - trail[0][0] > 100) trail.shift();
       if (!snapping && Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY); lastY = y;
-      if (!touching && !snapping) { clearTimeout(timer); timer = setTimeout(check, TOUCH ? 140 : 180); }
+      // Option A live velocity hand-off: when a native About coast crosses past About's top/end into a transition zone,
+      // immediately hand its live speed to the critically damped spring — zero slowdown/pause/restart
+      if (TOUCH && coastCheck && !touching && !snapping && !clickGlide.on && !tg) {
+        const g = geo();
+        const seg = g && segOf(g, y);
+        if (seg && ((dir < 0 && y < g.a - 6) || (dir > 0 && y > g.e + 6))) {
+          const t0 = trail[0];
+          const vPxPerSec = t0 && now - t0[0] > 8 ? ((y - t0[1]) / (now - t0[0])) * 1000 : 0;
+          if (Math.abs(vPxPerSec) > 30) {
+            coastCheck = false; clearTimeout(timer);
+            const projected = y + appleProject(vPxPerSec, 0.9985);
+            const to = projected >= (seg[0] + seg[1]) / 2 ? seg[1] : seg[0];
+            if (y >= g.f - 6 && to < g.f - 6) footerCtl.lift?.();
+            killRootCoast();
+            runTouchSpring(to, vPxPerSec, (dir > 0 && to === seg[0]) || (dir < 0 && to === seg[1]), true);
+            return;
+          }
+        }
+      }
+      if (!touching && !snapping) { clearTimeout(timer); timer = setTimeout(check, TOUCH ? 75 : 180); }
       if (!TOUCH && !snapping && !touching && lenis && now - lastWheel > 40 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
-    const onScrollEnd = () => { if (TOUCH && !touching && !snapping && !tg) { clearTimeout(timer); check(); } };
+    const onScrollEnd = () => { if (TOUCH && !touching && !snapping && !tg) { coastCheck = false; clearTimeout(timer); check(); } };
     const cancel = () => {
       stopTouchGlide();
       if (snapping || clickGlide.on) { snapping = false; clickGlide.on = false; lenis?.scrollTo(getY(), { immediate: true, force: true }); }
@@ -2410,7 +2467,7 @@ function App() {
     const tStart = (e) => {
       if (!TOUCH) return;
       if (e.touches.length > 1) { tg = null; return; }   // multi-touch protection
-      touching = true; clearTimeout(timer);
+      touching = true; coastCheck = false; clearTimeout(timer);
       stopTouchGlide();
       clickGlide.on = false;
       if (introRef.current || document.documentElement.classList.contains("menu-open") || document.documentElement.classList.contains("lb-open")) { tg = null; return; }
@@ -2469,7 +2526,7 @@ function App() {
       touching = false; clearTimeout(timer);
       const cur = tg; tg = null;
       if (!cur || cur.axis === "x") return;
-      if (!cur.own) { timer = setTimeout(check, 140); return; }
+      if (!cur.own) { coastCheck = true; timer = setTimeout(check, 75); return; }
       const g = geo(); if (!g) return;
       const y = getY(), now = performance.now();
       const lastS = cur.samples[cur.samples.length - 1], firstS = cur.samples[0];

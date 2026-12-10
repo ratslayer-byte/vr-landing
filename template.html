@@ -403,17 +403,31 @@
   /* a project's own interactive page (PhoneDraw): sized to its content by EmbedStory, so it scrolls with the site */
   .proj-embed { position: relative; margin: -6vh 0 14vh; }
   .proj-embed[data-loaded="false"] { background: var(--tile); border-radius: 10px; }
-  .proj-embed iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; transition: opacity .35s var(--ease-out); }
+  .proj-embed-frame { position: relative; width: 100%; height: 100%; }
+  .proj-embed-bg { display: none; }
+  .proj-embed iframe { position: relative; z-index: 1; display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; transition: opacity .35s var(--ease-out); }
   .proj-embed[data-loaded="true"] iframe { opacity: 1; }
-  .proj-embed[data-full="true"] { position: fixed; inset: 0; z-index: 40; margin: 0 !important; height: 100vh !important; height: 100dvh !important; background: var(--bg);
-    animation: embed-in .32s var(--ease-out); }
-  @keyframes embed-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
-  .embed-close { position: fixed; top: max(16px, env(safe-area-inset-top)); right: max(16px, clamp(16px, 2.6vw, 32px)); z-index: 41; width: 40px; height: 40px; border-radius: 50%;
-    border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-    padding: 0; cursor: pointer; transition: transform .16s var(--ease-out); }
+  .proj-embed-frame[data-phase="open"], .proj-embed-frame[data-phase="closing"] { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100vh; height: 100dvh; }
+  .proj-embed-frame[data-phase="open"] .proj-embed-bg, .proj-embed-frame[data-phase="closing"] .proj-embed-bg {
+    display: block; position: absolute; inset: 0; z-index: 0;
+    background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    animation: embed-bg-in .46s var(--ease-in-out) forwards;
+  }
+  .proj-embed-frame[data-phase="closing"] .proj-embed-bg { animation: embed-bg-out .46s var(--ease-in-out) forwards; }
+  @keyframes embed-bg-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes embed-bg-out { from { opacity: 1; } to { opacity: 0; } }
+  /* close button mirrors .lb-close in the photo lightbox: clean bare × in var(--fg) */
+  .embed-close { position: fixed; top: max(18px, env(safe-area-inset-top)); right: clamp(14px, 2.6vw, 32px); z-index: 41; width: 40px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer;
+    opacity: 0; animation: embed-bg-in .35s var(--ease-out) .14s forwards; transition: transform .16s var(--ease-out), opacity .2s ease; }
+  .proj-embed-frame[data-phase="closing"] .embed-close { animation: embed-bg-out .22s var(--ease-out) forwards; pointer-events: none; }
   .embed-close:active { transform: scale(.95); }
-  .embed-close span { position: absolute; left: 11px; right: 11px; top: 18px; height: 1.6px; background: var(--fg); }
+  .embed-close:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 4px; }
+  .embed-close span { position: absolute; left: 10px; right: 10px; top: 19px; height: 1.6px; background: var(--fg); }
   .embed-close span:first-child { transform: rotate(45deg); } .embed-close span:last-child { transform: rotate(-45deg); }
+  @media (max-width: 760px) {
+    /* on mobile fullscreen the phone mock fills the screen in monochrome light paper, so the × sits cleanly in dark ink */
+    .embed-close span { background: #161616; }
+  }
   html.embed-open { overflow: hidden; }
   html.embed-open #root { overflow: hidden; }
   /* case-study page blocks from Sanity: Full bleed = the page width, Wide = a little in, Inset = the reading column */
