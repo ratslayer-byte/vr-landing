@@ -190,7 +190,7 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .caption { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: var(--fs-body); }
   .about { position: relative; z-index: 1; min-height: 100vh; background: transparent; color: var(--fg); display: flex; align-items: center; padding: 14vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2) 6vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2); box-sizing: border-box; }
-  .about-inner { max-width: 1100px; margin: 0 auto; will-change: opacity; }
+  .about-inner { max-width: 1100px; margin: 0 auto; }
   .eyebrow { margin: 0 0 20px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
   .about h2.eyebrow { font-weight: 400; }
   .about-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: stretch; margin-bottom: 72px; }
@@ -279,7 +279,7 @@
   .foot-bg img.under { opacity: 1; z-index: 1; transition: none; }
   .foot-bg img.on { opacity: 1; z-index: 2; transition: opacity 1.6s ease-in-out; }
   /* wash = multiply (dark) / screen (light) of a grey gradient: grey g at a point reproduces the old --bg wash at alpha 1-g (dark) or g (light) */
-  .foot-knock { position: absolute; inset: 0; display: block; overflow: hidden; shape-rendering: optimizeSpeed; will-change: transform; }   /* the wash, letters cut out (app.jsx Footer) */
+  .foot-knock { position: absolute; inset: 0; display: block; overflow: hidden; }   /* the wash, letters cut out (app.jsx Footer) */
   .foot-knock stop { stop-color: var(--bg); }
   .foot-letter { position: absolute; left: 0; top: 0; display: block; color: var(--ink); will-change: transform; backface-visibility: hidden; }
   .foot-letter svg { display: block; overflow: visible; }
