@@ -326,6 +326,9 @@
   .foot-bottom p { margin: 0; }
   .foot-meta { font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; }
   .foot-year { text-align: right; letter-spacing: .08em; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+  .foot-in { display: inline-flex; vertical-align: middle; color: inherit; opacity: .8; transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
+  .foot-in:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) { .foot-in:hover { opacity: 1; } }
   .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; }
   .foot-mail .cm-addr { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   @media (hover: hover) and (pointer: fine) { .foot-mail:hover .cm-addr { text-decoration-thickness: 2px; } }
