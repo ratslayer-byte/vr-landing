@@ -265,3 +265,6 @@ Phones / tablets (the blocks at the end of template.html):
 - Header band: off over Work and the footer (it drew a dark strip on their coloured backgrounds); project pages' `.proj-shade` uses the same short blurred band as home.
 - Work caption: name leads (20–26px, -.015em), category below in sentence case, 14px, .55 opacity. Photography projects read "Shot by Vignesh".
 - Cursair is shown as "Pointer" (slug and /cursair/ stay). cursair/index.html and pad.html were edited here; `npm run cursair` re-copies from ../PhoneDraw and would undo the rename and demo fixes (point-mode icons follow without a transform transition, smaller window, trackpad cursor shows only while moving).
+- Work caption layout A (RV): name → category → one quiet row ‹ dashes › (`.work-nav`; plain chevrons, 44px tap area, hidden on mouse devices). No "07 / 08" count. `.work-ui` hangs from the card's bottom edge (top: 50% + cw/3 + 20px).
+- Phones: below Work (About and footer) is all native Safari scrolling (segOf returns null for any segment from About's top down on touch; tMove leaves it alone). Only About-top → Work upward stays controlled.
+- Pointer page: section 07 (Try it on your Mac) and the AimMac credit line removed here only (PhoneDraw source still has them).

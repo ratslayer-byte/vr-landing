@@ -2325,7 +2325,8 @@ function App() {
     const segOf = (g, y) => {
       for (let i = 0; i < g.stops.length - 1; i++) {
         const A = g.stops[i], B = g.stops[i + 1];
-        if (y > A + 2 && y < B - 2) return A === g.a && B === g.e ? null : [A, B];
+        // phones: everything below Work (About and the footer) scrolls freely, like any iPhone page (RV: "like apple would do")
+        if (y > A + 2 && y < B - 2) return (A === g.a && B === g.e) || (TOUCH && A >= g.a) ? null : [A, B];
       }
       return null;
     };
@@ -2506,13 +2507,9 @@ function App() {
         if (Math.abs(dx) >= Math.abs(dy)) { tg.axis = "x"; return; }
         tg.axis = "y"; tg.lockY = t.clientY; tg.startY = getY();
         const g = geo(); if (!g) return;
-        const y = tg.startY, wantDown = dy < 0, hasAboutRead = g.e > g.a + 2;
-        const inAboutRead = hasAboutRead && (
-          (y > g.a + 2 && y < g.e - 32) ||
-          (y >= g.e - 32 && y < g.e - 2 && !wantDown) ||
-          (Math.abs(y - g.a) <= 12 && wantDown) ||
-          (Math.abs(y - g.e) <= 12 && !wantDown)
-        );
+        const y = tg.startY, wantDown = dy < 0, hasAboutRead = g.f > g.a + 2;
+        // below Work it's all Safari's own scrolling, About and footer alike; only leaving About upwards into Work is ours
+        const inAboutRead = hasAboutRead && (y > g.a + 2 || (Math.abs(y - g.a) <= 12 && wantDown));
         if (inAboutRead) { tg.own = false; tg.g = g; return; }
         // Treat positions within ±24px of a stop as settled at that stop so fractional scrollTop / restDelta never
         // traps a swipe against the previous segment's rubber-band wall (e.g. settled 2px above Work refusing to scroll down).
@@ -2542,7 +2539,7 @@ function App() {
       if (tg.axis === "y" && !tg.own && tg.g && !tg.about && !tg.native) {
         if (Math.abs(t.clientY - tg.lockY) > 24) {
           const g = tg.g;
-          tg.own = true; tg.about = true; tg.minY = g.a; tg.maxY = g.e; tg.startY = getY(); tg.lockY = t.clientY;
+          tg.own = true; tg.about = true; tg.minY = g.a; tg.maxY = g.f; tg.startY = getY(); tg.lockY = t.clientY;
           tg.f = g.f; tg.dim = vpH(); tg.samples = [[performance.now(), tg.startY]];
         }
       }
@@ -2677,27 +2674,28 @@ function App() {
           <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision, <br />purpose, and a whole lot of heart.</motion.p>
 
           <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
-            <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-            </button>
+            {/* hierarchy (RV, option A): the name, its category, then one quiet row to move: ‹ dashes › */}
             <div className="caption" aria-live="polite">
-              <span className="count">{String(idx + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
-              <div className="pips-wrap" onPointerLeave={pipLeave}>
-                <span className="pip-tip" data-on={pipTip.on} data-instant={pipTip.instant} style={{ "--tx": pipTip.x }} aria-hidden="true">
-                  {pipTip.i != null ? WORK[pipTip.i].title : ""}
-                </span>
-                <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
-                  <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
-                    onPointerEnter={(e) => pipEnter(j, e)}
-                    onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
-              </div>
-              {/* the name alone: the client / services line under it muddled the hierarchy */}
               <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
               <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>
+              <div className="work-nav">
+                <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                </button>
+                <div className="pips-wrap" onPointerLeave={pipLeave}>
+                  <span className="pip-tip" data-on={pipTip.on} data-instant={pipTip.instant} style={{ "--tx": pipTip.x }} aria-hidden="true">
+                    {pipTip.i != null ? WORK[pipTip.i].title : ""}
+                  </span>
+                  <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
+                    <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
+                      onPointerEnter={(e) => pipEnter(j, e)}
+                      onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
+                </div>
+                <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                </button>
+              </div>
             </div>
-            <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-            </button>
           </motion.div>
         </div>
       </section>
