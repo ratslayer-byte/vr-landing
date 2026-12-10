@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "glyphs": "node glyphs3.js",
-    "bundle": "esbuild src/app.jsx --bundle --minify --format=iife --loader:.jpg=file --asset-names=img/[name]-[hash] --public-path=/ --define:process.env.NODE_ENV='\"production\"' --outfile=dist/bundle.js",
+    "bundle": "esbuild src/app.jsx --bundle --minify --format=iife --loader:.jpg=file --loader:.png=file --asset-names=img/[name]-[hash] --public-path=/ --define:process.env.NODE_ENV='\"production\"' --outfile=dist/bundle.js",
     "build": "node sanity-fetch.js && npm run bundle && node build.js",
     "serve": "npx serve dist -s",
     "content": "node sanity-fetch.js",

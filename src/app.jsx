@@ -74,14 +74,9 @@ const openEaseFrom = (s0) => { const m = Math.min(3, s0); return (t) => (3 - 2 *
 // a clicked trip is never second-guessed by the scroll settle: `clickGlide.on` holds it off until the glide lands
 // (or the visitor scrolls / touches, which takes over)
 const clickGlide = { on: false };
-// phones: the browser's own section snapping (html.snap, the markers in App). iOS then picks the stop from the fling's
-// own momentum and decelerates onto it natively: a fling can't fly past Work, and nothing fights the finger. It's on
-// only while the finger is driving; every programmatic glide switches it off first (a snapping page would catch each
-// frame of the glide).
+// phones used to snap natively (html.snap); that's gone (it re-snapped, a jump, whenever a toolbar moved the screen,
+// and its settle was rushed). The glides still clear the class in case an old page state carries it.
 const snapOff = () => { if (TOUCH) document.documentElement.classList.remove("snap"); };
-const snapCtl = { measure: null };   // SnapMarks re-measures its stops each time the finger comes down: the page's layout
-// settles after load (fonts, photos, About's slide-in), and a stop measured early sat ~50px off
-const snapOn = () => { if (TOUCH) { snapCtl.measure?.(); document.documentElement.classList.add("snap"); } };
 const glideTo = (y) => {
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
   clickGlide.on = true; snapOff();
@@ -135,9 +130,23 @@ import i0 from "../img/00.jpg"; import i1 from "../img/01.jpg"; import i2 from "
 import i3 from "../img/03.jpg"; import i4 from "../img/04.jpg"; import i5 from "../img/05.jpg";
 import i6 from "../img/06.jpg"; import i7 from "../img/07.jpg"; import i8 from "../img/08.jpg";
 import i9 from "../img/09.jpg"; import i10 from "../img/10.jpg";
-import portrait from "../img/portrait.jpg";
-import cursairCover from "../img/cursair.jpg";
-import moodCover from "../img/match-the-mood.jpg";
+import portraitFull from "../img/portrait.jpg";
+import cursairFull from "../img/cursair.jpg";
+import moodFull from "../img/match-the-mood.jpg";
+// phone-sized copies (soft-local.py): 1200px is sharp on a 3x iPhone at a fraction of the 2400px download
+import portraitM from "../img/m/portrait.jpg";
+import cursairM from "../img/m/cursair.jpg";
+import moodM from "../img/m/match-the-mood.jpg";
+// the blurred backdrops for same-site pictures, made ahead (soft-local.py): blurred + saturated, no CSS filter needed
+import sCursair from "../img/soft/cursair.png"; import sMood from "../img/soft/match-the-mood.png";
+import sf0 from "../img/soft/foot-00.png"; import sf1 from "../img/soft/foot-01.png"; import sf2 from "../img/soft/foot-02.png";
+import sf3 from "../img/soft/foot-03.png"; import sf4 from "../img/soft/foot-04.png"; import sf5 from "../img/soft/foot-05.png";
+import sf6 from "../img/soft/foot-06.png"; import sf7 from "../img/soft/foot-07.png"; import sf8 from "../img/soft/foot-08.png";
+import sf9 from "../img/soft/foot-09.png";
+const SMALL_SCREEN = typeof innerWidth === "number" && innerWidth <= 1100;   // phones + tablets: 1200px copies
+const portrait = SMALL_SCREEN ? portraitM : portraitFull;
+const cursairCover = SMALL_SCREEN ? cursairM : cursairFull;
+const moodCover = SMALL_SCREEN ? moodM : moodFull;
 const PHOTOS = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10];
 // 900px copies for the photography tiles (the full-size photo loads only in the lightbox)
 import t0 from "../img/tile/00.jpg"; import t1 from "../img/tile/01.jpg"; import t2 from "../img/tile/02.jpg"; import t3 from "../img/tile/03.jpg";
@@ -145,6 +154,8 @@ import t4 from "../img/tile/04.jpg"; import t5 from "../img/tile/05.jpg"; import
 import t8 from "../img/tile/08.jpg"; import t9 from "../img/tile/09.jpg"; import t10 from "../img/tile/10.jpg";
 import SANITY from "./sanity.json";   // Work projects from Sanity, fetched at build time (sanity-fetch.js); null until something is published
 const TILES = [t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10];
+const LOCAL_SOFT = new Map([[cursairCover + "|1.3", sCursair], [moodCover + "|1.3", sMood],
+  ...[sf0, sf1, sf2, sf3, sf4, sf5, sf6, sf7, sf8, sf9].map((u, i) => [TILES[i] + "|1.9", u])]);
 
 /* ---------- start state: one framed photo between the two lines, cycling ---------- */
 // frame size relative to the full work card. Phones: a bigger window (half the screen wide, like the reference the
@@ -443,6 +454,7 @@ const PROJECTS = [
 // big photos sized to the screen: a phone shows a cover ~72vw wide, so 1200px is already past retina sharpness; loading
 // (and decoding) the 2400px desktop copy there cost ~15MB of memory a photo and made the opening scroll stutter
 const BIG_W = typeof innerWidth === "number" ? (innerWidth <= 700 ? 1200 : innerWidth <= 1100 ? 1800 : 2400) : 2400;
+const TILE_W = typeof innerWidth === "number" && innerWidth <= 700 ? 600 : 900;   // phones: 600px tiles (the grid is 4 across), still sharp at 3x
 const sImg = (m, w) => `${m.asset.url}?w=${w === 2400 ? BIG_W : w}&fit=max&auto=format&q=82`;
 const fromSanity = (q) => {
   const photo = q.layout === "photography";
@@ -452,7 +464,7 @@ const fromSanity = (q) => {
     client: name, headline: q.headline || "", year: q.year ? String(q.year) : "", roles, services: (q.services || []).filter(Boolean),
     description: q.summary || "",
     meta: photo ? "Personal work — Photography" : [q.client, roles[0]].filter(Boolean).join(" — "),
-    ...(photo ? { photos: (q.photos || []).filter((m) => m && m.asset).map((m) => ({ src: sImg(m, 2400), tile: sImg(m, 900), w: m.asset.w, h: m.asset.h })) } : {}),
+    ...(photo ? { photos: (q.photos || []).filter((m) => m && m.asset).map((m) => ({ src: sImg(m, 2400), tile: sImg(m, TILE_W), w: m.asset.w, h: m.asset.h })) } : {}),
     // a case study's page shows only what was put in its Page section (the cover is the Work card, not repeated here)
     body: photo ? [] : (q.body || []).filter(Boolean),
   };
@@ -501,6 +513,10 @@ const N = WORK.length;
 // doesn't scroll through screens of near-empty space; read once at load
 const PHONE = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
 const LAND_VH = 100, HOLD_VH = 0, EXIT_VH = LAND_VH, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // no dead hold after Work (RV: "freezing frames in and out of Work": 10vh where scrolling moved nothing read as a freeze); Work closes back in before About; the exit gets the same scroll length as the entry so both play at one pace
+// the scroll position for a point `vh` along the track, the way the scroll-linked animation counts it (track height
+// minus the screen's clientHeight). On iPhone Safari CSS vh is the tall (toolbar-hidden) screen, so the old
+// "offsetTop + vh × screen" put Work 60px short of fully open: the snap, the click and arriving back all stopped early.
+function trackY(el, vh) { return el.offsetTop + (vh / (TRACK_VH - 100)) * (el.offsetHeight - vpH()); }
 // one movement, one pace: landing → Work is a single near-linear curve (a touch of ease at both ends), with every part
 // on it overlapping — the window grows while the row already slides out from behind it and the backdrop fades in
 const pace = (r) => 0.75 * r + 0.25 * (0.5 - 0.5 * Math.cos(Math.PI * r));   // the one curve both the entry and the exit run on
@@ -524,36 +540,50 @@ function offsetFor(d, dims) {
   const o = a <= 1 ? first * (a * 0.4 + smooth(a) * 0.6) : first + (a - 1) * (cs + dims.gap);
   return Math.sign(d) * o;
 }
-// Work's backdrop: each cover blurred ONCE into a tiny picture (shrunk to 20px wide, then smoothed back up to 96px),
-// which the page simply stretches to fill the screen. A live CSS blur(46px) on the 2400px photo made the browser
-// re-blur the whole screen while the backdrop faded in — the lag on first entering Work. Built in idle time after load.
-const softBg = new Map();   // src → data URL (or null when the picture can't be read, e.g. no CORS: then the live blur is used)
-function softOf(src) {
-  if (softBg.has(src)) return Promise.resolve(softBg.get(src));
-  // Sanity's CDN only lets listed origins read pixels, so for its photos it does the blur itself: a 64px blurred copy
+// Blurred backdrops (Work and both footers): each picture arrives ALREADY blurred, and the page only stretches it.
+// No CSS filter on these layers: iPhone Safari re-ran a full-screen blur(40–90px) while the page scrolled and froze
+// for 1–2s on every section change (measured in iOS Safari: rAF gaps of 1.0–2.0s, gone once the filter was removed).
+// Sanity photos: its CDN blurs them (256px, blur 300: only colour fields left, like option A). Same-site photos: a
+// 16px copy (saturation baked in) smoothed up to 256px on a canvas, once, in idle time.
+const softBg = new Map();   // key → URL, or null when the picture can't be read
+function softOf(src, sat = 1.3) {
+  const key = src + "|" + sat;
+  if (softBg.has(key)) return Promise.resolve(softBg.get(key));
+  if (LOCAL_SOFT.has(key)) { const url = LOCAL_SOFT.get(key); return decodeImg(url).then(() => { softBg.set(key, url); return url; }); }
   if (/cdn\.sanity\.io/.test(src)) {
-    // PNG, not JPEG/WebP: stretched ~20× across a phone, a lossy file's 8px compression blocks become visible squares
-    // 16px wide and pre-blurred: only the photo's colour fields survive, never its shapes (RV picked "A · deep blur":
-    // a dark figure on white tiles, or a sky meeting a red band, used to show through as a hard-edged blob)
-    const url = src.replace(/([?&])w=\d+/, "$1w=16").replace(/([?&])auto=format/, "$1fm=png").replace(/&q=\d+/, "") + "&blur=40";
-    return decodeImg(url).then(() => { softBg.set(src, url); return url; });
+    const url = src.split("?")[0] + "?w=256&blur=300&fm=png";   // PNG: lossless, so no compression blocks when stretched
+    return decodeImg(url).then(() => { softBg.set(key, url); return url; }, () => { softBg.set(key, null); return null; });
   }
   return new Promise((done) => {
     const im = new Image(); im.crossOrigin = "anonymous";
     im.onload = () => {
       try {
-        const ar = im.naturalHeight / im.naturalWidth, a = document.createElement("canvas"), b = document.createElement("canvas");
-        a.width = 16; a.height = Math.max(1, Math.round(16 * ar)); b.width = 64; b.height = Math.max(1, Math.round(64 * ar));
-        const ca = a.getContext("2d"), cb = b.getContext("2d");
-        ca.imageSmoothingQuality = cb.imageSmoothingQuality = "high";
-        ca.drawImage(im, 0, 0, a.width, a.height); cb.drawImage(a, 0, 0, b.width, b.height);
-        const url = b.toDataURL("image/png");   // lossless: no compression blocks when stretched
-        softBg.set(src, url); done(url);   // (these two used to sit inside the comment above, so same-site covers never got one)
-      } catch { softBg.set(src, null); done(null); }
+        const ar = im.naturalHeight / im.naturalWidth;
+        let c = document.createElement("canvas"); c.width = 16; c.height = Math.max(1, Math.round(16 * ar));
+        let x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+        const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+        for (let i = 0; i < px.length; i += 4) {   // CSS saturate(), baked in
+          const l = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+          for (let k = 0; k < 3; k++) px[i + k] = Math.max(0, Math.min(255, l + (px[i + k] - l) * sat));
+        }
+        x.putImageData(d, 0, 0);
+        for (let w = 32; w <= 256; w *= 2) {   // doubling steps: repeated smoothing reads as a soft blur, with no creases
+          const n = document.createElement("canvas"); n.width = w; n.height = Math.max(1, Math.round(w * ar));
+          const nx = n.getContext("2d"); nx.imageSmoothingQuality = "high"; nx.drawImage(c, 0, 0, n.width, n.height); c = n;
+        }
+        const url = c.toDataURL("image/png");
+        softBg.set(key, url); done(url);
+      } catch { softBg.set(key, null); done(null); }
     };
-    im.onerror = () => { softBg.set(src, null); done(null); };
+    im.onerror = () => { softBg.set(key, null); done(null); };
     im.src = src;
   });
+}
+function useSoft(src, sat) {
+  const key = src + "|" + sat;
+  const [u, setU] = useState(() => softBg.get(key));
+  useEffect(() => { let live = true; setU(softBg.get(key)); if (!softBg.has(key)) softOf(src, sat).then((v) => live && setU(v)); return () => { live = false; }; }, [key]);
+  return u;
 }
 // background work (preloading photos) waits until the page is still: not within 250ms of a scroll or touch, then in
 // the browser's idle time. iPhone Safari has no requestIdleCallback, and the old 300ms-timer stand-in decoded photos
@@ -571,13 +601,20 @@ const trailReady = new Set();
 if (typeof window !== "undefined") addEventListener("load", () => {
   const idle = whenQuiet;
   let k = 0;
-  const step = () => { if (k >= WORK.length) return; const src = WORK[k++].src; Promise.all([softOf(src), decodeImg(src)]).finally(() => idle(step)); };
+  const step = () => {
+    if (k < WORK.length) { const src = WORK[k++].src; Promise.all([softOf(src), decodeImg(src)]).finally(() => idle(step)); }
+    else if (k < WORK.length + FOOT_BG.length) { softOf(FOOT_BG[k++ - WORK.length], FOOT_SAT).finally(() => idle(step)); }
+  };
   idle(step);
 });
 function WorkBgImg({ src }) {
-  const [soft, setSoft] = useState(() => softBg.get(src));
-  useEffect(() => { let live = true; if (soft === undefined) softOf(src).then((u) => live && setSoft(u)); return () => { live = false; }; }, [src]);
-  return soft ? <img className="soft" src={soft} alt="" /> : <img src={src} alt="" />;
+  const soft = useSoft(src, 1.3);
+  return soft ? <img className="soft" src={soft} alt="" /> : null;   // never the raw photo under a live blur
+}
+const FOOT_SAT = 1.9;
+function FootBgImg({ src, className }) {
+  const soft = useSoft(src, FOOT_SAT);
+  return soft ? <img src={soft} alt="" className={className} /> : null;
 }
 
 // the project name under Work rides the same spring as the photos (pos): each name sits one step to the side per
@@ -594,29 +631,6 @@ function WorkTitle({ i, title, category, pos }) {
       {category && <span className="title-cat">{category}</span>}
     </motion.span>
   );
-}
-
-// the snap stops for phones (see snapOn): landing, Work, About (one tall area from where it rests to where the footer
-// starts, so it reads freely: inside an area taller than the screen any position is allowed), and the footer.
-function SnapMarks({ track }) {
-  const [marks, setMarks] = useState([]);
-  useEffect(() => {
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const el = track.current, ft = document.getElementById("contact"), ar = aboutRest(); if (!el || !ft || ar == null) return;
-      const h = vpH(), work = el.offsetTop + (LAND_VH / 100) * h, footTop = ft.getBoundingClientRect().top + scrollY;
-      const end = document.documentElement.scrollHeight;
-      // the footer's mark ends at the page's end and snaps by its end, so the toolbar coming and going never moves it
-      const next = [[0, h], [work, h], [ar, Math.max(h, footTop - ar)], [footTop, end - footTop]].map(([t, hh]) => [Math.round(t), Math.round(hh)]);
-      setMarks((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
-    };
-    const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
-    measure(); const ro = new ResizeObserver(later); ro.observe(document.body); addEventListener("resize", later);
-    snapCtl.measure = measure;
-    return () => { snapCtl.measure = null; ro.disconnect(); removeEventListener("resize", later); cancelAnimationFrame(raf); };
-  }, [track]);
-  return <div className="snaps" aria-hidden="true">{marks.map(([t, h], i) => <i key={i} style={{ top: t, height: h }} />)}</div>;
 }
 
 function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR, inner, fade, centreOff }) {
@@ -960,6 +974,9 @@ const routeUrl = (path) => {
 // back up to the landing on its own. So after every page change the wheel is ignored until the stream pauses
 // (a 220ms gap means the fingers are off and any new swipe is a real one), for at most 2s.
 // The first 0.7s is ignored outright: the page change itself can stall a frame long enough to look like a pause.
+// when the browser's toolbars last changed the visible screen (phones): the scroll settle leaves those moments alone
+let vpMoved = 0;
+if (typeof window !== "undefined" && window.visualViewport) visualViewport.addEventListener("resize", () => { vpMoved = performance.now(); });
 let inertiaUntil = 0, inertiaLast = 0, inertiaHard = 0;
 const swallowInertia = () => { const t = performance.now(); inertiaUntil = t + 2000; inertiaHard = t + 700; inertiaLast = t; };
 if (typeof window !== "undefined") addEventListener("wheel", (e) => {
@@ -980,7 +997,7 @@ function navigate(path, target = null, index = null, push = true) {
 // the photo the new page lands on, decoded before the swap: otherwise the flying photo lands on an empty tile, which
 // then pops in (the blink when going Next / Previous)
 const decodeImg = (src) => { const im = new Image(); im.src = src; return im.decode().catch(() => {}); };
-if (typeof window !== "undefined") TILES.forEach((src) => decodeImg(src).then(() => trailReady.add(src)));   // decodeImg never rejects
+if (typeof window !== "undefined" && !TOUCH) TILES.forEach((src) => decodeImg(src).then(() => trailReady.add(src)));   // the trail is mouse-only: phones never download these   // decodeImg never rejects
 function landingPhoto(path, index) {
   const m = path.match(/^\/work\/([^/]+)\/?$/), q = m && WORK.find((w) => w.slug === m[1]);
   if (q) return q.layout === "photography" ? q.photos[0].tile : (q.body && q.body.length && leadOf(q.body[0])) || q.src;
@@ -1223,7 +1240,7 @@ function MiniFooter() {
   return (
     <footer id="contact" className="mini-foot">
       <div className="foot-bg" aria-hidden="true" ref={bgRef}>
-        {FOOT_BG.map((src, i) => <img key={i} src={src} alt="" decoding="async" className={footCls(i, n, prev)} />)}
+        {FOOT_BG.map((src, i) => <FootBgImg key={i} src={src} className={footCls(i, n, prev)} />)}
       </div>
       <div className="mini-wash" aria-hidden="true" />
       <motion.div className="mini-body" {...show}>
@@ -1270,7 +1287,7 @@ function ProjectBody({ blocks, viaCard }) {
       }
       case "videoBlock": {
         const poster = bImg(b.poster), emb = b.url && embedUrl(b.url), loop = b.loop !== false;
-        if (b.fileUrl) return <motion.figure className={`pb pb-media ${size}`} {...show}><video src={b.fileUrl} poster={poster?.src} playsInline {...(loop ? { autoPlay: true, muted: true, loop: true } : { controls: true })} />{cap(b)}</motion.figure>;
+        if (b.fileUrl) return <motion.figure className={`pb pb-media ${size}`} {...show}><video src={b.fileUrl} poster={poster?.src} playsInline {...(loop ? { autoPlay: true, muted: true, loop: true } : { controls: true, preload: "metadata" })} />{cap(b)}</motion.figure>;
         if (emb) return <motion.figure className={`pb pb-media pb-embed ${size}`} {...show}><iframe src={emb} title={b.caption || "Video"} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" />{cap(b)}</motion.figure>;
         return b.url ? <motion.p className="pb pb-text" {...show}><a href={b.url} target="_blank" rel="noreferrer">Watch the film →</a></motion.p> : null;
       }
@@ -1487,10 +1504,13 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
       // plastic: a gentle squeeze that builds over the last stretch of the fall and releases after
       const p = segF(v, l.d + FOOT_FALL * 0.8, l.d + FOOT_FALL + FOOT_SQUASH);
       const k = !up && p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;   // the squeeze is the landing only
-      let tf = `translate3d(${(x - half).toFixed(2)}px, ${(y - blPx).toFixed(2)}px, 0)`;
-      if (Math.abs(r) > 0.02) tf += ` translateY(${-mid}px) rotate(${r.toFixed(3)}deg) translateY(${mid}px)`;
-      if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)}, ${(1 - 0.07 * k).toFixed(4)})`;
-      if (el.current) el.current.style.transform = tf;
+      // the same placement the old span had (its box's top-left at the origin, turning about (half, baseline)),
+      // written as an SVG transform: the letter is now a hole in the wash's mask (see Footer)
+      let tf = `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
+      if (Math.abs(r) > 0.02) tf += ` translate(0 ${-mid}) rotate(${r.toFixed(3)}) translate(0 ${mid})`;
+      if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)} ${(1 - 0.07 * k).toFixed(4)})`;
+      tf += ` translate(${-half} ${-blPx})`;
+      if (el.current) el.current.setAttribute("transform", tf);
     };
     set();
     return f.on("change", set);
@@ -1508,11 +1528,11 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
     return m.on("change", draw);
   }, [m]);
   return (
-    <span ref={el} className="foot-letter" style={{ width: LBOX.w * fs, height: LBOX.h * fs, transformOrigin: `50% ${(LBOX.bl * fs).toFixed(2)}px` }}>
-      <svg viewBox={`${-LBOX.w * 500} ${-LBOX.bl * 1000} ${LBOX.w * 1000} ${LBOX.h * 1000}`} width="100%" height="100%" overflow="visible" aria-hidden="true">
-        <path ref={path} fill="currentColor" />
-      </svg>
-    </span>
+    <g ref={el}>
+      <g transform={`scale(${fs / 1000}) translate(${LBOX.w * 500} ${LBOX.bl * 1000})`}>
+        <path ref={path} fill="#000" />
+      </g>
+    </g>
   );
 }
 function Footer({ toTop }) {
@@ -1567,7 +1587,7 @@ function Footer({ toTop }) {
   const reveal = (from, blur) => {
     const op = useTransform(f, [from, FOOT_SETTLED], [0, 1]);
     const y = 0;   // no drift: the text fades and focuses in place, moving only with the page
-    const filter = useTransform(f, (v) => { const b = blur ? (1 - segF(v, from, FOOT_SETTLED)) * 6 : 0; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+    const filter = "none";   // no animated blur anywhere (Safari redraws it every frame: the freezes); the fade alone
     return { opacity: op, y, filter };
   };
   const tagIn = reveal(0.04, true), linksIn = reveal(0.3), bottomIn = reveal(0.4);   // the line leads, so the footer never arrives blank
@@ -1611,13 +1631,28 @@ function Footer({ toTop }) {
     <footer ref={ref} id="contact" className="foot-track">
       <div className="foot-stage">
         <div className="foot-bg" aria-hidden="true" ref={bgRef}>
-          {FOOT_BG.map((src, i) => <img key={i} src={src} alt="" decoding="async" className={footCls(i, n, prev)} />)}
+          {FOOT_BG.map((src, i) => <FootBgImg key={i} src={src} className={footCls(i, n, prev)} />)}
         </div>
         {/* the wash: a grey gradient blended over the photos (multiply in dark, screen in light), so it darkens / lightens
             everything except the letters, which are pure white / black and leave the photo colour showing through */}
-        <div className="foot-knock" aria-hidden="true">
-          {FOOT_WORD.map((l, i) => <FallLetter key={i} i={i} l={l} f={f} x={mid + lay.cx[i] * fs} base={base} fs={fs} vh={vp.h} m={morph} />)}
-        </div>
+        {/* the wash: the page colour laid over the photos as a plain see-through gradient (alpha 1 at the top, .88 at
+            38%, .22 at the foot: exactly what the old multiply / screen blend of a grey gradient gave), with the letters
+            cut out of it as holes in an SVG mask, so the photo shows through them untouched. No blend mode: Safari
+            re-blended the whole screen on every frame of the photo crossfades. The mask is redrawn only while letters move. */}
+        <svg className="foot-knock" aria-hidden="true" width="100%" height="100%">
+          <defs>
+            <linearGradient id="fk-wash" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopOpacity="1" />
+              <stop offset="0.38" stopOpacity="0.878" />
+              <stop offset="1" stopOpacity="0.22" />
+            </linearGradient>
+            <mask id="fk-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+              <rect width="100%" height="100%" fill="#fff" />
+              {FOOT_WORD.map((l, i) => <FallLetter key={i} i={i} l={l} f={f} x={mid + lay.cx[i] * fs} base={base} fs={fs} vh={vp.h} m={morph} />)}
+            </mask>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#fk-wash)" mask="url(#fk-cut)" />
+        </svg>
         <div className="foot-seam" aria-hidden="true" />
 
         <motion.div className="foot-ui">
@@ -1730,7 +1765,7 @@ function App() {
   const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, X_SHRINK, 0.85)));
   const exitFade = useTransform(q, (e) => 1 - seg2(e, X_FADE, 0.97));
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = useTransform(q, (e) => { const b = TOUCH ? 0 : seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
+  const stripBlur = "none";   // desktop too now (RV: "every section is freezing"): a 30px blur over the closing row re-rendered every frame in Safari   // phones: a lighter full-screen blur (mostly faded by then; at 30px, redrawn every frame, it stuttered)
   const uiOut = useTransform(q, (e) => seg(e, 0, 0.12));
   const stripUp = useTransform(u, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
   const [dims, setDims] = useState(() => calcDims());
@@ -1809,8 +1844,7 @@ function App() {
   // name clears quickly as the frame starts to grow: eased fade with a light blur
   const nameFade = useTransform(p, (v) => { const t = clamp01((v - 0.06) / 0.2); return t * t * (3 - 2 * t); });
   const nameOp = useTransform(nameFade, (f) => 1 - f);
-  const nameBlurV = useTransform(nameFade, (f) => f * 10);
-  const nameBlur = useTransform(nameBlurV, (v) => (TOUCH || v < 0.05 ? "none" : `blur(${v.toFixed(2)}px)`));   // touch: the fade alone (Safari redrew the blur every frame) // no filter at rest keeps text crisp
+  const nameBlur = "none";   // desktop too now (RV: gentle trackpad scrolling on the landing lagged): the fade alone   // touch: the fade alone (Safari redrew the blur every frame) // no filter at rest keeps text crisp
   const tagOp = useTransform([p, introUI], ([v, u]) => clamp01(1 - v / 0.12) * u);
   const cuePE = useTransform(tagOp, (v) => (v > 0.2 ? "auto" : "none"));
   const cardScale = cardScaleRaw;
@@ -1820,7 +1854,7 @@ function App() {
   const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - SP0) / 0.6) * (1 - clamp01((e - 0.25) / 0.6)));   // the blurred backdrop melts out on the same long curve
   const uiOp = useTransform([p, uiOut], ([v, o]) => clamp01((v - 0.86) / 0.11) * (1 - o));
   const uiY = useTransform([p, uiOut], ([v, o]) => lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10);
-  const uiBlur = useTransform(uiOut, (o) => (TOUCH || o < 0.01 ? "none" : `blur(${(o * 10).toFixed(2)}px)`));
+  const uiBlur = "none";
   // About eases in the same way the name left: from a light blur, rising slightly
   const aboutInner = useRef(null);
   // a soft page-coloured shade behind the nav, only while About's text scrolls underneath it
@@ -1880,7 +1914,7 @@ function App() {
   // the text visibly shook against the page when scrolling up and down here; the fade alone carries the entrance
   const aboutY = 0;   // no extra rise: About moves exactly with the page, so the hand-over gap stays even
   // touch: no blur (re-drawn every frame over the whole section, it stuttered in Safari); the fade and rise stay
-  const aboutBlur = useTransform(aboutIn, (v) => { const b = TOUCH ? 0 : (1 - ab(v)) * 8; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+  const aboutBlur = "none";   // desktop too now: the fade and rise alone
   // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),
   // picking up right as the Work window closes and dissolves
   const split = useRef(null);
@@ -1924,7 +1958,7 @@ function App() {
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) (scrollY <= el.offsetTop + (LAND_VH / 100) * vpH() + 2 ? openWorkTo : glideTo)(el.offsetTop + (vh / 100) * innerHeight); };
+  const scrollToVh = (vh) => { const el = track.current; if (el) (scrollY <= trackY(el, LAND_VH) + 2 ? openWorkTo : glideTo)(trackY(el, vh)); };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -2098,7 +2132,13 @@ function App() {
       return true;
     };
     const check = () => {
-      if (TOUCH) return;   // phones: the browser's native snapping (snapOn) settles; a script settle here fought the toolbar
+      // phones: only once a fling from About's reading stretch has come to rest between two stops (the finger already
+      // lifted, no scroll for 160ms, so nothing native is moving). A few % off a stop is Safari's toolbar shifting the
+      // page, not a half-way state: left alone (correcting it read as the page fixing itself)
+      // …and never just after the browser's bars moved: Chrome and Safari shift the page when their toolbars come and
+      // go, and "settling" that shift was a jump every time the bottom bar came up (RV, Chrome on iPhone)
+      if (TOUCH && performance.now() - vpMoved < 900) return;
+      if (TOUCH) { if (touching) return; const g0 = geo(); if (!g0 || g0.stops.some((st) => Math.abs(scrollY - st) < vpH() * 0.06)) return; }
       if (touching || snapping || clickGlide.on || introRef.current || document.documentElement.classList.contains("menu-open")) return;
       const g = geo(); if (!g || !dir) return;
       const y = scrollY, seg = segOf(g, y); if (!seg) return;
@@ -2120,17 +2160,66 @@ function App() {
       if (!snapping && !touching && lenis && now - lastWheel > 40 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
     const cancel = () => { if (snapping) { snapping = false; lenis?.stop(); lenis?.start(); } };   // the visitor takes over
-    const tStart = () => { touching = true; flingFrom = scrollY; clickGlide.on = false; cancel(); snapOn(); };
+    // phones: no native snapping any more. Re-arming it at each touch made Safari jump the page onto its marks, and its
+    // own settle ran in about half a second; the glide below (tEnd) carries every section change instead
+    const finger = [];   // recent finger positions, to read the swipe's speed as it lifts
+    let touchGlide = 0;
+    const tStart = (e) => { touching = true; flingFrom = scrollY; clickGlide.on = false; cancelAnimationFrame(touchGlide); cancel(); finger.length = 0; tMove(e); };
+    const tMove = (e) => { const t = e.touches && e.touches[0]; if (!t) return; const now = performance.now(); finger.push([now, t.clientY]); while (finger.length > 2 && now - finger[0][0] > 100) finger.shift(); };
     // touch: the phone's own momentum is never interrupted. Settling the moment the finger lifted fought iOS's native
     // coast (two motions writing the scroll at once): the page jumped and ignored the finger (RV: "scrolling on mobile is
     // so horrible, everything is jumping"). Now the fling coasts out natively and only once the page has come to rest
     // (no scroll for 160ms) does it ease onto a stop, if it stopped between two (check, same rule as the wheel).
-    const tEnd = () => { touching = false; clearTimeout(timer); timer = setTimeout(check, 160); };
+    const tEnd = () => {
+      touching = false; clearTimeout(timer);
+      // phones: a swipe that ends between two stops (landing ↔ Work ↔ About, About's end ↔ footer) is carried onto the
+      // next stop by the site's own glide, starting at the finger's speed and slowing evenly into place, 1.1–1.6s, the
+      // click's rhythm (RV: "landing to Work is not seamless like the click"; "if I scroll it feels unnaturally
+      // rushed": Safari's own snap took about half a second). Safari's coast is stopped first (lenis.stop clips the
+      // overflow) and the glide starts from where the page really is, so only one motion ever writes the scroll.
+      // A nudge (under 4% of the screen, slow) goes back where it came from. Reading About stays native, and a fling
+      // from there still lands on the native snap marks.
+      const g = TOUCH && !introRef.current && !document.documentElement.classList.contains("menu-open") ? geo() : null;
+      const y = scrollY, seg = g && segOf(g, y);
+      if (seg) {
+        const [A, B] = seg, moved = y - flingFrom, t0 = trail[0], now = performance.now();
+        // the swipe's speed in page px/ms over its last ~100ms: from the finger itself (Safari sends too few scroll
+        // events during a quick swipe to read it from the page), else from the page
+        const f0 = finger[0], f1 = finger[finger.length - 1];
+        const v = f0 && f1[0] - f0[0] > 8 ? -(f1[1] - f0[1]) / (f1[0] - f0[0]) : t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;
+        const nudge = Math.abs(moved) < vpH() * 0.04 && Math.abs(v) < 0.3;
+        const to = nudge ? (Math.abs(flingFrom - A) <= Math.abs(flingFrom - B) ? A : B) : (Math.abs(v) > 0.15 ? Math.sign(v) : Math.sign(moved)) > 0 ? B : A;
+        snapOff(); lenis?.stop();   // clips the overflow for a frame: Safari's coast stops
+        requestAnimationFrame(() => {
+          lenis?.start();
+          // it carries straight on from the finger, never waiting or starting from rest (RV: "should not wait to see
+          // if they are scrolling, just continue with a gentle curve, especially going back to the landing"): an
+          // ease-out that leaves at the finger's speed, at least 1.5× its average pace, and slows gently into the stop.
+          // Driven here frame by frame from where the page really is (Safari's coast may have moved it one more frame;
+          // starting from Lenis' older position stepped the page back 40px)
+          const from = scrollY, dist = Math.abs(to - from); if (dist < 2) return;
+          const mv = Math.sign(v) === Math.sign(to - from) && Math.abs(v) > 0.05;
+          const dur = mv ? Math.min(1.6, Math.max(1.1, (3 * dist) / Math.abs(v) / 1000)) : 1.3;
+          const ease = openEaseFrom(mv ? Math.min(3, Math.max(1.5, (Math.abs(v) * dur * 1000) / dist)) : 1.5);
+          const t0 = performance.now(); snapping = true;
+          const step = (now) => {
+            if (!snapping) return;   // the finger came back down (tStart)
+            const t = Math.min(1, (now - t0) / (dur * 1000));
+            scrollTo(0, from + (to - from) * ease(t));
+            if (t < 1) touchGlide = requestAnimationFrame(step);
+            else { snapping = false; lastY = scrollY; lenis?.scrollTo(scrollY, { immediate: true, force: true }); }
+          };
+          touchGlide = requestAnimationFrame(step);
+        });
+        return;
+      }
+      timer = setTimeout(check, 160);
+    };
     let wTimer = 0;
     const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
-    addEventListener("scroll", onScroll, { passive: true }); addEventListener("touchstart", tStart, { passive: true });
+    addEventListener("scroll", onScroll, { passive: true }); addEventListener("touchstart", tStart, { passive: true }); addEventListener("touchmove", tMove, { passive: true });
     addEventListener("touchend", tEnd, { passive: true }); addEventListener("touchcancel", tEnd, { passive: true }); addEventListener("wheel", wheel, { passive: true });
-    return () => { wheelGate.fn = null; clearTimeout(timer); clearTimeout(wTimer); removeEventListener("scroll", onScroll); removeEventListener("touchstart", tStart); removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd); removeEventListener("wheel", wheel); };
+    return () => { wheelGate.fn = null; clearTimeout(timer); clearTimeout(wTimer); removeEventListener("scroll", onScroll); removeEventListener("touchstart", tStart); removeEventListener("touchmove", tMove); removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd); removeEventListener("wheel", wheel); };
   }, []);
   const toY = (frac) => (e) => { e.preventDefault(); scrollToVh(frac ? LAND_VH : 0); };
   const toContact = (e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); };
@@ -2139,7 +2228,7 @@ function App() {
   // arriving back from a project page: jump straight to the section that was asked for
   useLayoutEffect(() => {   // before paint, so the page never shows its top first
     const t = pendingTarget; pendingTarget = null; if (!t) return;
-    const at = () => { const el = track.current; return t === "work" ? el.offsetTop + (LAND_VH / 100) * vpH()
+    const at = () => { const el = track.current; return t === "work" ? trackY(el, LAND_VH)
       : t === "about" ? aboutRest() : document.documentElement.scrollHeight; };
     const land = () => { const y = at(); lenis?.resize(); scrollTo(0, y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
     land();
@@ -2161,7 +2250,6 @@ function App() {
 
   return (
     <main className="page">
-      {TOUCH && <SnapMarks track={track} />}
       <CardCursor />
       <div className="nav-shade" data-on={shade} aria-hidden="true" />
       <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />

@@ -21,7 +21,9 @@
   @property --tile { syntax: '<color>'; inherits: true; initial-value: #151515; }
   @property --bg-bright { syntax: '<number>'; inherits: true; initial-value: .55; }
   @property --foot-bright { syntax: '<number>'; inherits: true; initial-value: .9; }
-  :root { transition: --bg .7s cubic-bezier(.4, 0, .2, 1), --fg .7s cubic-bezier(.4, 0, .2, 1), --fg-90 .7s cubic-bezier(.4, 0, .2, 1), --fg-80 .7s cubic-bezier(.4, 0, .2, 1), --fg-70 .7s cubic-bezier(.4, 0, .2, 1), --fg-55 .7s cubic-bezier(.4, 0, .2, 1), --line .7s cubic-bezier(.4, 0, .2, 1), --line-strong .7s cubic-bezier(.4, 0, .2, 1), --glass .7s cubic-bezier(.4, 0, .2, 1), --glass-hover .7s cubic-bezier(.4, 0, .2, 1), --tile .7s cubic-bezier(.4, 0, .2, 1), --bg-bright .7s cubic-bezier(.4, 0, .2, 1), --foot-bright .7s cubic-bezier(.4, 0, .2, 1); }
+  @property --bg-dim { syntax: '<color>'; inherits: true; initial-value: rgba(0,0,0,.45); }
+  @property --foot-dim { syntax: '<color>'; inherits: true; initial-value: rgba(0,0,0,.1); }
+  :root { transition: --bg .7s cubic-bezier(.4, 0, .2, 1), --fg .7s cubic-bezier(.4, 0, .2, 1), --fg-90 .7s cubic-bezier(.4, 0, .2, 1), --fg-80 .7s cubic-bezier(.4, 0, .2, 1), --fg-70 .7s cubic-bezier(.4, 0, .2, 1), --fg-55 .7s cubic-bezier(.4, 0, .2, 1), --line .7s cubic-bezier(.4, 0, .2, 1), --line-strong .7s cubic-bezier(.4, 0, .2, 1), --glass .7s cubic-bezier(.4, 0, .2, 1), --glass-hover .7s cubic-bezier(.4, 0, .2, 1), --tile .7s cubic-bezier(.4, 0, .2, 1), --bg-bright .7s cubic-bezier(.4, 0, .2, 1), --foot-bright .7s cubic-bezier(.4, 0, .2, 1), --bg-dim .7s cubic-bezier(.4, 0, .2, 1), --foot-dim .7s cubic-bezier(.4, 0, .2, 1); }
   @media (prefers-reduced-motion: reduce) { :root { transition: none; } }
   /* dark (default) and light themes */
   :root {
@@ -29,8 +31,8 @@
     --fs-lead: clamp(20px, 1.8vw, 28px);    /* footer statement */
     --fs-body: clamp(16px, 1.1vw, 18px);    /* story, About details, tagline, project title, email */
     --fs-ui: 14px;                          /* menu, disciplines, buttons */
-    --fs-label: 12px;                       /* small uppercase labels, .08em tracking */ --bg: #0b0b0b; --fg: #ffffff; --fg-90: #e6e6e6; --fg-80: #d6d6d6; --fg-70: rgba(255,255,255,.7); --fg-55: rgba(255,255,255,.58); --line: rgba(255,255,255,.15); --line-strong: rgba(255,255,255,.28); --glass: rgba(0,0,0,.25); --glass-hover: rgba(255,255,255,.14); --tile: #151515; --bg-bright: .55; }
-  :root[data-theme="light"] { --foot-bright: 1.05; --bg: #f5f5f7; --fg: #1d1d1f; --fg-90: #2c2c2e; --fg-80: #424245; --fg-70: rgba(29,29,31,.72); --fg-55: rgba(29,29,31,.6); --line: rgba(29,29,31,.14); --line-strong: rgba(29,29,31,.24); --glass: rgba(255,255,255,.45); --glass-hover: rgba(255,255,255,.75); --tile: #e8e8ed; --bg-bright: 1.12; }
+    --fs-label: 12px;                       /* small uppercase labels, .08em tracking */ --bg: #0b0b0b; --fg: #ffffff; --fg-90: #e6e6e6; --fg-80: #d6d6d6; --fg-70: rgba(255,255,255,.7); --fg-55: rgba(255,255,255,.58); --line: rgba(255,255,255,.15); --line-strong: rgba(255,255,255,.28); --glass: rgba(0,0,0,.25); --glass-hover: rgba(255,255,255,.14); --tile: #151515; --bg-bright: .55; --bg-dim: rgba(0,0,0,.45); --foot-dim: rgba(0,0,0,.1); }
+  :root[data-theme="light"] { --foot-bright: 1.05; --bg: #f5f5f7; --fg: #1d1d1f; --fg-90: #2c2c2e; --fg-80: #424245; --fg-70: rgba(29,29,31,.72); --fg-55: rgba(29,29,31,.6); --line: rgba(29,29,31,.14); --line-strong: rgba(29,29,31,.24); --glass: rgba(255,255,255,.45); --glass-hover: rgba(255,255,255,.75); --tile: #e8e8ed; --bg-bright: 1.12; --bg-dim: rgba(255,255,255,.12); --foot-dim: rgba(255,255,255,.05); }
   :root { --T: min(7.2vw, 12.5vh); --rx: 44vw; --ry: 38vh; }
   .theme-toggle { justify-self: end; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: 999px; border: 0; background: transparent; color: #fff; font: inherit; font-size: var(--fs-ui); letter-spacing: .02em; cursor: pointer; }
   .theme-toggle:hover { opacity: .6; }
@@ -46,10 +48,6 @@
   @media (prefers-reduced-motion: reduce) { .tt-icon * { transition: none !important; } }
   * { box-sizing: border-box; }
   html.lenis, html.lenis body { height: auto; }
-  html.snap { scroll-snap-type: y mandatory; }   /* phones only, while the finger drives (app.jsx snapOn / SnapMarks) */
-  .snaps { position: absolute; left: 0; top: 0; width: 1px; height: 0; pointer-events: none; }
-  .snaps i { position: absolute; left: 0; width: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
-  .snaps i:last-child { scroll-snap-align: end; }
   .lenis.lenis-smooth { scroll-behavior: auto !important; }
   .lenis.lenis-stopped { overflow: clip; }
   html, body { margin: 0; background: var(--bg); overscroll-behavior: none; overflow-x: clip; }
@@ -60,7 +58,7 @@
   .track { position: relative; }   /* height set from TRACK_VH in app.jsx */
   .stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
 
-  .nav { position: fixed; inset: 0 0 auto 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 22px max(clamp(20px, 3vw, 38px), (100% - var(--max)) / 2); font-size: var(--fs-ui); letter-spacing: 0.01em; mix-blend-mode: difference; }
+  .nav { position: fixed; inset: 0 0 auto 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 22px max(clamp(20px, 3vw, 38px), (100% - var(--max)) / 2); font-size: var(--fs-ui); letter-spacing: 0.01em; }   /* no difference blend (it re-blended the nav against everything moving under it, every frame); the phones never had it */
   .nav a, .nav span { color: #fff; text-decoration: none; }
   .nav-shade { position: fixed; inset: 0 0 auto 0; height: 128px; z-index: 4; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, transparent 100%); opacity: 0; transition: opacity .35s ease; }
   .nav-shade[data-on="true"] { opacity: 1; }
@@ -137,12 +135,11 @@
   @media (hover: hover) and (pointer: fine) { html[data-arrow-cursor] .stage[data-home="true"] { cursor: none; } }
   @media (hover: hover) and (pointer: fine) { .work-ui .arrow { visibility: hidden; } }   /* the cursor says PREV / NEXT; touch keeps the buttons */
   .work-bg { position: absolute; inset: -60px; z-index: 0; will-change: opacity; }   /* its own layer: fading it never redraws the picture */
-  .work-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(90px) saturate(1.3) brightness(var(--bg-bright)); transform: scale(1.3); }
+  /* the backdrop pictures arrive already blurred (softOf in app.jsx): NO filter here. A live blur on a full-screen layer
+     froze iPhone Safari for 1–2s on every section change. Brightness is a plain tinted layer on top instead. */
+  .work-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); }
+  .work-bg::after { content: ""; position: absolute; inset: 0; z-index: 100000; background: var(--bg-dim); pointer-events: none; }
   .work-bg-pic { position: absolute; inset: 0; }
-  /* the footer's look: a real Gaussian blur over the small pre-blurred picture (silky, no stretched-pixel creases).
-     Blurring a 64px picture is cheap, unlike the 2400px photo that made first entry lag; each picture is its own layer,
-     so crossfades only change opacity */
-  .work-bg img.soft { filter: blur(70px) saturate(1.3) brightness(var(--bg-bright)); transform: scale(1.3); }   /* deep blur, like the footer: colour fields, no shapes */
   .work-bg-pic { will-change: opacity; }
   .work-ui { position: absolute; z-index: 4; left: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); margin-left: calc(var(--cw) / -2); bottom: max(3vh, calc(50% - var(--cw) / 3 - 92px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   /* progress line under the count: one hairline segment per project, the current one lit */
@@ -241,14 +238,15 @@
   .foot-track { position: relative; height: 100vh; height: 100svh; }   /* its own full screen, as before (no pinned scroll stretch) */
   .foot-stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--fg); }
   .foot-bg { position: absolute; inset: -80px; isolation: isolate; }
-  .foot-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.9) brightness(var(--foot-bright, .9)); transform: scale(1.15); opacity: 0; z-index: 0; transition: opacity 0s linear 1.8s; will-change: opacity; }
-  .foot-bg img { will-change: opacity; backface-visibility: hidden; }   /* each blurred photo is its own GPU layer: blurred once, then only faded */
+  .foot-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.15); opacity: 0; z-index: 0; transition: opacity 0s linear 1.8s; will-change: opacity; }
+  .foot-bg img { will-change: opacity; backface-visibility: hidden; }   /* pre-blurred pictures (softOf, saturation baked in): no filter, only faded */
+  .foot-bg::after { content: ""; position: absolute; inset: 0; z-index: 3; background: var(--foot-dim); pointer-events: none; }
   .foot-bg img.off { display: none; }   /* only the showing, under and next photos exist as layers (app.jsx, footCls) */
   .foot-bg img.under { opacity: 1; z-index: 1; transition: none; }
   .foot-bg img.on { opacity: 1; z-index: 2; transition: opacity 1.6s ease-in-out; }
   /* wash = multiply (dark) / screen (light) of a grey gradient: grey g at a point reproduces the old --bg wash at alpha 1-g (dark) or g (light) */
-  .foot-knock { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: multiply; background: linear-gradient(to bottom, #000 0%, #1f1f1f 38%, #c7c7c7 100%); --ink: #fff; }
-  :root[data-theme="light"] .foot-knock { mix-blend-mode: screen; background: linear-gradient(to bottom, #fff 0%, #e0e0e0 38%, #383838 100%); --ink: #000; }
+  .foot-knock { position: absolute; inset: 0; display: block; overflow: hidden; }   /* the wash, letters cut out (app.jsx Footer) */
+  .foot-knock stop { stop-color: var(--bg); }
   .foot-letter { position: absolute; left: 0; top: 0; display: block; color: var(--ink); will-change: transform; backface-visibility: hidden; }
   .foot-letter svg { display: block; overflow: visible; }
   .foot-hit { position: absolute; pointer-events: auto; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
