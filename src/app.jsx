@@ -125,6 +125,62 @@ function useBus(fn, deps) {
   useEffect(() => { listeners.add(fn); return () => listeners.delete(fn); }, deps);
 }
 
+/* ---------- shared easings & UI helpers ---------- */
+const EASE_OUT = [0.23, 1, 0.32, 1];
+const EASE_IO = [0.65, 0, 0.35, 1];
+// pause background intervals when the tab is hidden so timers never queue up
+function useVisibleInterval(fn, ms) {
+  const cb = useRef(fn); cb.current = fn;
+  useEffect(() => {
+    let id = 0;
+    const sync = () => { clearInterval(id); id = 0; if (!document.hidden) id = setInterval(() => cb.current(), ms); };
+    sync(); document.addEventListener("visibilitychange", sync);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", sync); };
+  }, [ms]);
+}
+// focus trap + restore for modal overlays (mobile menu, photo lightbox)
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function useFocusTrap(active, ref) {
+  useEffect(() => {
+    if (!active) return;
+    const prev = document.activeElement, el = ref.current;
+    if (el) { const first = el.querySelector(FOCUSABLE); (first || el).focus?.({ preventScroll: true }); }
+    const onKey = (e) => {
+      if (e.key !== "Tab" || !el) return;
+      const items = [...el.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    addEventListener("keydown", onKey);
+    return () => { removeEventListener("keydown", onKey); prev?.focus?.({ preventScroll: true }); };
+  }, [active]);
+}
+// click-to-copy email with in-place morphing "Copied" confirmation (Cmd/Ctrl-click still opens mailto:)
+function CopyEmail({ className = "", addr = "drvigneshravichandhran@gmail.com" }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const ok = () => { setCopied(true); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1800); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(addr).then(ok, () => { window.location.href = `mailto:${addr}`; });
+    else {
+      try { const ta = document.createElement("textarea"); ta.value = addr; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); ok(); }
+      catch { window.location.href = `mailto:${addr}`; }
+    }
+  };
+  return (
+    <a className={`copy-mail ${className}`.trim()} href={`mailto:${addr}`} onClick={copy} data-copied={copied} title="Click to copy email">
+      <span className="cm-addr">{addr}</span>
+      <span className="cm-done" aria-hidden="true">Copied</span>
+      <span className="sr-only" aria-live="polite">{copied ? "Email copied to clipboard" : ""}</span>
+    </a>
+  );
+}
+
 /* ---------- photos ---------- */
 import i0 from "../img/00.jpg"; import i1 from "../img/01.jpg"; import i2 from "../img/02.jpg";
 import i3 from "../img/03.jpg"; import i4 from "../img/04.jpg"; import i5 from "../img/05.jpg";
@@ -170,20 +226,22 @@ const INTRO_REVEAL_S = 2;
 const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
 let introPlayed = false;
 function HeroFrame({ scale, opacity, win, frozen, onShow }) {
-  // cycle the Work covers (same order as the work row) until the visitor starts scrolling. The next cover is decoded
-  // before it's shown, and the old one stays opaque underneath while it fades in on top, so it's always a crossfade
-  // (switching to a photo that hadn't loaded yet played the fade over nothing and then popped in, like a cut)
+  // cycle the Work covers (same order as the work row) until the visitor starts scrolling. Pauses when the tab is hidden.
   const [[n, prev], setPair] = useState([0, null]);
+  const reduce = useReducedMotion();
   useEffect(() => {
     if (frozen) return;
-    let stop = false, t;
-    const tick = () => {
+    let stop = false, t = 0;
+    const arm = () => {
+      clearTimeout(t);
+      if (stop || document.hidden) return;
       const next = (n + 1) % WORK.length;
       const wait = new Promise((r) => (t = setTimeout(r, 2200)));
-      Promise.all([wait, decodeImg(WORK[next].src)]).then(() => { if (!stop) setPair([next, n]); });
+      Promise.all([wait, decodeImg(WORK[next].src)]).then(() => { if (!stop && !document.hidden) setPair([next, n]); });
     };
-    tick();
-    return () => { stop = true; clearTimeout(t); };
+    arm();
+    document.addEventListener("visibilitychange", arm);
+    return () => { stop = true; clearTimeout(t); document.removeEventListener("visibilitychange", arm); };
   }, [frozen, n]);
   useEffect(() => { onShow(n); }, [n]);
   return (
@@ -195,8 +253,9 @@ function HeroFrame({ scale, opacity, win, frozen, onShow }) {
       <motion.div className="hero-inner" style={{ scaleX: win.ix, scaleY: win.iy }}>
         {prev != null && <img key={`p${prev}`} src={WORK[prev].src} alt="" draggable="false" />}
         <motion.img key={n} src={WORK[n].src} alt="" draggable="false"
-          initial={prev == null ? false : { opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }} />
+          initial={prev == null ? false : reduce ? { opacity: 0 } : { opacity: 0, scale: 1.06 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: reduce ? 0.45 : 1.1, ease: EASE_OUT }} />
       </motion.div>
       </motion.div>
     </motion.div>
@@ -912,6 +971,8 @@ function MenuBig({ word, i, href, onClick, on }) {
 function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
   // phones: full-screen menu, page scroll paused while open; a tap closes it and goes to the section
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  useFocusTrap(menuOpen, menuRef);
   useEffect(() => {
     if (!menuOpen) return;
     lenis?.stop(); document.documentElement.classList.add("menu-open");
@@ -936,14 +997,14 @@ function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
             onClick={() => setMenuOpen((o) => !o)}><span /><span /></button>
         </div>
       </header>
-      <div id="mobile-menu" className="mmenu" data-open={menuOpen} aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
+      <div ref={menuRef} id="mobile-menu" className="mmenu" data-open={menuOpen} aria-hidden={!menuOpen} inert={menuOpen ? undefined : ""}>
         <nav aria-label="Menu">
           <MenuBig word="WORK" i={0} href="/#work" onClick={go2(onWork)} on={section === "work"} />
           <MenuBig word="ABOUT" i={1} href="/#about" onClick={go2(onAbout)} on={section === "about"} />
           <MenuBig word="CONTACT" i={2} href="/#contact" onClick={go2(onContact)} on={section === "contact"} />
         </nav>
         <div className="mmenu-foot">
-          <a href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
+          <CopyEmail />
           <span>Perth, Australia (GMT+8)</span>
         </div>
       </div>
@@ -1103,9 +1164,9 @@ function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cl
   }), 50);
 }
 async function transitionTo(path, { from = null, target = null, index = null, push = true } = {}) {
-  // back to Work: the card it folds into and its two neighbours, so no side card pops in as it lands
+  // back to Work: brief pre-decode (80ms cap so clicks never stall; glide() holds the ghost until the landing image decodes)
   const srcs = path === "/" && index != null ? [-1, 0, 1].map((d) => WORK[(index + d + WORK.length) % WORK.length].src) : [landingPhoto(path, index)].filter(Boolean);
-  if (srcs.length) await Promise.race([Promise.all(srcs.map(decodeImg)), new Promise((r) => setTimeout(r, 450))]);
+  if (srcs.length) await Promise.race([Promise.all(srcs.map(decodeImg)), new Promise((r) => setTimeout(r, 80))]);
   const to = () => (path === "/" ? index != null && document.querySelector(`.card[data-i="${index}"]`) : document.querySelector(".pb img.is-hero, .proj-hero, .photo-tile.is-hero"));
   glide({ from, to, update: () => navigate(path, target, index, push), cls: "vt-page" });
 }
@@ -1151,29 +1212,38 @@ function Description({ text }) {
 /* ---------- project page: big "Client, headline." title with the description under it, a rule with Client / Year / Role, then the hero ---------- */
 function ProjectPage({ p }) {
   const i = WORK.indexOf(p), next = WORK[(i + 1) % WORK.length], prev = WORK[(i - 1 + WORK.length) % WORK.length];
+  const reduce = useReducedMotion();
   const home = (target) => (e) => { e.preventDefault(); transitionTo("/", { target }); };
   const back = (e) => { e?.preventDefault(); backToWork(p); };
   // arriving from a Work card: the photo flies into place, so skip the hero's own reveal and let the text follow it
   const [viaCard] = useState(() => document.documentElement.classList.contains("vt-page"));
+  const headRef = useRef(null);
+  const [pastHead, setPastHead] = useState(false);
+  useEffect(() => {
+    const el = headRef.current; if (!el) return;
+    const io = new IntersectionObserver(([en]) => setPastHead(!en.isIntersecting && en.boundingClientRect.top < 0), { threshold: 0 });
+    io.observe(el); return () => io.disconnect();
+  }, []);
   useEffect(() => { document.title = `${p.layout === "photography" ? p.title : p.client} — Vignesh Ravichandran`; return () => { document.title = "Vignesh Ravichandran — Image Trail"; }; }, [p]);
   useEffect(() => { const k = (e) => { if (e.key === "Escape" && !document.documentElement.classList.contains("lb-open")) back(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [p]);
   const photoPage = p.layout === "photography";
   const [lightbox, setLightbox] = useState(-1);
-  const openPhoto = async (i, tile) => {
-    const img = new Image(); img.src = p.photos[i].src;
-    await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 450))]);
+  // start the lightbox glide immediately using the already-loaded tile; full-res loads in parallel and sharpens on arrival
+  const openPhoto = (i, tile) => {
+    lbLoad(p.photos[i].src);
     viewMorph("lb-photo", tile, () => setLightbox(i), () => document.querySelector(".lightbox img.lb-photo"));
   };
   const closePhoto = (i) => viewMorph("lb-photo", document.querySelector(".lightbox img.lb-photo"), () => setLightbox(-1), () => document.querySelectorAll(".photo-tile")[i]);
-  // arriving by a page transition the text starts rising at once, while the old page is still fading out: a later
-  // start left a beat with only the nav and photo on screen, which read as the page blinking
+  // arriving by a page transition the text starts rising at once, while the old page is still fading out
   const lag = viaCard ? 0.04 : 0.1;
-  const rise = (n) => ({ initial: { opacity: 0, y: viaCard ? 14 : 24, filter: viaCard ? "blur(3px)" : "blur(6px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: { duration: viaCard ? 0.75 : 0.9, delay: lag + n * 0.06, ease: [0.22, 1, 0.36, 1] } });
+  const rise = (n) => reduce
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3, ease: EASE_OUT } }
+    : { initial: { opacity: 0, y: viaCard ? 14 : 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: viaCard ? 0.75 : 0.9, delay: lag + n * 0.06, ease: EASE_OUT } };
   return (
     <main className="page proj" data-slug={p.slug}>
       <div className="proj-shade" aria-hidden="true" />
       <SiteNav section="work" onTop={home(null)} onWork={back} onAbout={home("about")} onContact={(e) => { e.preventDefault(); smoothTo(document.documentElement.scrollHeight); }} />
-      <header className="proj-head">
+      <header ref={headRef} className="proj-head">
         <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
         <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>{p.sep ?? ","}<br />{p.headline}</> : null}</motion.h1>
         {p.description && <motion.div className="proj-desc" {...rise(2)}><Description text={p.description} /></motion.div>}
@@ -1191,14 +1261,21 @@ function ProjectPage({ p }) {
       ) : (
         p.body && p.body.length > 0 ? <ProjectBody blocks={p.body} viaCard={viaCard} /> : <>
           {/* no Page blocks yet: the cover stands in. The hero: either the Work card that flew here, or (direct visit) the site's mask reveal — window grows to full, photo 115% → 100% */}
-          <motion.figure className={`proj-hero${p.mobileRatio ? " has-mobile" : ""}`} style={p.mobileRatio ? { "--m-ratio": p.mobileRatio } : undefined} initial={viaCard ? false : { clipPath: "inset(14% 18% 14% 18% round 10px)" }} animate={{ clipPath: "inset(0% 0% 0% 0% round 10px)" }}
-            transition={{ duration: 1.3, delay: 0.35, ease: [0.65, 0, 0.35, 1] }}>
-            <motion.img src={p.src} alt="" initial={viaCard ? false : { scale: HERO_ZOOM }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.35, ease: [0.22, 1, 0.36, 1] }} />
+          <motion.figure className={`proj-hero${p.mobileRatio ? " has-mobile" : ""}`} style={p.mobileRatio ? { "--m-ratio": p.mobileRatio } : undefined} initial={viaCard || reduce ? false : { clipPath: "inset(14% 18% 14% 18% round 10px)" }} animate={{ clipPath: "inset(0% 0% 0% 0% round 10px)" }}
+            transition={{ duration: 1.3, delay: 0.35, ease: EASE_IO }}>
+            <motion.img src={p.src} alt="" initial={viaCard || reduce ? false : { scale: HERO_ZOOM }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.35, ease: EASE_OUT }} />
           </motion.figure>
         </>
       )}
       {p.embed && <EmbedStory src={p.embed} title={`${p.client}, the interactive story`} />}
       {lightbox >= 0 && <Lightbox photos={p.photos} start={lightbox} onClose={closePhoto} />}
+      {/* quiet floating return + back-to-top pill once scrolled past the header */}
+      <div className="proj-float" data-on={pastHead && lightbox < 0} aria-hidden={!pastHead || lightbox >= 0}>
+        <a href="/#work" onClick={back} tabIndex={pastHead && lightbox < 0 ? 0 : -1}><span aria-hidden="true">←</span> Work</a>
+        <button type="button" onClick={() => smoothTo(0)} aria-label="Back to top" tabIndex={pastHead && lightbox < 0 ? 0 : -1}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
+        </button>
+      </div>
       {/* previous / next: the chosen photo flies up into that project's hero, so people can browse without going back */}
       <nav className="proj-pager" aria-label="More projects">
         {[[prev, "proj-prev", <><span aria-hidden="true">←</span> Previous</>], [next, "proj-fwd", <>Next <span aria-hidden="true">→</span></>]].map(([q, cls, label]) => (
@@ -1222,10 +1299,13 @@ const footCls = (i, n, prev) => (i === n ? "on" : i === prev ? "under" : i === (
 /* ---------- minimal footer for every page except home (home keeps the big falling-VIGNESH footer): services + contact ---------- */
 const SERVICES = ["Art direction", "Creative strategy", "UI/UX design", "Motion", "Digital experiences"];
 function MiniFooter() {
-  const show = { initial: { opacity: 0, y: 16 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -10% 0px" }, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } };
-  // same backdrop as the big footer: the photos, heavily blurred, crossfading every 2.6s (the old one stays opaque underneath)
+  const reduce = useReducedMotion();
+  const show = reduce
+    ? { initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true }, transition: { duration: 0.3, ease: EASE_OUT } }
+    : { initial: { opacity: 0, y: 16 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -10% 0px" }, transition: { duration: 0.8, ease: EASE_OUT } };
+  // same backdrop as the big footer: the photos, heavily blurred, crossfading every 2.6s (pauses when tab is hidden)
   const [n, setN] = useState(0);
-  useEffect(() => { const id = setInterval(() => setN((v) => (v + 1) % 10), 2600); return () => clearInterval(id); }, []);
+  useVisibleInterval(() => setN((v) => (v + 1) % 10), 2600);
   const prev = (n + 9) % 10;
   const bgRef = useRef(null);
   useEffect(() => {   // decode the photos in idle time so the crossfades never stall
@@ -1247,7 +1327,7 @@ function MiniFooter() {
         </div>
         <div>
           <h2>Contact</h2>
-          <a className="mini-mail" href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
+          <CopyEmail className="mini-mail" />
           <p>Perth, Australia (GMT+8)</p>
         </div>
       </motion.div>
@@ -1267,9 +1347,12 @@ const embedUrl = (u) => {
   return yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}` : vm ? `https://player.vimeo.com/video/${vm[1]}` : null;
 };
 function ProjectBody({ blocks, viaCard }) {
+  const reduce = useReducedMotion();
   // each block eases up as it scrolls in, once; the sizes match the studio's Full bleed / Wide / Inset choice.
   // The first block's picture is where a Work card lands, so arriving from a card it's simply there.
-  const showAll = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -8% 0px" }, transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] } };
+  const showAll = reduce
+    ? { initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true }, transition: { duration: 0.3, ease: EASE_OUT } }
+    : { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -8% 0px" }, transition: { duration: 0.9, ease: EASE_OUT } };
   const cap = (b) => (b.caption ? <figcaption>{b.caption}</figcaption> : null);
   const one = (b, first) => {
     const show = first && viaCard ? {} : showAll;
@@ -1311,26 +1394,31 @@ function ProjectBody({ blocks, viaCard }) {
 
 // a project's own interactive page (same origin), as tall as its content so the site's scroll carries straight through it
 function EmbedStory({ src, title }) {
-  const [h, setH] = useState(1600);
+  const reduce = useReducedMotion();
+  const [h, setH] = useState(480);
+  const [loaded, setLoaded] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
     const f = ref.current; let ro = null;
     const hook = () => {
       const b = f && f.contentDocument && f.contentDocument.body; if (!b) return;
-      ro?.disconnect(); ro = new ResizeObserver(() => setH(Math.ceil(b.getBoundingClientRect().height))); ro.observe(b);
+      const measure = () => { const nh = Math.ceil(b.getBoundingClientRect().height); if (nh > 40) { setH(nh); setLoaded(true); } };
+      measure(); ro?.disconnect(); ro = new ResizeObserver(measure); ro.observe(b);
     };
     f.addEventListener("load", hook); hook();
     return () => { f.removeEventListener("load", hook); ro?.disconnect(); };
   }, []);
   return (
-    <motion.section className="proj-embed" style={{ height: h }} initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
+    <motion.section className="proj-embed" data-loaded={loaded} style={{ height: h }}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: reduce ? 0.3 : 0.9, ease: EASE_OUT }}>
       <iframe ref={ref} src={src} aria-label={title} />
     </motion.section>
   );
 }
 
 function PhotoGrid({ photos, viaCard, onOpen }) {
+  const reduce = useReducedMotion();
   const cols = () => (innerWidth <= 700 ? 4 : innerWidth <= 1100 ? 3 : 5);
   const [n, setN] = useState(cols);
   useEffect(() => { const r = () => setN(cols()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
@@ -1339,8 +1427,8 @@ function PhotoGrid({ photos, viaCard, onOpen }) {
       {photos.map((ph, i) => (
         <motion.button key={i} type="button" className={`photo-tile${i === 0 ? " is-hero" : ""}`} onClick={(e) => onOpen(i, e.currentTarget)} aria-label={`View photo ${i + 1} of ${photos.length}`}
           style={{ aspectRatio: `${ph.w} / ${ph.h}` }}
-          initial={i === 0 && viaCard ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: 0.9, delay: (i % n) * 0.06, ease: [0.22, 1, 0.36, 1] }}>
+          initial={i === 0 && viaCard ? false : reduce ? { opacity: 0 } : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: reduce ? 0.3 : 0.9, delay: reduce ? 0 : (i % n) * 0.06, ease: EASE_OUT }}>
           <img src={ph.tile} alt="" loading={i < n ? "eager" : "lazy"} decoding="async" width={ph.w} height={ph.h} />
         </motion.button>
       ))}
@@ -1354,6 +1442,8 @@ const lbLoad = (src) => (lbReady.has(src) ? Promise.resolve() : decodeImg(src).t
 function Lightbox({ photos, start, onClose }) {
   const [i, setI] = useState(start);
   const [, bump] = useState(0);
+  const lbRef = useRef(null);
+  useFocusTrap(true, lbRef);
   const go = (d) => setI((v) => (v + d + photos.length) % photos.length);
   // switching is instant: the neighbours' full photos are decoded ahead, and a photo not ready yet shows its (already
   // loaded) tile and sharpens into the full one the moment it has decoded
@@ -1365,7 +1455,39 @@ function Lightbox({ photos, start, onClose }) {
   }, [i]);
   const iRef = useRef(start); iRef.current = i;
   const close = () => onClose(iRef.current);   // flies back into the tile of the photo currently shown
-  const down = useRef(null);
+  // 1:1 drag tracking (horizontal swipe between photos with velocity check; vertical swipe-down to dismiss)
+  const dragX = useMotionValue(0), dragY = useMotionValue(0);
+  const dragScale = useTransform(dragY, [0, 260], [1, 0.88]);
+  const dragOp = useTransform(dragY, [0, 260], [1, 0.35]);
+  const ptr = useRef(null), swiped = useRef(false);
+  const onDown = (e) => {
+    if (ptr.current || e.target.closest("button")) return;
+    ptr.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), axis: null };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onMove = (e) => {
+    const p = ptr.current; if (!p || e.pointerId !== p.id) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (!p.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) p.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+    if (p.axis === "x") dragX.set(dx);
+    else if (p.axis === "y") dragY.set(dy > 0 ? dy : dy * 0.25);   // upward drag gets soft friction
+  };
+  const onUp = (e) => {
+    const p = ptr.current; if (!p || e.pointerId !== p.id) return;
+    ptr.current = null;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(1, performance.now() - p.t);
+    if (p.axis === "x") {
+      swiped.current = true; setTimeout(() => { swiped.current = false; }, 60);
+      const vel = Math.abs(dx) / dt;
+      if (Math.abs(dx) > 50 || vel > 0.11) { dragX.set(0); go(dx < 0 ? 1 : -1); }
+      else animate(dragX, 0, { type: "spring", stiffness: 380, damping: 32 });
+    } else if (p.axis === "y") {
+      swiped.current = true; setTimeout(() => { swiped.current = false; }, 60);
+      const vel = dy / dt;
+      if (dy > 90 || (dy > 24 && vel > 0.11)) { close(); return; }
+      animate(dragY, 0, { type: "spring", stiffness: 380, damping: 32 });
+    }
+  };
   useEffect(() => {
     lenis?.stop(); document.documentElement.classList.add("lb-open");
     const k = (e) => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
@@ -1374,13 +1496,14 @@ function Lightbox({ photos, start, onClose }) {
   }, []);
   const ph = photos[i];
   return createPortal(
-    <motion.div className="lightbox" role="dialog" aria-modal="true" aria-label={`Photo ${i + 1} of ${photos.length}`}
-      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
-      onPointerDown={(e) => { down.current = e.clientX; }}
-      onPointerUp={(e) => { const dx = e.clientX - (down.current ?? e.clientX); down.current = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
+    <motion.div ref={lbRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`Photo ${i + 1} of ${photos.length}`} tabIndex={-1}
+      style={{ opacity: dragOp }}
+      onClick={(e) => { if (!swiped.current && e.target === e.currentTarget) close(); }}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       {/* stepping between photos: a quick crossfade with a slight settle, the site's ease-out */}
-      <motion.img key={i} className="lb-photo" src={lbReady.has(ph.src) || i === start ? ph.src : ph.tile} alt="" style={lbSize(ph)}
-        initial={i === start ? false : { opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+      <motion.img key={i} className="lb-photo" src={lbReady.has(ph.src) ? ph.src : ph.tile} alt=""
+        style={{ ...lbSize(ph), x: dragX, y: dragY, scale: dragScale }}
+        initial={i === start ? false : { opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE_OUT }}
         draggable="false" />
       <button className="lb-close" type="button" onClick={close} aria-label="Close"><span /><span /></button>
       <button className="lb-arrow lb-prev" type="button" onClick={() => go(-1)} aria-label="Previous photo">←</button>
@@ -1475,7 +1598,7 @@ function footMorphs() {
 }
 // each letter is an outline in a 1.2em × 1.4em box (baseline 1.1em down), moved as its own GPU layer
 const LBOX = { w: 1.2, h: 1.4, bl: 1.1 };
-function FallLetter({ l, i, f, x, base, fs, vh, m }) {
+function FallLetter({ l, i, f, x, base, fs, vh, m, reduce }) {
   const el = useRef(null), path = useRef(null);
   const leg = useRef({ up: false, t0: 0, e0: 0, e: 0 });
   // scroll-linked fall: drops from above the frame, swinging in and settling upright in its place in the word
@@ -1484,6 +1607,13 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
     const g = leg.current;
     const set = () => {
       const v = f.get();
+      if (reduce) {
+        if (el.current) {
+          el.current.setAttribute("transform", `translate(${x.toFixed(2)} ${base.toFixed(2)}) translate(${-half} ${-blPx})`);
+          el.current.setAttribute("opacity", clamp01(v / FOOT_SETTLED).toFixed(3));
+        }
+        return;
+      }
       const t = segF(v, l.d, l.d + FOOT_FALL);
       // the same speed both ways (RV: "the footer words are not going back up at the same speed they dropped"): falling,
       // a letter arrives fast and eases into its spot; lifting, it leaves its spot just as fast and eases out of view.
@@ -1507,11 +1637,11 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
       if (Math.abs(r) > 0.02) tf += ` translate(0 ${-mid}) rotate(${r.toFixed(3)}) translate(0 ${mid})`;
       if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)} ${(1 - 0.07 * k).toFixed(4)})`;
       tf += ` translate(${-half} ${-blPx})`;
-      if (el.current) el.current.setAttribute("transform", tf);
+      if (el.current) { el.current.removeAttribute("opacity"); el.current.setAttribute("transform", tf); }
     };
     set();
     return f.on("change", set);
-  }, [f, x, base, fs, vh]);
+  }, [f, x, base, fs, vh, reduce]);
   // hover / press morph: the outline flows into its cut-paper shape and slides to its new spot in the word
   useEffect(() => {
     const M = footMorphs()[i];
@@ -1534,6 +1664,7 @@ function FallLetter({ l, i, f, x, base, fs, vh, m }) {
 }
 function Footer({ toTop }) {
   const ref = useRef(null);
+  const reduce = useReducedMotion();
   // The drop plays at the site's pace (~1.1s of visible fall, FOOT_RUN), never scrubbed by the scroll: tied to the
   // glide it fell in ~0.25s during the rush, mostly below the fold. It starts once the word's resting place is on
   // screen, so the whole fall is seen; scrolling back up lifts the letters out the way they came (1.1s), starting at
@@ -1585,10 +1716,9 @@ function Footer({ toTop }) {
   const tagTop = Math.max(sh * 0.12, capTop - sh * 0.12);
   const linksTop = base + sh * 0.05;
   wordAt.current = Math.min(0.95, (base + fs * 0.1) / sh);   // the word's baseline is on screen
-  // backdrop: the landing rotation, heavily blurred. Every photo stays mounted; the next one fades in over the
-  // previous (which stays fully opaque underneath), so there's never a dip between photos
+  // backdrop: the landing rotation, heavily blurred (pauses when tab is hidden)
   const [n, setN] = useState(0);
-  useEffect(() => { const id = setInterval(() => setN((v) => (v + 1) % 10), 2600); return () => clearInterval(id); }, []);
+  useVisibleInterval(() => setN((v) => (v + 1) % 10), 2600);
   const prev = (n + 9) % 10;
   // the text arrives with the word: it comes into focus as the letters land and settles on the same beat
   const reveal = (from, blur) => {
@@ -1655,7 +1785,7 @@ function Footer({ toTop }) {
             </linearGradient>
             <mask id="fk-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
               <rect width="100%" height="100%" fill="#fff" />
-              {FOOT_WORD.map((l, i) => <FallLetter key={i} i={i} l={l} f={f} x={mid + lay.cx[i] * fs} base={base} fs={fs} vh={vp.h} m={morph} />)}
+              {FOOT_WORD.map((l, i) => <FallLetter key={i} i={i} l={l} f={f} x={mid + lay.cx[i] * fs} base={base} fs={fs} vh={vp.h} m={morph} reduce={reduce} />)}
             </mask>
           </defs>
           <rect width="100%" height="100%" fill="url(#fk-wash)" mask="url(#fk-cut)" />
@@ -1676,7 +1806,7 @@ function Footer({ toTop }) {
           </motion.ul>
           <motion.div className="foot-bottom" style={bottomIn}>
             <p className="foot-meta">Perth, Australia (GMT+8)</p>
-            <a className="foot-mail" href="mailto:drvigneshravichandhran@gmail.com">drvigneshravichandhran@gmail.com</a>
+            <CopyEmail className="foot-mail" />
             <p className="foot-year">2026</p>
           </motion.div>
         </motion.div>
@@ -1699,6 +1829,7 @@ function calcDims() {
   return { cw, ch: cw * (2 / 3), gap: m ? innerWidth * 0.06 : W * 0.035, margin: m ? 20 : 26, nameIdle: m ? 0.96 : 0.55 };   // phones: name ~60% of the screen wide (Ravichandran), ~27px from the window
 }
 function App() {
+  const reduce = useReducedMotion();
   const [active, setActive] = useState(false);
   const [holding, setHolding] = useState(false);
   const [atTop, setAtTop] = useState(true);
@@ -1761,18 +1892,19 @@ function App() {
   const seg = (v, a, b) => ss0(clamp01((v - a) / (b - a)));
   const ss2 = (t) => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases in and out with no felt start or stop
   const seg2 = (v, a, b) => ss2(clamp01((v - a) / (b - a)));
-  const spread = useTransform([p, q], ([v, e]) => Math.min(clamp01((v - SP0) / (1 - SP0)), 1 - clamp01(e / X_FOLD)));   // linear both ways: the curve (pace) carries the ease
+  const spread = useTransform([p, q], ([v, e]) => (reduce ? 1 : Math.min(clamp01((v - SP0) / (1 - SP0)), 1 - clamp01(e / X_FOLD))));   // linear both ways: the curve (pace) carries the ease
   // on exit each card's window closes to the small landing window, then keeps shrinking gently while it blurs away and
   // About rises underneath: done like the landing window, a scaled rounded box with the photo counter-scaled inside
   const exitGeo = (e) => {
+    if (reduce) return [1, 0];
     const c = clamp01((e - X_SHRINK) / (1 - X_SHRINK));   // one steady close, past the landing size, as it dissolves
     return c <= 0 ? [1, 0] : [Math.max(0.002, lerp(1, 0.3, c)), c];
   };
   const exitW = useTransform(q, (e) => exitGeo(e)[0]);
-  const exitInner = useTransform(q, (e) => lerp(1, HERO_ZOOM, seg(e, X_SHRINK, 0.85)));
+  const exitInner = useTransform(q, (e) => (reduce ? 1 : lerp(1, HERO_ZOOM, seg(e, X_SHRINK, 0.85))));
   const exitFade = useTransform(q, (e) => 1 - seg2(e, X_FADE, 0.97));
   // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = useTransform(q, (e) => { const b = seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // Work exit blur, as first planned, on all screens (RV: "exactly like we planned initially")
+  const stripBlur = useTransform(q, (e) => { if (reduce) return "none"; const b = seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // Work exit blur, as first planned, on all screens (RV: "exactly like we planned initially")
   const uiOut = useTransform(q, (e) => seg(e, 0, 0.12));
   const stripUp = useTransform(u, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
   const [dims, setDims] = useState(() => calcDims());
@@ -1810,8 +1942,13 @@ function App() {
   // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail (mouse / pen only: on
   // phones and tablets the name stays as it is, no paper morph)
   useEffect(() => {
-    const down = (e) => { if (e.pointerType === "touch" || introRef.current || !topRef.current || e.button > 0 || e.target.closest("a, button") || heroHitRef.current(e.clientX, e.clientY)) return; setHolding(true); };
-    const up = () => setHolding(false);
+    const down = (e) => {
+      if (e.button > 0 || introRef.current || !topRef.current) return;
+      if (heroHitRef.current(e.clientX, e.clientY)) { document.documentElement.toggleAttribute("data-hero-press", true); return; }
+      if (e.pointerType === "touch" || e.target.closest("a, button")) return;
+      setHolding(true);
+    };
+    const up = () => { setHolding(false); document.documentElement.removeAttribute("data-hero-press"); };
     addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up);
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); };
   }, []);
@@ -1841,7 +1978,7 @@ function App() {
   const heroR = useTransform([open, k, fm, iv], (a) => { const [w, h, r] = heroGeo(...a); return `${(r / w).toFixed(2)}px / ${(r / h).toFixed(2)}px`; });
   const heroOp = useTransform([p, k, fm, iv], ([pp, kk, f, v]) => (pp >= W_END + 0.005 ? 0 : (f > 0.001 ? 1 : kk) * clamp01(v / 0.2)));   // in the intro the window fades in from its first sliver, never a bare line            // the frame carries the reveal, then hands over
   // mask opening: photo starts zoomed in and settles to 1:1 as the frame reaches full size
-  const heroInner = useTransform([open, iv], ([o, v]) => lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))) * lerp(1.12, 1, v));   // in the intro the photo settles as the window opens
+  const heroInner = useTransform([open, iv], ([o, v]) => (reduce ? 1 : lerp(HERO_ZOOM, 1, ss(clamp01((o - 0.45) / 0.55))) * lerp(1.12, 1, v)));   // in the intro the photo settles as the window opens
   const heroWin = {
     sx: heroW, sy: heroH, r: heroR,
     ix: useTransform([heroInner, heroW], ([i, w]) => i / w), iy: useTransform([heroInner, heroH], ([i, h]) => i / h),   // counter-scale: the photo keeps its size
@@ -1860,7 +1997,7 @@ function App() {
   const exitR = useTransform([q, cardRadius], ([e, r]) => { const [w, c] = exitGeo(e); return `${((c > 0 ? lerp(14, 10, c) : r) / w).toFixed(2)}px`; });
   const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - SP0) / 0.6) * (1 - clamp01((e - 0.25) / 0.6)));   // the blurred backdrop melts out on the same long curve
   const uiOp = useTransform([p, uiOut], ([v, o]) => clamp01((v - 0.86) / 0.11) * (1 - o));
-  const uiY = useTransform([p, uiOut], ([v, o]) => lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10);
+  const uiY = useTransform([p, uiOut], ([v, o]) => (reduce ? 0 : lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10));
   const uiBlur = "none";
   // About eases in the same way the name left: from a light blur, rising slightly
   const aboutInner = useRef(null);
@@ -1930,9 +2067,9 @@ function App() {
   // done like the landing window: an inner window scaled to the visible share, with the photo counter-scaled inside, so
   // it all runs on the GPU. (An animated clip-path re-drew the portrait, and with it the whole blurred About block,
   // every frame: the pause near the end of Work → About.) The figure itself stays unscaled: the story is measured off it.
-  const portraitS = useTransform(pIn, (v) => (v >= 0.65 ? 1 : lerp(HERO_S, 1, ss(clamp01(v / 0.65)))));
+  const portraitS = useTransform(pIn, (v) => (reduce || v >= 0.65 ? 1 : lerp(HERO_S, 1, ss(clamp01(v / 0.65)))));
   const portraitR = useTransform(portraitS, (s) => `${(10 / s).toFixed(2)}px`);   // corners stay 10px on screen while it grows
-  const portraitZoom = useTransform([pIn, portraitS], ([v, s]) => lerp(HERO_ZOOM, 1, ss(clamp01((v - 0.45) / 0.55))) / s);
+  const portraitZoom = useTransform([pIn, portraitS], ([v, s]) => (reduce ? 1 : lerp(HERO_ZOOM, 1, ss(clamp01((v - 0.45) / 0.55))) / s));
 
   // the calm landing window (the photo between the two name lines): its visible part is the frame's middle HERO_S
   const heroHit = (x, y) => {
@@ -2023,17 +2160,47 @@ function App() {
     addEventListener("wheel", wheel, { passive: false });
     return () => removeEventListener("wheel", wheel);
   }, []);
-  // drag / swipe on the row
+  // drag / swipe on the row (multi-touch protected + velocity flick support)
   const drag = useRef(null);
-  const onDown = (e) => { lastDown.current = { x: e.clientX, y: e.clientY }; if (!inWorkRef.current) return; drag.current = { x: e.clientX, y: e.clientY, p: posTarget.get(), moved: false }; };
+  const onDown = (e) => {
+    lastDown.current = { x: e.clientX, y: e.clientY };
+    if (!inWorkRef.current || drag.current) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), p: posTarget.get(), moved: false };
+  };
   const onMove = (e) => {
-    const d = drag.current; if (!d) return;
+    const d = drag.current; if (!d || e.pointerId !== d.id) return;
     const dx = e.clientX - d.x;
     if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - d.y)) { d.moved = true; e.currentTarget.setPointerCapture?.(e.pointerId); }
     if (d.moved) posTarget.set(d.p - dx / step());
   };
   const draggedAt = useRef(0);
-  const onUp = () => { const d = drag.current; drag.current = null; if (d?.moved) { draggedAt.current = performance.now(); const v = posTarget.get(), dir = Math.sign(v - d.p); posTarget.set(Math.abs(v - d.p) > 0.15 ? Math.round(d.p) + (Math.round(v - d.p) || dir) : Math.round(d.p)); } };
+  const onUp = (e) => {
+    const d = drag.current; if (!d || (e && e.pointerId !== d.id)) return;
+    drag.current = null;
+    if (d.moved) {
+      draggedAt.current = performance.now();
+      const v = posTarget.get(), dir = Math.sign(v - d.p);
+      const vel = e ? Math.abs(e.clientX - d.x) / Math.max(1, performance.now() - d.t) : 0;
+      posTarget.set(Math.abs(v - d.p) > 0.15 || vel > 0.25 ? Math.round(d.p) + (Math.round(v - d.p) || dir) : Math.round(d.p));
+    }
+  };
+  // pip hover tooltip (initial 180ms delay; skips delay + animation when moving directly to an adjacent pip)
+  const [pipTip, setPipTip] = useState({ i: null, on: false, instant: false, x: "50%" });
+  const pipTimer = useRef(0);
+  useEffect(() => () => clearTimeout(pipTimer.current), []);
+  const pipEnter = (j, e) => {
+    if (e.pointerType !== "mouse") return;
+    const btn = e.currentTarget, wrap = btn.closest(".pips-wrap");
+    const br = btn.getBoundingClientRect(), wr = wrap?.getBoundingClientRect();
+    const x = wr ? `${(br.left + br.width / 2 - wr.left).toFixed(1)}px` : "50%";
+    clearTimeout(pipTimer.current);
+    setPipTip((cur) => {
+      if (cur.on) return { i: j, on: true, instant: true, x };
+      pipTimer.current = setTimeout(() => setPipTip({ i: j, on: true, instant: false, x }), 180);
+      return { ...cur, i: j, x, instant: false };
+    });
+  };
+  const pipLeave = () => { clearTimeout(pipTimer.current); setPipTip((cur) => ({ ...cur, on: false, instant: false })); };
   const onClickCapture = (e) => { if (drag.current?.moved || performance.now() - draggedAt.current < 250) e.stopPropagation(); };
   // in Work, a tap on empty space (not a card, arrow or link) glides back up to the landing; the scroll-linked
   // reveal plays in reverse on the way, so the card closes back into the window between the names
@@ -2288,9 +2455,15 @@ function App() {
             </button>
             <div className="caption" aria-live="polite">
               <span className="count">{String(idx + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
-              <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
-                <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
-                  onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
+              <div className="pips-wrap" onPointerLeave={pipLeave}>
+                <span className="pip-tip" data-on={pipTip.on} data-instant={pipTip.instant} style={{ "--tx": pipTip.x }} aria-hidden="true">
+                  {pipTip.i != null ? WORK[pipTip.i].title : ""}
+                </span>
+                <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
+                  <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
+                    onPointerEnter={(e) => pipEnter(j, e)}
+                    onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
+              </div>
               {/* the name alone: the client / services line under it muddled the hierarchy */}
               <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
               <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>

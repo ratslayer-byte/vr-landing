@@ -226,3 +226,15 @@ Phones / tablets (the blocks at the end of template.html):
 - 900ms toolbar wait removed from check(): settles at once both ways.
 - Work entry ~0.1s hitches (row switching on) remain. Tried stripOp 0.001 instead of 0: worse (234ms), reverted.
 - Work exit blur restored exactly as first built (30px on .strip as About comes in), now on all screens incl. phones (RV: "exactly like we planned initially"). Sim: Work→About same frame times as without it.
+- Functional & UI/UX polish (`emil-design-eng`):
+  - Two shared CSS easing variables on `:root` (`--ease-out: cubic-bezier(.23,1,.32,1)`, `--ease-in-out: cubic-bezier(.65,0,.35,1)`) and matching `EASE_OUT`/`EASE_IO` in app.jsx.
+  - Hover zooms (`.card[data-centre="true"]:hover img`, `.photo-tile:hover img`, `.proj-next:hover img`, nav/button hovers) gated behind `@media (hover: hover) and (pointer: fine)` so touch taps never stick zoomed; `:active` press zoom stays on centre Work card, and press-in (`scale(0.97)`, `160ms var(--ease-out)`) added to interactive controls (theme toggle, burger, nav links, pips, arrows, lightbox controls, proj-back, story-toggle, scroll-cue, copy-mail, proj-float).
+  - Reduced motion (`useReducedMotion()`): scroll/section transitions cross-fade cleanly with no blur, fan-out, zooms, or falling VIGNESH (letters fade in place); project reveals/hero/embeds skip travel and blur.
+  - "Read more" tightened to `0.4s var(--ease-out)` on desktop (`.story-body`) and mobile/tablet (`.story-more`), chevron `0.25s`.
+  - `CopyEmail` on footer, mini-footer and mobile menu: click copies to clipboard with in-place morphing `"Copied"` feedback (Cmd/Ctrl-click still opens `mailto:`).
+  - Work `.pips` widened (`clamp(136px, 16vw, 192px)`, `28px` hit height) with an origin-aware hover tooltip (`.pip-tip`: 180ms initial delay, instant on adjacent pips).
+  - Work row drag has multi-touch protection (`pointerId` guard) + velocity flick detection; `Lightbox` supports live 1:1 horizontal drag with velocity flick, vertical swipe-down to dismiss, and instant open using the loaded tile (`openPhoto` starts `viewMorph` immediately while full-res loads; `transitionTo` pre-decode capped at 80ms).
+  - Background photo intervals (`HeroFrame`, `Footer`, `MiniFooter`) pause on `document.visibilitychange`.
+  - Calm landing photo (`heroHit`) has subtle hover scale (`1.022`) + press feedback (`0.985`, `data-hero-press`); `CardCursor` arrows nudge 3px on press.
+  - `EmbedStory` starts with a `480px` `--tile` placeholder and fades the iframe in once measured; `ProjectPage` shows a quiet bottom-right `.proj-float` (`← Work` + `↑`) pill once scrolled past `.proj-head`; `ProjectPage` `rise()` no longer animates `filter: blur`.
+  - Focus trap + focus restoration (`useFocusTrap`) wired into `#mobile-menu` and `Lightbox`.
