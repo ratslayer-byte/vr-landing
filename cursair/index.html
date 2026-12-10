@@ -103,7 +103,7 @@
     background: rgba(255,255,255,.13); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); transition: transform .22s var(--out), background .2s, box-shadow .2s; will-change: transform; }
   .icon svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .icon .lbl { font-size: 11px; font-weight: 500; line-height: 1.25; padding: 1px 6px; border-radius: 4px; text-shadow: 0 1px 2px rgba(0,0,0,.3); transition: background .2s; }
-  .icon.hover .tile { background: rgba(255,255,255,.24); }
+  .icon.hover .tile { background: rgba(255,255,255,.24); transform: scale(1.12); }   /* only the icon under the cursor grows, gently (RV) */
   .icon.sel .tile { background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 2px #fff; }
   .icon.sel .lbl { background: rgba(0,0,0,.25); }
   .icon.shake .tile { animation: shake .45s; }
@@ -444,7 +444,7 @@
         </div>
       </div>
     </div>
-    <figcaption>Watch the icons lean towards your cursor. Click one to open it, then click the red dot to close it.</figcaption>
+    <figcaption>Point at an icon and click to open it, then click the red dot to close it.</figcaption>
   </figure>
 
   <!-- 3 · trackpad -->
@@ -968,8 +968,6 @@
         const t = ic.querySelector('.tile'), b = ic.getBoundingClientRect();
         const cx = b.left + b.width / 2 - r.left, cy = b.top + 6 + t.offsetHeight / 2 - r.top;
         const d = Math.hypot(px - cx, py - cy), k = smooth(Math.max(0, 1 - d / reach));
-        t.style.transition = 'background .2s, box-shadow .2s'; // follows the cursor every frame: a restarting .22s ease on each move made the icons jump
-        t.style.transform = k ? `translateY(${(-5 * k).toFixed(2)}px) scale(${(1 + 0.38 * k).toFixed(3)})` : '';
         const pk = smooth(Math.max(0, 1 - d / snap)) * 0.85;
         if (pk > pull) { pull = pk; tx = px + (cx - px) * pk; ty = py + (cy - py) * pk; }
       }
@@ -981,7 +979,7 @@
       }
       return { x: tx / r.width, y: ty / r.height };
     }
-    function release() { icons.forEach((ic) => { const t = ic.querySelector('.tile'); t.style.transition = ''; t.style.transform = ''; }); setHover(null); }
+    function release() { setHover(null); }
     function move(x, y) { const m = magnet(clamp01(x), clamp01(y)); cur = m; place(); setHover(hitTest(screen, cur.x, cur.y)); }
     function click() {
       arrow.classList.add('press'); setTimeout(() => arrow.classList.remove('press'), 140);
