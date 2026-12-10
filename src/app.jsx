@@ -2339,16 +2339,18 @@ function App() {
         });
         return;
       }
-      const stiffness = isSnapBack ? 130 : handoff ? 95 : 48;
-      const damping = isSnapBack ? 22.8 : handoff ? 19.5 : 13.86;
+      const stiffness = isSnapBack ? 130 : handoff ? 48 : 30;
+      const damping = isSnapBack ? 22.8 : handoff ? 13.86 : 10.95;
       const omega = Math.sqrt(stiffness);
-      // Cap initial velocity to ω * |dist| * 0.98 so a critically damped spring mathematically never overshoots
-      const sameDir = Math.sign(vPxPerSec) === Math.sign(dist);
+      // Apple asymptotic velocity compression: gentle swipes carry ~1:1 while hard flicks stay composed (no rushing);
+      // also capped below ω * |dist| * 0.98 so the critically damped spring (ζ = 1.0) mathematically never overshoots.
+      const vSoft = isSnapBack ? vPxPerSec : vPxPerSec / (1 + Math.abs(vPxPerSec) / 2200);
+      const sameDir = Math.sign(vSoft) === Math.sign(dist);
       const maxV = omega * Math.abs(dist) * 0.98;
-      const vel = sameDir ? Math.sign(vPxPerSec) * Math.min(Math.abs(vPxPerSec), maxV) : vPxPerSec * 0.35;
+      const vel = sameDir ? Math.sign(vSoft) * Math.min(Math.abs(vSoft), maxV) : vSoft * 0.35;
       touchAnim.ctl = animate(from, to, {
         type: "spring", stiffness, damping, mass: 1, velocity: vel,
-        restDelta: 0.5, restSpeed: 4,
+        restDelta: 1.2, restSpeed: 12,
         onUpdate: (v) => setY(v),
         onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; },
       });
