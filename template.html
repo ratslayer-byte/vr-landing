@@ -271,7 +271,7 @@
   /* footer */
   .foot-track { position: relative; height: 100vh; height: 100svh; }   /* its own full screen, as before (no pinned scroll stretch) */
   .foot-stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--fg); }
-  .foot-bg { position: absolute; inset: -80px; top: 2px; isolation: isolate; overflow: hidden; }   /* starts just under the footer's top edge: a photo reaching the edge showed through its half-pixel row as a hairline (the wash is the page colour there anyway) */
+  .foot-bg { position: absolute; inset: -80px; top: 2px; isolation: isolate; }   /* no overflow: hidden: on iPhone it made Safari redraw the blurred photos every frame, About ↔ footer ran at half speed (sim: 19 → 4 slow frames) */   /* starts just under the footer's top edge: a photo reaching the edge showed through its half-pixel row as a hairline (the wash is the page colour there anyway) */
   .foot-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.15); opacity: 0; z-index: 0; transition: opacity 0s linear 1.8s; will-change: opacity; }
   .foot-bg img { will-change: opacity; backface-visibility: hidden; }   /* pre-blurred pictures (softOf, saturation baked in): no filter, only faded */
   .foot-bg::after { content: ""; position: absolute; inset: 0; z-index: 3; background: var(--foot-dim); pointer-events: none; }

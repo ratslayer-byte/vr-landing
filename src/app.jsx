@@ -2343,32 +2343,31 @@ function App() {
         });
         return;
       }
-      const stiffness = isSnapBack ? 130 : handoff ? 48 : 34;
-      const damping = isSnapBack ? 22.8 : handoff ? 13.86 : 11.66;
-      const omega = Math.sqrt(stiffness);
-      // Apple asymptotic velocity compression: gentle swipes carry ~1:1 while hard flicks stay composed (no rushing);
-      // also capped below ω * |dist| * 0.98 so the critically damped spring (ζ = 1.0) mathematically never overshoots.
-      const vSoft = isSnapBack ? vPxPerSec : vPxPerSec / (1 + Math.abs(vPxPerSec) / 2200);
-      const sameDir = Math.sign(vSoft) === Math.sign(dist);
-      const maxV = omega * Math.abs(dist) * 0.98;
-      const vel = sameDir ? Math.sign(vSoft) * Math.min(Math.abs(vSoft), maxV) : vSoft * 0.35;
-      const r = rootEl();
-      if (handoff && r) { const cur = r.scrollTop; r.style.overflowY = "hidden"; void r.offsetHeight; r.scrollTop = cur; }
-      touchAnim.ctl = animate(from, to, {
-        type: "spring", stiffness, damping, mass: 1, velocity: vel,
-        restDelta: 1.5, restSpeed: 15,
-        onUpdate: (v) => setY(v),
-        onComplete: () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; if (r && r.style.overflowY === "hidden") r.style.overflowY = ""; },
-      });
+      const done = () => { setY(to); touchAnim.ctl = null; snapping = false; lastY = to; };
+      if (isSnapBack) {
+        const stiffness = 130, damping = 22.8, omega = Math.sqrt(stiffness);
+        const sameDir = Math.sign(vPxPerSec) === Math.sign(dist);
+        const vel = sameDir ? Math.sign(vPxPerSec) * Math.min(Math.abs(vPxPerSec), omega * Math.abs(dist) * 0.98) : vPxPerSec * 0.35;
+        touchAnim.ctl = animate(from, to, { type: "spring", stiffness, damping, mass: 1, velocity: vel, restDelta: 1.5, restSpeed: 15, onUpdate: (v) => setY(v), onComplete: done });
+        return;
+      }
+      // section glide after the finger lifts (RV: "jumping between sections and rushing… going up and down"): it starts
+      // at EXACTLY the finger's speed and only ever slows down to the stop. The spring it replaces ignored that speed:
+      // a gentle push surged to ~2x the finger (10 → 21 px/frame), a fast one braked to half at the lift (42 → 17).
+      // Cubic with start slope s0 (= finger speed × duration / distance) and end slope 0: for 1.5 ≤ s0 ≤ 3 it never
+      // speeds up and never overshoots. Duration aims at s0 = 2, within 0.35–1.6s.
+      const D = Math.abs(dist), v = Math.sign(vPxPerSec) === Math.sign(dist) ? Math.abs(vPxPerSec) : 0;
+      const T = v > 1 ? Math.min(1.6, Math.max(0.35, (2 * D) / v)) : 1.6;
+      const s0 = Math.min(3, (v * T) / D);
+      const ease = (t) => s0 * t + (3 - 2 * s0) * t * t + (s0 - 2) * t * t * t;
+      touchAnim.ctl = animate(from, to, { duration: T, ease, onUpdate: (y) => setY(y), onComplete: done });
     };
     // cancel any residual native compositor fling on #root cleanly in-place (preserving exact scrollTop)
     const killRootCoast = () => {
       const r = rootEl(); if (!r) return;
-      const cur = r.scrollTop;
-      r.style.overflowY = "hidden";
-      void r.offsetHeight;
-      r.style.overflowY = "";
-      r.scrollTop = cur;
+      // set the position in place: that alone ends Safari's own coast. Switching overflow off and on (what this did)
+      // left iPhone Safari unable to scroll About afterwards: swipes at its end did nothing (RV)
+      r.scrollTop = r.scrollTop;
     };
     const settle = (to, v0, seg, fixed, ease) => {
       if (TOUCH) return runTouchSpring(to, (v0 || 0) * 1000, false);
