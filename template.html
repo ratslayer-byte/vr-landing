@@ -155,6 +155,10 @@
   .pips button:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; border-radius: 2px; }
   .caption .titles { display: grid; justify-items: center; width: 100%; overflow: hidden; padding: 4px 0; margin: -4px 0; }   /* every name stacked in one cell (height = the tallest); each slides on the row's spring (app.jsx WorkTitle) */
   .caption .titles .title { grid-area: 1 / 1; will-change: transform, opacity; }
+  /* Work caption hierarchy: count (label) → name (body, the one thing to read) → category (label, quieter) */
+  .caption .title { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .caption .title-name { font-size: var(--fs-body); font-weight: 500; line-height: 1.2; }
+  .caption .title-cat { font-size: var(--fs-label); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .62; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .caption { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: var(--fs-body); }
   .about { position: relative; z-index: 1; min-height: 100vh; background: transparent; color: var(--fg); display: flex; align-items: center; padding: 14vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2) 6vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2); box-sizing: border-box; }
@@ -270,6 +274,14 @@
   .proj-meta dt { margin: 0 0 6px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
   .proj-meta dd { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--fg); }
   .proj-meta ul { margin: 0; padding: 0; list-style: none; }
+  /* awards under the description: highlighted badges, no label */
+  .proj-awards { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
+  /* the cover's green (the bike and grass) */
+  .proj-awards { --gold: #2bbf98; --gold-ink: #06281f; --gold-soft: rgba(43, 191, 152, .1); }
+  :root[data-theme="light"] .proj-awards { --gold: #0b8a6c; --gold-ink: #fff; --gold-soft: rgba(11, 138, 108, .07); }
+  .proj-awards li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--gold); color: var(--gold-ink); font-size: var(--fs-label); font-weight: 500; letter-spacing: .04em; line-height: 1; }
+  .proj-awards li + li { background: var(--gold-soft); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+  .proj-awards svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   /* reading text (descriptions, Page text, About story): Inter Tight is a tightly spaced display cut, so at body size it
      gets a touch of tracking back, generous leading (1.65) and a full line between paragraphs. The project description
      is a grid column like pentagram.com's: half the content width (two of the four meta columns), full width on phones */
@@ -466,6 +478,10 @@
     .about-grid { gap: 24px; padding-top: 28px; }
     .proj-body { gap: 28px; margin-bottom: 10vh; }
     .proj-hero { margin-bottom: 28px; }
+    /* an embedded story follows the hero at the hero's own gap (the desktop pull-up of -6vh overlapped it here) */
+    .proj-embed { margin: 12px 0 10vh; }
+    /* a project can keep its cover's own shape on phones (mobileRatio) instead of the 4:5 crop */
+    .proj-hero.has-mobile { aspect-ratio: var(--m-ratio, 1); }
   }
   /* touch screens: the landing stage keeps one height, the screen as it is on arrival (toolbar showing). 100dvh changed
      size the moment Safari's toolbar shrank on the first scroll, re-centring the whole landing mid-swipe: the jolt when

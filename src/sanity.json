@@ -1,5 +1,5 @@
 {
- "fetched": "2026-12-07T13:20:28.618Z",
+ "fetched": "2026-12-09T13:54:47.321Z",
  "projects": [
   {
    "body": [
@@ -91,6 +91,11 @@
      "w": 2468
     }
    },
+   "disciplines": [
+    "Branding",
+    "Creative Strategy",
+    "Website"
+   ],
    "slug": "tara",
    "summary": "Tara is a hillside resort that blends simplicity with sophistication. With  design responding to the natural landscape, every element is crafted to reflect the spirit of its surroundings.\n",
    "title": "Tara",
@@ -395,7 +400,11 @@
      "w": 2048
     }
    },
-   "slug": "project-07",
+   "disciplines": [
+    "Art Direction",
+    "Concepting and Ideation"
+   ],
+   "slug": "award-school",
    "summary": "10 briefs. Plenty of scribbles. A few good ideas.\n\nA collection of my work from AWARD School 2025, where I learned to think differently, keep things simple and have fun with ideas. Three of them even picked up Best in Brief. \n\nhttps://awardschool.awardsplatform.com/gallery/OkAgdxzb/QeqXzAEM?search=4612a36dd986793d-9",
    "title": "Award School",
    "year": "2025"

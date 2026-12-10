@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cursair. Point without touching.</title>
+<title>Cursair: point without touching</title>
 <meta name="description" content="Cursair. Point without touching. Your iPhone as a pointer, a pen and a trackpad for the big screen. Scan a QR code, no app, nothing leaves your Wi-Fi.">
 <script>(function () { // ?embed: shown inside the portfolio's project page; take its theme before the first paint
   if (!/[?&]embed\b/.test(location.search)) return;
@@ -332,6 +332,12 @@
     .picker::after { left: 40px; } .picker .tool { height: 62px; padding: 4px 0; } .picker .tool svg { width: 20px; height: 36px; }
     .picker .sw { width: 26px; height: 26px; } .picker .swatches { margin-top: 8px; }
     .scan { bottom: 8px; } #hero .scanpill { padding: 0 14px 0 13px; } .scanpill .sp-label { display: none; } /* narrow: the phone button is just its icon */
+    /* phones: the scan tab and the pen bar sit at the size of the status badge (24px, 11px type) */
+    #hero .scanpill { height: 24px; gap: 6px; padding: 0 10px 0 8px; font-size: 11px; } #hero .scanpill svg { width: 12px; height: 12px; } #hero .scanpill.live::before { width: 6px; height: 6px; }
+    #hero .scan[data-state="pill"] { border-radius: 0 12px 12px 0; } #hero .stage:not(.linked) .scan[data-state="pill"] { border-radius: 12px; }
+    #hero .penbar { padding: 0 2px 0 0; gap: 0; border-radius: 12px 0 0 12px; }
+    #hero .chip { height: 24px; gap: 5px; padding: 0 8px 0 7px; font-size: 11px; border-radius: 12px; } #hero .chip .cdot { width: 10px; height: 10px; }
+    #hero .ib { width: 24px; height: 24px; border-radius: 12px; } #hero .ib svg { width: 13px; height: 13px; }
     .scancard { width: min(300px, calc(100vw - 72px)); display: grid; grid-template-columns: 92px 1fr; gap: 2px 12px; align-items: center; padding: 10px; }
     .scancard .sc-head { grid-column: 2; font-size: 13px; } .scancard .sc-sub { grid-column: 2; font-size: 11px; } .scancard .tb-qr { grid-row: 1 / span 4; grid-column: 1; width: 92px; height: 92px; padding: 5px; margin: 0; }
     .scancard .tb-steps { grid-column: 2; margin: 4px 0 0; } .scancard .tb-st { grid-column: 2; justify-content: flex-start; margin-top: 2px; font-size: 11px; } .scancard .tb-off { grid-column: 1 / -1; }
@@ -346,7 +352,8 @@
   /* embedded in the portfolio: its own title and back link go (the project page has them), the page takes the site's colours */
   html.embed body { overflow: hidden; }
   html.embed .back, html.embed h1, html.embed .date { display: none; }
-  html.embed main { padding-top: 0; padding-bottom: 24px; }
+  html.embed main { padding-top: 0; padding-bottom: 24px; padding-left: 0; padding-right: 0; }   /* the site page already supplies the gutter */
+  html.embed .wide { width: min(720px, 100vw); }
   html.embed[data-theme="dark"] { --bg: #0b0b0b; } html.embed[data-theme="light"] { --bg: #f5f5f7; }
   .demo-tag { display: inline-block; margin-top: 10px; padding: 3px 9px; border-radius: 99px; background: #F2F2F7; color: #6E6E73; font-size: 11px; font-weight: 500; }
   /* Messages: an outage dims the screen and freezes the cursor until the link comes back */
@@ -829,7 +836,7 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
     return {
       chalk, input,
       setLoss(p) { lossP = p; },
-      live(on) { user = true; stopGhost(); hint.classList.toggle('off', on); }, demoDraw,
+      live(on) { user = true; stopGhost(); hint.classList.toggle('off', on); }, demoDraw, clear: clearAll,
       status(text, transport, level) { if (!hlink) return; morphText(hlink, text, hlink.parentElement); morphText(htr, transport || '', hlink.parentElement); hdot.className = 'dot hdot ' + (level || 'ok'); },
     };
   }
@@ -896,11 +903,32 @@ npm start</code><button class="btn copy" data-copy>Copy</button></pre>
       }, { threshold: [0, 0.15, 0.6] }).observe(stage);
     }
     card.querySelector('[data-scan=close]').addEventListener('click', close);
-    if (TOUCH) { // demo face (phones): steps and status show, the QR stays hidden (a code that pairs nothing would only confuse)
+    if (TOUCH) { // phones: step 1 is a short film that loops while it's on screen: the tab opens into the QR code, a demo phone pairs, then draws
+      stage.style.pointerEvents = 'none'; // nothing to tap: the page scrolls straight past it
       card.querySelector('.tb-steps').hidden = false; card.querySelector('.tb-st').hidden = false;
-      card.querySelector('.sc-sub').textContent = 'On this page, a demo phone connects and draws. With Cursair running on your Mac, scan the QR code with your iPhone’s Camera app to pair your own.';
+      card.querySelector('.sc-x').style.display = 'none'; card.querySelector('.sc-sub').style.display = 'none'; // just the code, the title and the steps
+      card.querySelector('.sc-head b').textContent = 'Scan with iPhone';
+      const qr = card.querySelector('.tb-qr'); // a real code, for this page: scanning it just opens the story
+      import(new URL('qr.js', location.href).href).then(({ toString }) => toString(location.origin + location.pathname, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } }))
+        .then((svg) => { qr.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); qr.hidden = false; requestAnimationFrame(() => fit(true)); }).catch(() => {});
       const intro = document.getElementById('introTry');
-      if (intro) intro.innerHTML = 'Start with a scribble. Draw below with your finger, or choose <strong>Scan the QR code</strong> to watch a demo phone pair and draw.';
+      if (intro) intro.textContent = 'Here’s how it starts. The tab opens into a QR code, a demo phone scans it and pairs, then draws.';
+      const cap = stage.closest('figure').querySelector('figcaption');
+      if (cap) cap.textContent = 'A demo phone pairs and draws. As you draw, your phone sends 100 updates a second.';
+      let inView = false, film = 0;
+      const play = async () => {
+        const g = ++film, ok = () => inView && g === film;
+        while (ok()) {
+          await sleep(1100); if (!ok()) return; // the small tab, on its own
+          set(true); // opens into the code; demo() scans, joins, connects, tucks back into the tab and draws
+          await sleep(1100 + 1000 + 900 + 1300 + 3800 + 2200); if (!ok()) return;
+          api.connected(false); hero.clear(); // back to the start: a clean board, and the tab says Scan again
+        }
+      };
+      new IntersectionObserver(([e]) => {
+        const v = e.intersectionRatio >= 0.5; if (v === inView) return; inView = v;
+        if (v) play(); else { film++; demoGo++; if (open) set(false); }
+      }, { threshold: [0, 0.5] }).observe(stage);
     }
     stage.querySelector('.sdim').addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
     fit(true); document.fonts && document.fonts.ready.then(() => fit(true));

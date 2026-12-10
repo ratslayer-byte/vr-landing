@@ -137,6 +137,7 @@ import i6 from "../img/06.jpg"; import i7 from "../img/07.jpg"; import i8 from "
 import i9 from "../img/09.jpg"; import i10 from "../img/10.jpg";
 import portrait from "../img/portrait.jpg";
 import cursairCover from "../img/cursair.jpg";
+import moodCover from "../img/match-the-mood.jpg";
 const PHOTOS = [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10];
 // 900px copies for the photography tiles (the full-size photo loads only in the lightbox)
 import t0 from "../img/tile/00.jpg"; import t1 from "../img/tile/01.jpg"; import t2 from "../img/tile/02.jpg"; import t3 from "../img/tile/03.jpg";
@@ -475,6 +476,23 @@ WORK.push({
   description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Cursair, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.",
   meta: "Cursair — Product design", body: [], embed: "/cursair/index.html?embed",
 });
+// Match the Mood: a campaign concept; its page embeds the live prototype (match-the-mood/, copied to dist by build.js)
+WORK.push({
+  src: moodCover, mobileRatio: "16 / 9", title: "Match the Mood",   // phones keep the cover landscape (whole), not the 4:5 crop
+  slug: "match-the-mood", layout: "case", client: "Mood Tea (AWARD School brief)", heroName: "Match the Mood.",
+  headline: "", year: "2025",
+  roles: ["Creative strategy", "Concept", "UI/UX design", "Prototype"], services: [],
+  awards: ["Best in Brief", "Nominated for Nationals"],
+  description: "A social-first idea for Mood Tea, now introducing coffee. Mood asks one question on its story, coffee or tea, and DMs back a scroll to match: energizing for coffee, soothing for tea. Every week, a wrap shows the split.",
+  meta: "Mood Tea (AWARD School brief) — Campaign", body: [], embed: "/match-the-mood/index.html?embed",
+});
+// the category line under each name in the Work caption (Work row only), by slug
+const CATEGORY = {
+  "tara": "Creative Direction", "nyc-and-back": "Photography", "award-school": "Art Direction",
+  "algorithm-and-blues": "Creative Technology", "project-09": "Art Direction", "photography": "Photography",
+  "cursair": "Creative Technology", "match-the-mood": "Creative Direction",
+};
+WORK.forEach((w) => { w.category = CATEGORY[w.slug] || (w.layout === "photography" ? "Photography" : ""); });
 const N = WORK.length;
 // landing → Work: the first 69% of the scroll opens the photo to full size (207vh, the pace it always had); the rest is
 // the side cards sliding out, given its own long stretch so they open at the same gentle pace as the photo did (they
@@ -563,11 +581,16 @@ function WorkBgImg({ src }) {
 // project and fades as it moves off, so changing project (arrows, swipe, drag, pips) slides the names across with the
 // row instead of a separate quick fade (RV: "the text in work should slide in just like the [photos]"). Loops like the row.
 const TITLE_STEP = 90;   // px between neighbouring names
-function WorkTitle({ i, title, pos }) {
+function WorkTitle({ i, title, category, pos }) {
   const x = useTransform(pos, (po) => wrapD(i - po) * TITLE_STEP);
   const opacity = useTransform(pos, (po) => clamp01(1 - Math.abs(wrapD(i - po)) * 1.6));
   const vis = useTransform(opacity, (o) => (o < 0.01 ? "hidden" : "visible"));
-  return <motion.span className="title" style={{ x, opacity, visibility: vis }} aria-hidden="true">{title}</motion.span>;
+  return (
+    <motion.span className="title" style={{ x, opacity, visibility: vis }} aria-hidden="true">
+      <span className="title-name">{title}</span>
+      {category && <span className="title-cat">{category}</span>}
+    </motion.span>
+  );
 }
 
 // the snap stops for phones (see snapOn): landing, Work, About (one tall area from where it rests to where the footer
@@ -1137,6 +1160,8 @@ function ProjectPage({ p }) {
         <motion.a className="proj-back" href="/#work" onClick={back} {...rise(0)}><span aria-hidden="true">←</span> All work</motion.a>
         <motion.h1 className="proj-title" {...rise(1)}>{photoPage ? p.title : p.heroName || p.client}{p.headline ? <>{p.sep ?? ","}<br />{p.headline}</> : null}</motion.h1>
         {p.description && <motion.div className="proj-desc" {...rise(2)}><Description text={p.description} /></motion.div>}
+        {p.awards?.length > 0 && <motion.ul className="proj-awards" aria-label="Recognition" {...rise(2.5)}>{p.awards.map((a) => (
+          <li key={a}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6" /><path d="M8.5 13.9 7 22l5-3 5 3-1.5-8.1" /></svg>{a}</li>))}</motion.ul>}
         {p.services?.length > 0 && <motion.ul className="proj-services" aria-label="Services" {...rise(2.5)}>{p.services.map((x) => <li key={x}>{x}</li>)}</motion.ul>}
       </header>
       <motion.dl className="proj-meta" {...rise(3)}>
@@ -1149,7 +1174,7 @@ function ProjectPage({ p }) {
       ) : (
         p.body && p.body.length > 0 ? <ProjectBody blocks={p.body} viaCard={viaCard} /> : <>
           {/* no Page blocks yet: the cover stands in. The hero: either the Work card that flew here, or (direct visit) the site's mask reveal — window grows to full, photo 115% → 100% */}
-          <motion.figure className="proj-hero" initial={viaCard ? false : { clipPath: "inset(14% 18% 14% 18% round 10px)" }} animate={{ clipPath: "inset(0% 0% 0% 0% round 10px)" }}
+          <motion.figure className={`proj-hero${p.mobileRatio ? " has-mobile" : ""}`} style={p.mobileRatio ? { "--m-ratio": p.mobileRatio } : undefined} initial={viaCard ? false : { clipPath: "inset(14% 18% 14% 18% round 10px)" }} animate={{ clipPath: "inset(0% 0% 0% 0% round 10px)" }}
             transition={{ duration: 1.3, delay: 0.35, ease: [0.65, 0, 0.35, 1] }}>
             <motion.img src={p.src} alt="" initial={viaCard ? false : { scale: HERO_ZOOM }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.35, ease: [0.22, 1, 0.36, 1] }} />
           </motion.figure>
@@ -1162,7 +1187,7 @@ function ProjectPage({ p }) {
         {[[prev, "proj-prev", <><span aria-hidden="true">←</span> Previous</>], [next, "proj-fwd", <>Next <span aria-hidden="true">→</span></>]].map(([q, cls, label]) => (
           <a key={cls} className={`proj-next ${cls}`} href={`/work/${q.slug}`} onClick={(e) => { e.preventDefault(); openProject(q, e.currentTarget.querySelector(".proj-next-media")); }}>
             <span className="proj-next-label">{label}</span>
-            <span className="proj-next-title">{q.layout === "photography" ? q.title : q.client}{q.headline ? <>,<br />{q.headline}</> : null}</span>
+            <span className="proj-next-title">{q.layout === "photography" ? q.title : q.heroName ? q.heroName.replace(/\.$/, "") : q.client}{q.headline ? <>,<br />{q.headline}</> : null}</span>
             <span className="proj-next-media"><img src={q.src} alt="" loading="lazy" /></span>
           </a>
         ))}
@@ -2172,8 +2197,8 @@ function App() {
                 <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
                   onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
               {/* the name alone: the client / services line under it muddled the hierarchy */}
-              <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} pos={pos} />)}</span>
-              <span className="sr-only">{w.title}</span>
+              <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
+              <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>
             </div>
             <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
