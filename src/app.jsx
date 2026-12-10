@@ -397,11 +397,8 @@ function MorphName({ hand, topY, botY, scale, opacity, filter, mask }) {
     return () => { un(); clearInterval(id); };
   }, []);
 
-  // fully gone = not drawn at all: iPhone Safari left a hairline of the faded name (its mask's edge) across Work
-  // as it closed into About (RV's screenshot)
-  const nameVis = useTransform(opacity, (o) => (o < 0.004 ? "hidden" : "visible"));
   return (
-    <motion.div className="name-wrap" style={{ scale, opacity, visibility: nameVis, filter, maskImage: mask, WebkitMaskImage: mask }}>
+    <motion.div className="name-wrap" style={{ scale, opacity, filter, maskImage: mask, WebkitMaskImage: mask }}>
       <h1 className="name" aria-label={LINES.join(" ")}>
         {NAME.map((line, li) => (
           <motion.span key={li} className="name-line" style={{ y: li ? botY : topY }} aria-hidden="true">
@@ -1575,7 +1572,7 @@ function Footer({ toTop }) {
   // its own full screen: the words sit where they always have and move with the page (no drift)
   // phones (RV: "the footer section height is too long… just reduce it slightly", "it should be alone, no About
   // should be seen"): 48px shorter than the screen, which only uncovers About's own empty bottom padding (56px), never
-  // its text. The layout inside keeps its proportions to the footer's height. Desktop and tablets keep the full screen.
+  // its text. Desktop and tablets keep the full screen.
   const footH = PHONE ? Math.round(vpH() - 48) : null;
   const sh = footH || vp.h;   // the footer's own height
   // word centred just above the middle. Phones (RV: "move it above, to the centre"): the word and the disciplines
@@ -2068,7 +2065,7 @@ function App() {
   // Reading About (its top to where the footer appears) never settles.
   useEffect(() => {
     let timer = 0, touching = false, lastY = scrollY, dir = 0, snapping = false;
-    let lastWheel = 0, origin = null, held = false, lastAbs = 0, flingFrom = null, peak = 0, committed = 0;
+    let lastWheel = 0, origin = null, held = false, lastAbs = 0, flingFrom = null, peak = 0;
     const geo = () => {
       const el = track.current; if (!el) return null;
       const range = el.offsetHeight - vpH(); if (range <= 0) return null;
@@ -2110,14 +2107,8 @@ function App() {
       if (!d.event.type.includes("wheel")) return true;
       const t = performance.now(), dy = d.deltaY, ad = Math.abs(dy);
       const swallow = () => { if (d.event.cancelable) d.event.preventDefault(); return false; };
-      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; peak = 0; committed = 0; }   // a new gesture
+      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; peak = 0; }   // a new gesture
       lastWheel = t;
-      // a gesture already carried on to its stop (below): the rest of it pushing the same way is absorbed; pushing back
-      // takes over at once
-      if (committed) {
-        if (Math.sign(dy) === committed) return swallow();
-        committed = 0; cancel(); origin = lenis.targetScroll;
-      }
       if (held) {
         if (ad > lastAbs * 1.15 + 1) { held = false; peak = ad; cancel(); origin = lenis.targetScroll; }   // a fresh push: it takes over
         else { lastAbs = ad; return swallow(); }                                       // the flick's fading tail
@@ -2131,24 +2122,6 @@ function App() {
         held = true; lastAbs = ad; snapping = true;
         setTimeout(() => { snapping = false; settle(back, 0, [back, g.f], FOOT_BACK_S, footBackEase); }, wait);
         return swallow();
-      }
-      // a slow push carries on by itself (RV: "if I very slowly push the touchpad to open Work it slows down and lags,
-      // shouldn't it continue with everything"): once a gesture has clearly set off between two stops (1.5% of the way,
-      // at least 12px), the page glides on into the stop it's heading for, leaving at least at the push's speed on the
-      // same gentle ease-out as the phones, instead of crawling along with the fingers. Reading About is never carried.
-      const segC = segOf(g, to);
-      if (segC && !snapping && !clickGlide.on && Math.abs(to - origin) >= Math.max(12, 0.015 * (segC[1] - segC[0]))) {
-        const st = dy > 0 ? segC[1] : segC[0], y = scrollY, dist = Math.abs(st - y);
-        if (dist >= 2) {
-          const t0 = trail[0], v = t0 && t - t0[0] > 8 ? Math.abs(y - t0[1]) / (t - t0[0]) : 0;
-          // it leaves at exactly the push's speed (no kick from a crawl to a glide) and builds from there: a slow push
-          // picks up into the 1.5s glide, a quicker one carries on at its pace and eases in
-          const dur = v > 0.3 ? Math.min(1.6, Math.max(1.1, (3 * dist) / v / 1000)) : 1.5;
-          const s0 = Math.min(3, (v * dur * 1000) / dist);
-          committed = Math.sign(dy); snapping = true; snapOff();
-          lenis.scrollTo(st, { duration: dur, easing: openEaseFrom(s0), force: true, onComplete: () => { snapping = false; lastY = scrollY; } });
-          return swallow();
-        }
       }
       for (const st of g.stops) {
         if (Math.abs(origin - st) <= 2) continue;   // the stop this gesture set off from never holds it
@@ -2220,15 +2193,9 @@ function App() {
         const v = f0 && f1[0] - f0[0] > 8 ? -(f1[1] - f0[1]) / (f1[0] - f0[0]) : t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;
         const nudge = Math.abs(moved) < vpH() * 0.04 && Math.abs(v) < 0.3;
         const to = nudge ? (Math.abs(flingFrom - A) <= Math.abs(flingFrom - B) ? A : B) : (Math.abs(v) > 0.15 ? Math.sign(v) : Math.sign(moved)) > 0 ? B : A;
-        // stop Safari's coast. Normally by clipping the overflow for a frame (lenis.stop); near the foot of the page
-        // that clip made Safari re-clamp the scroll and the page leapt ~80px the moment the finger lifted leaving the
-        // footer (RV: "going back up from the footer is when it jumps"), so there a scroll to where the page already is
-        // stops the coast instead
-        const nearFoot = y > g.f - vpH();
-        snapOff();
-        if (nearFoot) scrollTo(0, y); else lenis?.stop();
+        snapOff(); lenis?.stop();   // clips the overflow for a frame: Safari's coast stops
         requestAnimationFrame(() => {
-          if (!nearFoot) lenis?.start();
+          lenis?.start();
           // it carries straight on from the finger, never waiting or starting from rest (RV: "should not wait to see
           // if they are scrolling, just continue with a gentle curve, especially going back to the landing"): an
           // ease-out that leaves at the finger's speed, at least 1.5× its average pace, and slows gently into the stop.
@@ -2253,7 +2220,7 @@ function App() {
       timer = setTimeout(check, 160);
     };
     let wTimer = 0;
-    const wheel = () => { clickGlide.on = false; if (!held && !committed) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
+    const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
     addEventListener("scroll", onScroll, { passive: true }); addEventListener("touchstart", tStart, { passive: true }); addEventListener("touchmove", tMove, { passive: true });
     addEventListener("touchend", tEnd, { passive: true }); addEventListener("touchcancel", tEnd, { passive: true }); addEventListener("wheel", wheel, { passive: true });
     return () => { wheelGate.fn = null; clearTimeout(timer); clearTimeout(wTimer); removeEventListener("scroll", onScroll); removeEventListener("touchstart", tStart); removeEventListener("touchmove", tMove); removeEventListener("touchend", tEnd); removeEventListener("touchcancel", tEnd); removeEventListener("wheel", wheel); };

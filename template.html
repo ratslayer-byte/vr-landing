@@ -104,7 +104,7 @@
   .hero-frame { position: absolute; z-index: 3; left: 50%; top: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); aspect-ratio: 3 / 2; margin: calc(var(--cw) / -3) 0 0 calc(var(--cw) / -2); overflow: hidden; background: transparent; pointer-events: none; }
   .hero-clip { position: absolute; inset: 0; overflow: hidden; will-change: transform; }   /* the window: scaled, with the photo counter-scaled inside (app.jsx heroGeo) */
   .hero-inner { position: absolute; inset: 0; will-change: transform; }
-  .card-clip { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--tile); }   /* each card's window, closed the same way on exit */
+  .card-clip { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--tile); will-change: transform; }   /* each card's window, closed the same way on exit. Own layer: without it iPhone Safari leaked the photo's bottom pixel row past the shrinking window as a hairline (RV) */
   .card-shade { position: absolute; inset: 0; display: block; background: #000; pointer-events: none; }   /* side cards' darkening (was a brightness filter) */
   .hero-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: scale .9s cubic-bezier(.22,1,.36,1); }
