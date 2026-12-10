@@ -283,7 +283,7 @@
 
   /* trail */
   .trail { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
-  .trail img { position: absolute; object-fit: contain; display: block; border-radius: 0; will-change: transform, opacity; }
+  .trail img { position: absolute; object-fit: cover; display: block; border-radius: 0; will-change: transform, opacity; }
 
   /* name */
   .name-wrap { position: absolute; z-index: 3; left: 50%; top: 50%; width: min(calc(var(--cap) * .9), 158vh); margin-left: calc(min(calc(var(--cap) * .9), 158vh) / -2); transform-origin: 50% 50%; translate: 0 -50%; color: var(--fg); pointer-events: none; }
@@ -632,6 +632,56 @@
     .hero-frame, .card img, .photo-tile img, .proj-next-media img, .mmenu-item, .story-body, .story-more, .story-toggle svg { transition-duration: 0.01ms !important; }
     .mmenu-item { transform: none !important; }
   }
+  /* ── 4-room viewport-stepping homepage (desktop, tablet & mobile) ───────────────────────────────────────── */
+  html.dr-lock, html.dr-lock body, html.dr-lock #root { height: 100%; height: 100dvh; overflow: hidden !important; }
+  .dr-shell { position: fixed; inset: 0; overflow: hidden; background: var(--bg); color: var(--fg); }
+  .dr-stage { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+  .dr-stage > .stage { position: relative; top: auto; width: 100%; height: 100%; }
+  .dr-about-clip { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+  .dr-about { position: absolute; inset: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; will-change: transform; }
+  .dr-about::-webkit-scrollbar { display: none; }
+  .dr-about .about { margin-top: 0 !important; min-height: 100%; padding-top: max(88px, 10vh); padding-bottom: max(40px, 5vh); }
+  .dr-foot { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--bg); will-change: transform; }
+  .dr-foot .foot-track { height: 100%; }
+  .dr-foot .foot-stage { position: relative; top: auto; height: 100%; background: var(--bg); }
+  .dr-foot .foot-bg { top: 12vh; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%); mask-image: linear-gradient(to bottom, transparent 0%, #000 22%); }
+  .dr-foot .foot-seam { top: -4px; height: 28%; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 20%, transparent 100%); }
+  /* quiet downward arrow cue shared by Landing, Work & About (hidden in Footer and mid-transition) */
+  .dr-cue { position: fixed; z-index: 9; left: 50%; bottom: calc(max(12px, 1.8vh) + env(safe-area-inset-bottom)); width: 40px; height: 40px; margin-left: -20px; padding: 0; border: 0; background: none; color: var(--fg-70); cursor: pointer; display: grid; place-items: center; transition: transform .16s var(--ease-out), color .2s ease; }
+  .dr-cue:hover { color: var(--fg); }
+  .dr-cue:active { transform: scale(.94); }
+  .dr-cue:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 999px; }
+  .dr-cue svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: cue-bounce 2s cubic-bezier(.45,0,.55,1) infinite; }
+  .dr-cue[data-work="true"] { color: rgba(255,255,255,.78); filter: drop-shadow(0 1px 4px rgba(0,0,0,.35)); }
+  .dr-cue[data-work="true"]:hover { color: #fff; }
+  :root[data-theme="light"] .dr-cue[data-work="true"] { color: var(--fg-70); filter: drop-shadow(0 0 8px rgba(255,255,255,.35)); }
+  :root[data-theme="light"] .dr-cue[data-work="true"]:hover { color: var(--fg); }
+  .dr-stage .work-ui { top: min(calc(50% + var(--cw) / 3 + 12px), calc(100% - 58px - 102px)); }
+  .dr-stage .work-nav { margin-top: 8px; }
+  @media (max-width: 700px) {
+    /* Mobile 3:4 portrait Work tiles: tight landscape Landing window smoothly unfolds taller into 3:4 card */
+    .dr-stage .card, .dr-stage .hero-frame {
+      --cw: min(72vw, 39svh);
+      width: var(--cw);
+      aspect-ratio: 3 / 4;
+      margin: calc(var(--cw) * -2 / 3) 0 0 calc(var(--cw) / -2);
+    }
+    .dr-stage .work-ui {
+      --cw: min(72vw, 39svh);
+      width: min(88vw, 360px);
+      margin-left: calc(min(88vw, 360px) / -2);
+      top: min(calc(50% + var(--cw) * 2 / 3 + 16px), calc(100% - 56px - 96px - env(safe-area-inset-bottom)));
+    }
+    .dr-stage .tagline {
+      bottom: calc(max(58px, 7vh) + env(safe-area-inset-bottom));
+    }
+    .dr-about .about {
+      align-items: flex-start;
+      padding-top: 84px;
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { .dr-cue svg { animation: none; } }
 </style>
 </head>
 <body>

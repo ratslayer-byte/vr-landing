@@ -215,6 +215,7 @@ import moodFull from "../img/match-the-mood.jpg";
 import portraitM from "../img/m/portrait.jpg";
 import cursairM from "../img/m/cursair.jpg";
 import moodM from "../img/m/match-the-mood.jpg";
+import mood3x4 from "../img/m/match-the-mood-3x4.jpg";
 // the blurred backdrops for same-site pictures, made ahead (soft-local.py): blurred + saturated, no CSS filter needed
 import sCursair from "../img/soft/cursair.png"; import sMood from "../img/soft/match-the-mood.png";
 import sf0 from "../img/soft/foot-00.png"; import sf1 from "../img/soft/foot-01.png"; import sf2 from "../img/soft/foot-02.png";
@@ -232,13 +233,28 @@ import t4 from "../img/tile/04.jpg"; import t5 from "../img/tile/05.jpg"; import
 import t8 from "../img/tile/08.jpg"; import t9 from "../img/tile/09.jpg"; import t10 from "../img/tile/10.jpg";
 import SANITY from "./sanity.json";   // Work projects from Sanity, fetched at build time (sanity-fetch.js); null until something is published
 const TILES = [t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10];
-const LOCAL_SOFT = new Map([[cursairCover + "|1.3", sCursair], [moodCover + "|1.3", sMood],
+// 20 evenly spaced photos from the Photography page in Sanity, cropped 3:4 portrait for the Landing cursor trail
+const TRAIL_IMAGES = (() => {
+  const list = SANITY?.projects?.find((p) => p.slug === "photography")?.photos || [];
+  if (!list.length) return TILES;
+  const count = Math.min(20, list.length);
+  const picked = [];
+  for (let i = 0; i < count; i++) {
+    const url = list[Math.floor((i * list.length) / count)]?.asset?.url;
+    if (url) picked.push(`${url.split("?")[0]}?w=480&h=640&fit=crop&auto=format&q=82`);
+  }
+  return picked.length ? picked : TILES;
+})();
+const LOCAL_SOFT = new Map([[cursairCover + "|1.3", sCursair], [moodCover + "|1.3", sMood], [mood3x4 + "|1.3", sMood],
   ...[sf0, sf1, sf2, sf3, sf4, sf5, sf6, sf7, sf8, sf9].map((u, i) => [TILES[i] + "|1.9", u])]);
 
 /* ---------- start state: one framed photo between the two lines, cycling ---------- */
 // frame size relative to the full work card. Phones: a bigger window (half the screen wide, like the reference the
 // user gave), read once at load
 const HERO_S = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches ? 0.69 : 0.42;
+// On phones, Work cards are 3:4 portrait while the calm Landing window stays a tight 3:2 landscape between Vignesh / Ravichandran:
+// height share = HERO_S * (2/3) / (4/3) = HERO_S * 0.5, so the window unfolds smoothly taller (3:2 → 3:4) into Work with zero distortion
+const HERO_H = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches ? HERO_S * 0.5 : HERO_S;
 const HERO_ZOOM = 1.15;  // photo starts at 115% inside the frame
 // the intro, played once on a fresh visit to the home page: the name, small and dim with its lines together, is the
 // loader (a white fill sweeps across it as the fonts and first photo arrive); then one eased reveal carries the rest
@@ -247,10 +263,11 @@ const INTRO_S = 0.62;              // the name's size while loading, as a share 
 const INTRO_REVEAL_S = 2;
 const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
 let introPlayed = false;
-function HeroFrame({ scale, opacity, win, frozen, onShow }) {
+function HeroFrame({ scale, opacity, win, frozen, onShow, mobile }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. Pauses when the tab is hidden.
   const [[n, prev], setPair] = useState([0, null]);
   const reduce = useReducedMotion();
+  const srcOf = (k) => (mobile && WORK[k].mobileCardSrc) || WORK[k].src;
   useEffect(() => {
     if (frozen) return;
     let stop = false, t = 0;
@@ -259,12 +276,12 @@ function HeroFrame({ scale, opacity, win, frozen, onShow }) {
       if (stop || document.hidden) return;
       const next = (n + 1) % WORK.length;
       const wait = new Promise((r) => (t = setTimeout(r, 2200)));
-      Promise.all([wait, decodeImg(WORK[next].src)]).then(() => { if (!stop && !document.hidden) setPair([next, n]); });
+      Promise.all([wait, decodeImg(srcOf(next))]).then(() => { if (!stop && !document.hidden) setPair([next, n]); });
     };
     arm();
     document.addEventListener("visibilitychange", arm);
     return () => { stop = true; clearTimeout(t); document.removeEventListener("visibilitychange", arm); };
-  }, [frozen, n]);
+  }, [frozen, n, mobile]);
   useEffect(() => { onShow(n); }, [n]);
   return (
     <motion.div className="hero-frame" style={{ scale, opacity }} aria-hidden="true">
@@ -273,8 +290,8 @@ function HeroFrame({ scale, opacity, win, frozen, onShow }) {
           whole photo every frame for an animated clip-path: the lag opening and closing Work) */}
       <motion.div className="hero-clip" style={{ scaleX: win.sx, scaleY: win.sy, borderRadius: win.r }}>
       <motion.div className="hero-inner" style={{ scaleX: win.ix, scaleY: win.iy }}>
-        {prev != null && <img key={`p${prev}`} src={WORK[prev].src} alt="" draggable="false" />}
-        <motion.img key={n} src={WORK[n].src} alt="" draggable="false"
+        {prev != null && <img key={`p${prev}`} src={srcOf(prev)} alt="" draggable="false" />}
+        <motion.img key={n} src={srcOf(n)} alt="" draggable="false"
           initial={prev == null ? false : reduce ? { opacity: 0 } : { opacity: 0, scale: 1.06 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: reduce ? 0.45 : 1.1, ease: EASE_OUT }} />
@@ -288,7 +305,8 @@ function HeroFrame({ scale, opacity, win, frozen, onShow }) {
 // the trail's first design (its smoothness was the point): each image springs in from a little behind the cursor,
 // drifting forward as it grows from 40%, holds briefly, then fades out softly. Kept from later rounds: every image the
 // same 245×170 box (photo fitted inside, not cropped), one every ~120px of travel, smaller on narrow screens.
-const TRAIL_W = 245, TRAIL_H = 170, TRAIL_STEP = 120, TRAIL_LIFE = 900;
+// 3:4 portrait trail box, ~10% smaller than the previous 245×170 box (162×216 = exact 3:4), one every ~120px of travel
+const TRAIL_W = 162, TRAIL_H = 216, TRAIL_STEP = 120, TRAIL_LIFE = 900;
 function Trail({ images }) {
   const [items, setItems] = useState([]);
   const last = useRef({ x: null, y: null });
@@ -571,7 +589,7 @@ WORK.push({
 });
 // Match the Mood: a campaign concept; its page embeds the live prototype (match-the-mood/, copied to dist by build.js)
 WORK.unshift({   // first in the row (RV: "don't start with Tara")
-  src: moodCover, mobileRatio: "16 / 9", title: "Match the Mood",   // phones keep the cover landscape (whole), not the 4:5 crop
+  src: moodCover, mobileCardSrc: mood3x4, mobileRatio: "16 / 9", title: "Match the Mood",   // 3:4 portrait poster on mobile Work cards; 16:9 landscape on desktop & project hero
   slug: "match-the-mood", layout: "case", client: "Mood Tea (AWARD School brief)", heroName: "Match the Mood.",
   headline: "", year: "2025",
   roles: ["Creative strategy", "Concept", "UI/UX design", "Prototype"], services: [],
@@ -593,6 +611,7 @@ const N = WORK.length;
 // phones get shorter stretches between sections (Work's hold and close, About's pull-up), same proportions, so a thumb
 // doesn't scroll through screens of near-empty space; read once at load
 const PHONE = typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
+const DESKTOP_ROOMS = true;
 const LAND_VH = 100, HOLD_VH = 0, EXIT_VH = LAND_VH, TRACK_VH = 100 + LAND_VH + HOLD_VH + EXIT_VH;   // no dead hold after Work (RV: "freezing frames in and out of Work": 10vh where scrolling moved nothing read as a freeze); Work closes back in before About; the exit gets the same scroll length as the entry so both play at one pace
 // the scroll position for a point `vh` along the track, the way the scroll-linked animation counts it (track height
 // minus the screen's clientHeight). On iPhone Safari CSS vh is the tall (toolbar-hidden) screen, so the old
@@ -733,7 +752,7 @@ function WorkCard({ i, w, base, spread, pos, radius, dims, onPick, clipW, clipR,
     <motion.button ref={ref} className="card" data-i={i} style={{ x, scale: sc, opacity: op, zIndex: z, borderRadius: radius }}
       onClick={() => onPick(i)} aria-label={`Open ${w.title}`} tabIndex={-1}>
       <motion.span className="card-clip" style={{ scale: clipW, borderRadius: clipR }}>
-        <motion.img src={w.src} alt="" draggable="false" style={{ scale: imgScale }} />
+        <motion.img src={(dims.mobile && w.mobileCardSrc) || w.src} alt="" draggable="false" style={{ scale: imgScale }} />
         <motion.span className="card-shade" style={{ opacity: shade }} />
       </motion.span>
     </motion.button>
@@ -1077,7 +1096,7 @@ function navigate(path, target = null, index = null, push = true) {
 // the photo the new page lands on, decoded before the swap: otherwise the flying photo lands on an empty tile, which
 // then pops in (the blink when going Next / Previous)
 const decodeImg = (src) => { const im = new Image(); im.src = src; return im.decode().catch(() => {}); };
-if (typeof window !== "undefined" && !TOUCH) TILES.forEach((src) => decodeImg(src).then(() => trailReady.add(src)));   // the trail is mouse-only: phones never download these   // decodeImg never rejects
+if (typeof window !== "undefined" && !TOUCH) TRAIL_IMAGES.forEach((src) => decodeImg(src).then(() => trailReady.add(src)));   // the trail is mouse-only: phones never download these   // decodeImg never rejects
 function landingPhoto(path, index) {
   const m = path.match(/^\/work\/([^/]+)\/?$/), q = m && WORK.find((w) => w.slug === m[1]);
   if (q) return q.layout === "photography" ? q.photos[0].tile : (q.body && q.body.length && leadOf(q.body[0])) || q.src;
@@ -1717,7 +1736,7 @@ function FallLetter({ l, i, f, x, base, fs, vh, m, reduce }) {
     </g>
   );
 }
-function Footer({ toTop }) {
+function Footer({ toTop, roomActive }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
   // The drop plays at the site's pace (~1.1s of visible fall, FOOT_RUN), never scrubbed by the scroll: tied to the
@@ -1727,6 +1746,16 @@ function Footer({ toTop }) {
   const f = useMotionValue(0);
   const wordAt = useRef(0.6);   // share of the footer that must be in view before the word's spot shows (set below)
   useEffect(() => {
+    if (roomActive == null) return;
+    footerCtl.up = !roomActive;
+    if (!roomActive && f.get() > FOOT_SETTLED) f.set(FOOT_SETTLED);
+    const target = roomActive ? 1 : 0;
+    const d = Math.abs(target - f.get()) * FOOT_RUN;
+    const run = d > 0.01 ? animate(f, target, { duration: d, ease: "linear" }) : (f.set(target), null);
+    return () => run?.stop();
+  }, [roomActive, f]);
+  useEffect(() => {
+    if (roomActive != null) return;
     const el = ref.current; if (!el) return;
     const host = scrollHost();
     let run = null, to = 0, lastY = getY(), dir = 1, raf = 0;
@@ -1760,14 +1789,11 @@ function Footer({ toTop }) {
   // phones (RV: "the footer section height is too long… just reduce it slightly", "it should be alone, no About
   // should be seen"): 48px shorter than the screen, which only uncovers About's own empty bottom padding (56px), never
   // its text. Desktop and tablets keep the full screen.
-  const footH = PHONE ? Math.round(vpH() - 48) : null;
+  const footH = PHONE && roomActive == null ? Math.round(vpH() - 48) : null;
   const sh = footH || vp.h;   // the footer's own height
-  // word centred just above the middle. Phones (RV: "move it above, to the centre"): the word and the disciplines
-  // under it are centred together on the screen as one block (the screen's middle is 24px above the footer's own,
-  // since the footer is 48px shorter and ends at the bottom)
   const linksRef = useRef(null), [linksH, setLinksH] = useState(120);
   useLayoutEffect(() => { const el = linksRef.current; if (!el) return; const ro = new ResizeObserver(() => setLinksH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect(); }, []);
-  const base = PHONE ? (sh + 48) / 2 - 48 - (fs * 0.72 + sh * 0.05 + linksH) / 2 + fs * 0.72 : sh * 0.48 + fs * 0.36;
+  const base = PHONE ? (sh + (footH ? 48 : 0)) / 2 - (footH ? 48 : 24) - (fs * 0.72 + sh * 0.05 + linksH) / 2 + fs * 0.72 : sh * 0.48 + fs * 0.36;
   const wordW = lay.width * fs, capTop = base - fs * 0.72;
   const tagTop = Math.max(sh * 0.12, capTop - sh * 0.12);
   const linksTop = base + sh * 0.05;
@@ -1880,19 +1906,27 @@ const MAX_W = 1728;
 const capW = () => Math.min(innerWidth, MAX_W);
 function calcDims() {
   const m = innerWidth < 700, W = capW();
-  // phones: 72% wide (was 80%) with 6% gaps, so the side cards show as real previews, not slivers crushed to the edges
-  const cw = m ? innerWidth * 0.72 : Math.min(W * 0.56, innerHeight * 0.9);
-  return { cw, ch: cw * (2 / 3), gap: m ? innerWidth * 0.06 : W * 0.035, margin: m ? 20 : 26, nameIdle: m ? 0.96 : 0.55 };   // phones: name ~60% of the screen wide (Ravichandran), ~27px from the window
+  // phones: 3:4 portrait poster cards (72% wide, capped at 39% height so shorter phones keep clean room for caption + arrow cue)
+  const cw = m ? Math.min(innerWidth * 0.72, innerHeight * 0.39) : Math.min(W * 0.56, innerHeight * 0.9);
+  const heroS = m ? 0.69 : 0.42;
+  return { cw, ch: m ? cw * (4 / 3) : cw * (2 / 3), gap: m ? innerWidth * 0.06 : W * 0.035, margin: m ? 20 : 26, nameIdle: m ? 0.96 : 0.55, heroS, heroH: m ? heroS * 0.5 : heroS, mobile: m };
 }
 function App() {
   const reduce = useReducedMotion();
+  const initRoomRef = useRef(null);
+  if (initRoomRef.current === null) {
+    initRoomRef.current = DESKTOP_ROOMS
+      ? (pendingTarget === "work" ? 1 : pendingTarget === "about" ? 2 : pendingTarget === "contact" ? 3 : 0)
+      : 0;
+  }
+  const initRoom = initRoomRef.current;
   const [active, setActive] = useState(false);
   const [holding, setHolding] = useState(false);
-  const [atTop, setAtTop] = useState(true);
+  const [atTop, setAtTop] = useState(initRoom === 0);
   // scrolled away while the name was morphed: scroll takes over from there (no timed snap-back)
   const [fromMorph, setFromMorph] = useState(false);
   const fm = useMotionValue(0);
-  const [inWork, setInWork] = useState(false);
+  const [inWork, setInWork] = useState(DESKTOP_ROOMS && initRoom === 1);
   const [idx, setIdx] = useState(() => returnIndex ?? 0);
   const origin = useRef({ x: innerWidth / 2, y: innerHeight / 2 });
   const idle = useRef(null);
@@ -1901,6 +1935,32 @@ function App() {
   const [intro, setIntro] = useState(() => !introPlayed && pendingTarget == null && currentRoute() === "/" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const introRef = useRef(intro); introRef.current = intro;
   const fill = useMotionValue(intro ? 0 : 1), iv = useMotionValue(intro ? 0 : 1);
+  // desktop & tablet 4-room viewport-stepping state (0: Landing, 1: Work, 2: About, 3: Footer)
+  const roomPos = useMotionValue(initRoom);
+  const roomTargetRef = useRef(initRoom);
+  const roomAnimRef = useRef(null);
+  const roomAnimStartRef = useRef(0);
+  const aboutBoxRef = useRef(null);
+  const [footActive, setFootActive] = useState(initRoom === 3);
+  const [cueRoom, setCueRoom] = useState(initRoom);
+  const aboutMidScroll = useMotionValue(0);   // 1 while About ("Read more") overflows and isn't at the bottom yet (hides bottom arrow over reading text)
+  const syncAboutCue = () => {
+    const box = aboutBoxRef.current;
+    if (!box) { aboutMidScroll.set(0); return; }
+    const maxInner = box.scrollHeight - box.clientHeight;
+    aboutMidScroll.set(maxInner > 8 && box.scrollTop < maxInner - 8 ? 1 : 0);
+  };
+  useLayoutEffect(() => {
+    if (!DESKTOP_ROOMS) return;
+    document.documentElement.classList.add("dr-lock");
+    lenis?.stop();
+    window.scrollTo(0, 0);
+    return () => {
+      roomAnimRef.current?.stop();
+      document.documentElement.classList.remove("dr-lock");
+      lenis?.start();
+    };
+  }, []);
   useLayoutEffect(() => {   // before the first paint, so the corners never flash
     introPlayed = true;
     if (!intro) return;
@@ -1922,10 +1982,10 @@ function App() {
       if (nf < 1) { raf = requestAnimationFrame(tick); return; }
       root.dataset.intro = "reveal";
       const b = animate(iv, 1, { duration: INTRO_REVEAL_S, ease: INTRO_EASE }); ctl.push(b);
-      b.then(() => { if (stop) return; delete root.dataset.intro; lenis?.start(); setIntro(false); });
+      b.then(() => { if (stop) return; delete root.dataset.intro; if (!DESKTOP_ROOMS) lenis?.start(); setIntro(false); });
     };
     raf = requestAnimationFrame(tick);
-    return () => { stop = true; cancelAnimationFrame(raf); clearTimeout(giveUp); ctl.forEach((c) => c.stop()); delete root.dataset.intro; lenis?.start(); fill.set(1); iv.set(1); };
+    return () => { stop = true; cancelAnimationFrame(raf); clearTimeout(giveUp); ctl.forEach((c) => c.stop()); delete root.dataset.intro; if (!DESKTOP_ROOMS) lenis?.start(); fill.set(1); iv.set(1); };
   }, []);
   const introUI = useTransform(iv, (v) => clamp01(v / 0.55));   // corners and tagline fade up over the first half of the reveal
   const nameMask = useTransform([fill, iv], ([f, v]) => {
@@ -1933,45 +1993,62 @@ function App() {
     const x = lerp(-1, 101, f);   // a crisp edge sweeping left to right across both lines, through the letters
     return `linear-gradient(90deg, #000 ${(x - 0.4).toFixed(2)}%, rgba(0,0,0,.16) ${(x + 0.4).toFixed(2)}%)`;
   });
-  const topRef = useRef(pendingTarget == null);   // arriving back from a project mid-page: not "at the top", so the landing window can't reset the Work row
+  const topRef = useRef(initRoom === 0 && pendingTarget == null);   // arriving back from a project mid-page: not "at the top", so the landing window can't reset the Work row
   const track = useRef(null);
   const scrollerRef = useMemo(() => (TOUCH ? { current: rootEl() } : undefined), []);
   const scrollContainer = scrollerRef ? { container: scrollerRef } : {};
 
   const { scrollYProgress: prog } = useScroll({ ...scrollContainer, target: track, offset: ["start start", "end end"] });
-  const u = useTransform(prog, (v) => v * (TRACK_VH - 100));           // scroll distance in vh
-  const p = useTransform(u, landP);   // landing → work
+  const uScroll = useTransform(prog, (v) => v * (TRACK_VH - 100));           // scroll distance in vh
+  const uRoom = useTransform(roomPos, (r) => (r <= 1 ? clamp01(r) * LAND_VH : LAND_VH + HOLD_VH + clamp01(r - 1) * EXIT_VH));
+  const u = DESKTOP_ROOMS ? uRoom : uScroll;
+  const pScroll = useTransform(uScroll, landP);   // landing → work
+  const pRoom = useTransform(roomPos, (r) => clamp01(r));
+  const p = DESKTOP_ROOMS ? pRoom : pScroll;
   const posTarget = useMotionValue(returnIndex ?? 0);                   // changed only by sideways input (or set to the project we came back from)
   const pos = useSpring(posTarget, { stiffness: 220, damping: 32, mass: 0.6 });
   // exit (0 → 1 after the hold): the entrance in reverse — caption blurs out, side cards tuck back behind the centre,
   // the mask closes to the small window while the photo zooms back to 115%, then the window blurs away for About
-  const q = useTransform(u, (v) => pace(clamp01((v - LAND_VH - HOLD_VH) / EXIT_VH)));
+  const qScroll = useTransform(uScroll, (v) => pace(clamp01((v - LAND_VH - HOLD_VH) / EXIT_VH)));
+  const qRoom = useTransform(roomPos, (r) => clamp01(r - 1));
+  const q = DESKTOP_ROOMS ? qRoom : qScroll;
   const ss0 = (t) => t * t * (3 - 2 * t);
   const seg = (v, a, b) => ss0(clamp01((v - a) / (b - a)));
   const ss2 = (t) => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases in and out with no felt start or stop
   const seg2 = (v, a, b) => ss2(clamp01((v - a) / (b - a)));
-  const spread = useTransform([p, q], ([v, e]) => (reduce ? 1 : Math.min(clamp01((v - SP0) / (1 - SP0)), 1 - clamp01(e / X_FOLD))));   // linear both ways: the curve (pace) carries the ease
-  // on exit each card's window closes to the small landing window, then keeps shrinking gently while it blurs away and
-  // About rises underneath: done like the landing window, a scaled rounded box with the photo counter-scaled inside
+  const spread = useTransform([p, q], ([v, e]) => (reduce ? 1 : Math.min(clamp01((v - SP0) / (1 - SP0)), DESKTOP_ROOMS ? 1 - seg(e, 0, 0.38) : 1 - clamp01(e / X_FOLD))));
+  // Continuous shrink from centre (1.0 → 0.22 with no flat shelf) + deep 56px blur + full evaporation before reaching the top
   const exitGeo = (e) => {
     if (reduce) return [1, 0];
-    const c = clamp01((e - X_SHRINK) / (1 - X_SHRINK));   // one steady close, past the landing size, as it dissolves
-    return c <= 0 ? [1, 0] : [Math.max(0.002, lerp(1, 0.3, c)), c];
+    const c = DESKTOP_ROOMS ? seg(e, 0.04, 0.82) : clamp01((e - X_SHRINK) / (1 - X_SHRINK));
+    return c <= 0 ? [1, 0] : [Math.max(0.002, lerp(1, DESKTOP_ROOMS ? 0.22 : 0.3, c)), c];
   };
   const exitW = useTransform(q, (e) => exitGeo(e)[0]);
-  const exitInner = useTransform(q, (e) => (reduce ? 1 : lerp(1, HERO_ZOOM, seg(e, X_SHRINK, 0.85))));
-  const exitFade = useTransform(q, (e) => 1 - seg2(e, X_FADE, 0.97));
-  // the whole row blurs from outside instead, so the window's edges and corners soften as it dissolves
-  const stripBlur = useTransform(q, (e) => { if (reduce) return "none"; const b = seg2(e, X_FADE - 0.05, 0.97) * 30; return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });   // Work exit blur, as first planned, on all screens (RV: "exactly like we planned initially")
-  const uiOut = useTransform(q, (e) => seg(e, 0, 0.12));
-  const stripUp = useTransform(u, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
+  const exitInner = useTransform(q, (e) => (reduce ? 1 : lerp(1, HERO_ZOOM, seg(e, DESKTOP_ROOMS ? 0.04 : X_SHRINK, 0.62))));
+  // Evaporate completely to 0 by q=0.76 while deeply blurred, so no smudged rectangle ever rides up into the nav
+  const exitFade = useTransform(q, (e) => (DESKTOP_ROOMS ? 1 - seg2(e, 0.36, 0.76) : 1 - seg2(e, X_FADE, 0.97)));
+  // Deep silky blur (0 → 56px) melts all edges & corners cleanly into air as it lifts
+  const stripBlur = useTransform(q, (e) => { if (reduce) return "none"; const b = (DESKTOP_ROOMS ? seg2(e, 0.20, 0.78) * 56 : seg2(e, X_FADE - 0.05, 0.97) * 30); return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`; });
+  const uiOut = useTransform(q, (e) => seg(e, 0, DESKTOP_ROOMS ? 0.22 : 0.12));
+  const stripUpScroll = useTransform(uScroll, (v) => (v > U_FADE ? `${(U_FADE - v).toFixed(3)}vh` : "0vh"));
+  // Stay anchored in centre while tucking & closing, then glide gently upward (-38vh) as it blurs away completely
+  const stripUpRoom = useTransform(qRoom, (e) => (e > 0.30 ? `${(-seg(e, 0.30, 0.88) * 38).toFixed(3)}vh` : "0vh"));
+  const stripUp = DESKTOP_ROOMS ? stripUpRoom : stripUpScroll;
   const [dims, setDims] = useState(() => calcDims());
   const dimsRef = useRef(dims); dimsRef.current = dims;
   useEffect(() => { const r = () => setDims(calcDims()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   useMotionValueEvent(posTarget, "change", (v) => setIdx(mod(v)));
   // in Work: from the photo being full size until the exit starts (the card cursor goes the moment you scroll out).
   // Read from the scroll itself: p stops changing once it reaches 1, so it can't tell when you leave.
-  useMotionValueEvent(u, "change", (v) => setInWork(landP(v) > 0.92 && v < LAND_VH + HOLD_VH + 0.5));
+  useMotionValueEvent(u, "change", (v) => { if (!DESKTOP_ROOMS) setInWork(landP(v) > 0.92 && v < LAND_VH + HOLD_VH + 0.5); });
+  useMotionValueEvent(roomPos, "change", (r) => {
+    if (!DESKTOP_ROOMS) return;
+    setInWork(r > 0.92 && r < 1.04);
+    setSection(r >= 2.5 ? "contact" : r >= 1.5 ? "about" : r >= 0.5 ? "work" : null);
+    setCueRoom(Math.min(3, Math.max(0, Math.round(r))));
+    if (roomTargetRef.current === 3 && r >= 2.35) setFootActive(true);
+    else if (roomTargetRef.current < 3 || r < 2.22) setFootActive(false);
+  });
   const lastP = useRef(0);
   useMotionValueEvent(p, "change", (v) => {
     const top = v < 0.015;
@@ -2011,9 +2088,9 @@ function App() {
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); };
   }, []);
   const nameScale = useTransform([k, iv], ([kk, v]) => lerp(1, dimsRef.current.nameIdle, kk) * lerp(INTRO_S, 1, v));   // scroll never moves or resizes the name
-  const cardScaleRaw = useTransform(p, [0, W_END], [HERO_S, 1]);
+  const cardScaleRaw = useTransform(p, (v) => lerp(dimsRef.current.heroS, 1, clamp01(v / W_END)));
   // push each line clear of the frame; divided by the name's own scale because the lines live inside it
-  const lineShift = useTransform([nameScale, k, iv], ([ns, kk, v]) => (kk * v * (HERO_S * dimsRef.current.ch / 2 + dimsRef.current.margin)) / ns);
+  const lineShift = useTransform([nameScale, k, iv], ([ns, kk, v]) => (kk * v * (dimsRef.current.heroH * dimsRef.current.ch / 2 + dimsRef.current.margin)) / ns);
   const topY = useTransform(lineShift, (v) => -v);
   const botY = lineShift;
   // one scroll value drives both: the window opens (0–65%) while the photo settles 115% → 100% (45–100%)
@@ -2023,11 +2100,13 @@ function App() {
   // the window: its share of the card (w × h) and corner radius, from the scroll, the cursor morph and the intro
   const heroGeo = (o, kk, f, v) => {
     const s = clamp01(o);   // linear in scroll: the whole move shares one curve (landP)
-    // visible window as a share of the full card; in the intro it grows with the name and opens from a slit
-    const w = lerp(HERO_S, 1, s) * lerp(lerp(INTRO_S, 1, v), 1, f);
+    const { heroS, heroH } = dimsRef.current;
+    // visible window as a share of the full card; on phones, smoothly unfolds from tight 3:2 landscape (heroS × heroH) into full 3:4 portrait (1 × 1)
+    const w = lerp(heroS, 1, s) * lerp(lerp(INTRO_S, 1, v), 1, f);
+    const hBase = lerp(heroH, 1, s) * lerp(lerp(INTRO_S, 1, v), 1, f);
     // from the morph (f = 1) the window starts as a closed slit between the lines and opens up: same reveal, no fade-in.
     // f eases back to 0 when scrolling up, blending onto the normal path
-    const h = lerp(w * v, s, f);
+    const h = lerp(hBase * v, s, f);
     return [Math.max(w, 0.002), Math.max(h, 0.002), lerp(10 / (0.86 + 0.14 * kk), 10, f)];
   };
   const heroW = useTransform([open, k, fm, iv], (a) => heroGeo(...a)[0]);
@@ -2053,7 +2132,7 @@ function App() {
   const cardRadius = useTransform(p, [0, W_END], [10, 14]);
   // the card window's corner: the card's own radius, then the closing window's, divided back out of its scale
   const exitR = useTransform([q, cardRadius], ([e, r]) => { const [w, c] = exitGeo(e); return `${((c > 0 ? lerp(14, 10, c) : r) / w).toFixed(2)}px`; });
-  const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - SP0) / 0.6) * (1 - clamp01((e - 0.25) / 0.6)));   // the blurred backdrop melts out on the same long curve
+  const bgOp = useTransform([p, q], ([v, e]) => clamp01((v - SP0) / 0.6) * (DESKTOP_ROOMS ? 1 - seg(e, 0.18, 0.68) : 1 - clamp01((e - 0.25) / 0.6)));   // full-screen Work backdrop cools smoothly into --bg as Work closes & blurs
   const uiOp = useTransform([p, uiOut], ([v, o]) => clamp01((v - 0.86) / 0.11) * (1 - o));
   const uiY = useTransform([p, uiOut], ([v, o]) => (reduce ? 0 : lerp(16, 0, clamp01((v - 0.86) / 0.11)) - o * 10));
   const uiBlur = "none";
@@ -2062,10 +2141,11 @@ function App() {
   // a soft page-coloured shade behind the nav, only while About's text scrolls underneath it
   const [shade, setShade] = useState(false);
   // which menu item is "selected": the section filling the middle of the screen (Work only while its row is showing)
-  const [section, setSection] = useState(null);
+  const [section, setSection] = useState(() => (DESKTOP_ROOMS ? (initRoom === 3 ? "contact" : initRoom === 2 ? "about" : initRoom === 1 ? "work" : null) : null));
   const inWorkNow = useRef(false); inWorkNow.current = inWork;
-  useEffect(() => { setSection((s) => (s === "about" || s === "contact" ? s : inWork ? "work" : null)); }, [inWork]);
+  useEffect(() => { if (!DESKTOP_ROOMS) setSection((s) => (s === "about" || s === "contact" ? s : inWork ? "work" : null)); }, [inWork]);
   useEffect(() => {
+    if (DESKTOP_ROOMS) return;
     let raf = 0;
     const check = () => {
       raf = 0;
@@ -2114,20 +2194,54 @@ function App() {
     return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
   const { scrollYProgress: aboutInRaw } = useScroll({ ...scrollContainer, target: aboutInner, offset: ["start end", "start 0.35"] });
-  const aboutIn = useTouchSoft(aboutInRaw);
+  // About rises smoothly from below once Work has closed & blurred in the centre (1.36 → 2.00), then glides 0 → -100vh above Footer (2 → 3)
+  const aboutInRoom = useTransform(roomPos, (r) => (r <= 2 ? clamp01((r - 1.32) / 0.46) : 1));
+  const aboutIn = DESKTOP_ROOMS ? aboutInRoom : useTouchSoft(aboutInRaw);
   // About rises on the same smootherstep curve as Work dissolves, so the two read as one motion
   const ab = (v) => { const t = clamp01((v - 0.02) / 0.93); return t * t * t * (t * (6 * t - 15) + 10); };
   const aboutOp = useTransform(aboutIn, (v) => ab(v));
   // touch: no rise. Safari scrolls the page on its own thread and a scroll-linked offset lands a frame behind it, so
   // the text visibly shook against the page when scrolling up and down here; the fade alone carries the entrance
   const aboutY = 0;   // no extra rise: About moves exactly with the page, so the hand-over gap stays even
-  // touch: no blur (re-drawn every frame over the whole section, it stuttered in Safari); the fade and rise stay
-  const aboutBlur = "none";   // desktop too now: the fade and rise alone
-  // the portrait opens like the landing window: a small mask grows to full (0–65%) while the photo settles 115% → 100% (45–100%),
-  // picking up right as the Work window closes and dissolves
+  const aboutBlur = "none";   // crisp typography as About glides smoothly into frame
+  // the portrait opens like the landing window as About glides up from below the vanishing Work blur into centre frame
   const split = useRef(null);
   const { scrollYProgress: pInRaw } = useScroll({ ...scrollContainer, target: split, offset: ["start end", "start 0.25"] });
-  const pIn = useTouchSoft(pInRaw);
+  const pInRoom = useTransform(roomPos, (r) => (r <= 2 ? clamp01((r - 1.38) / 0.60) : 1));
+  const pIn = DESKTOP_ROOMS ? pInRoom : useTouchSoft(pInRaw);
+  // 4-room continuous vertical stack (Desktop & Tablet): same 1.35s timing across every transition
+  const stageVis = useTransform(roomPos, (r) => (r >= 1.995 ? "hidden" : "visible"));
+  const stagePE = useTransform(roomPos, (r) => (r < 1.35 ? "auto" : "none"));
+  const aboutLayerY = useTransform(roomPos, (r) => {
+    if (r <= 2) {
+      const t = Math.pow(clamp01((r - 1.32) / 0.68), 1.25);
+      return `${((1 - t) * 100).toFixed(3)}vh`;
+    }
+    return `${((2 - r) * 100).toFixed(3)}vh`;
+  });
+  // Gently fade About's top 96px only while gliding upward past the fixed nav bar (2 → 3), so About never collides with WORK / ABOUT / CONTACT
+  const aboutNavMask = useTransform(roomPos, (r) => (r > 2.01 ? "linear-gradient(to bottom, transparent 0px, transparent 52px, #000 100px)" : "none"));
+  const aboutVis = useTransform(roomPos, (r) => (r <= 1.30 || r >= 2.995 ? "hidden" : "visible"));
+  const aboutPE = useTransform(roomPos, (r) => (r > 1.55 && r < 2.45 ? "auto" : "none"));
+  const footLayerY = useTransform(roomPos, (r) => `${((1 - clamp01(r - 2)) * 100).toFixed(3)}vh`);
+  const footVis = useTransform(roomPos, (r) => (r <= 2.005 ? "hidden" : "visible"));
+  const footPE = useTransform(roomPos, (r) => (r > 2.45 ? "auto" : "none"));
+  // Unified bottom-center arrow cue: visible at rest in Rooms 0, 1, 2; fades out smoothly mid-transition, in Footer, or mid-story in expanded About
+  const roomCueOp = useTransform([roomPos, introUI, aboutMidScroll], ([r, iu, mid]) => {
+    if (r > 2.15) return 0;
+    const d0 = clamp01(1 - Math.abs(r - 0) / 0.14) * iu;
+    const d1 = clamp01(1 - Math.abs(r - 1) / 0.14);
+    const d2 = clamp01(1 - Math.abs(r - 2) / 0.14) * (1 - mid);
+    return Math.max(d0, d1, d2);
+  });
+  const roomCuePE = useTransform(roomCueOp, (v) => (v > 0.35 ? "auto" : "none"));
+  useEffect(() => {
+    if (!DESKTOP_ROOMS) return;
+    const id = setTimeout(syncAboutCue, 430);
+    syncAboutCue();
+    addEventListener("resize", syncAboutCue);
+    return () => { clearTimeout(id); removeEventListener("resize", syncAboutCue); };
+  }, [storyOpen, storyFit]);
   // done like the landing window: an inner window scaled to the visible share, with the photo counter-scaled inside, so
   // it all runs on the GPU. (An animated clip-path re-drew the portrait, and with it the whole blurred About block,
   // every frame: the pause near the end of Work → About.) The figure itself stays unscaled: the story is measured off it.
@@ -2139,7 +2253,7 @@ function App() {
   const heroHit = (x, y) => {
     if (!topRef.current || k.get() < 0.98) return false;
     const f = document.querySelector(".hero-frame"); if (!f) return false;
-    const r = f.getBoundingClientRect(), mx = (r.width * (1 - HERO_S)) / 2, my = (r.height * (1 - HERO_S)) / 2;
+    const r = f.getBoundingClientRect(), mx = (r.width * (1 - dimsRef.current.heroS)) / 2, my = (r.height * (1 - dimsRef.current.heroH)) / 2;
     return x > r.left + mx && x < r.right - mx && y > r.top + my && y < r.bottom - my;
   };
   const heroHitRef = useRef(heroHit); heroHitRef.current = heroHit;
@@ -2164,9 +2278,43 @@ function App() {
     return () => { removeEventListener("pointermove", move); document.removeEventListener("pointerleave", leave); removeEventListener("blur", leave); };
   }, []);
 
+  // 4-room viewport-stepping controller (Desktop & Tablet): ONE uniform curve and rhythm across all 4 rooms
+  const ROOM_1_S = 1.35;
+  const goToRoom = (target) => {
+    const next = Math.max(0, Math.min(3, Math.round(target)));
+    const cur = roomPos.get();
+    roomTargetRef.current = next;
+    roomAnimRef.current?.stop();
+    if (next === 2 && cur < 1.5 && aboutBoxRef.current) aboutBoxRef.current.scrollTop = 0;
+    if (next !== 2) setShade(false);
+    else if (aboutBoxRef.current) { setShade(aboutBoxRef.current.scrollTop > 16); syncAboutCue(); }
+    if (next < 3) setFootActive(false);
+    if (Math.abs(next - cur) < 0.002) {
+      roomPos.set(next);
+      if (next === 3) setFootActive(true);
+      return;
+    }
+    const dist = Math.abs(next - cur);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dur = reduced ? 0.2 : dist <= 1.05 ? Math.max(0.45, ROOM_1_S * Math.sqrt(dist)) : ROOM_1_S + (dist - 1) * 0.22;
+    roomAnimStartRef.current = performance.now();
+    roomAnimRef.current = animate(roomPos, next, {
+      duration: dur,
+      ease: reduced ? EASE_OUT : openEase,
+      onComplete: () => {
+        roomAnimRef.current = null;
+        if (roomTargetRef.current === 3) setFootActive(true);
+      },
+    });
+  };
+  const goToRoomRef = useRef(goToRoom); goToRoomRef.current = goToRoom;
+
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) (getY() <= trackY(el, LAND_VH) + 2 ? openWorkTo : glideTo)(trackY(el, vh)); };
+  const scrollToVh = (vh) => {
+    if (DESKTOP_ROOMS) { goToRoom(vh > 0 ? 1 : 0); return; }
+    const el = track.current; if (el) (getY() <= trackY(el, LAND_VH) + 2 ? openWorkTo : glideTo)(trackY(el, vh));
+  };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -2276,9 +2424,11 @@ function App() {
     if (e.target.closest("button, a, .work-ui")) return;
     if (repeatPick(e)) return;   // a quick repeat of PREV / NEXT that landed in the gap
     if (e.clientY >= innerHeight / 2) {   // bottom half (the down arrow): on to About, at the same gentle pace
+      if (DESKTOP_ROOMS) { goToRoom(2); return; }
       const y = aboutRest(); if (y == null) return;
       return glideTo(y);
     }
+    if (DESKTOP_ROOMS) { goToRoom(0); return; }
     openWorkTo(0);   // back to the landing at the same speed and curve as the click in (RV: "same as the entry")
   };
   useEffect(() => {
@@ -2287,14 +2437,186 @@ function App() {
     addEventListener("keydown", key); return () => removeEventListener("keydown", key);
   }, [inWork]);
 
-  // Apple Fluid Interfaces scroll:
-  // - Desktop uses Lenis wheel + soft settle (unchanged).
-  // - Touch scrolls inside locked #root (100dvh, so Chrome/Safari toolbars never slide or jump):
-  //   1:1 direct manipulation on section transitions + progressive iOS rubber-banding at 1-stop boundaries,
-  //   exponential momentum projection (d = 0.998) on release to pick the stop, and a critically damped spring
-  //   (bounce: 0) seeded with the exact finger velocity — zero kick, zero pause, 100% interruptible.
-  //   About's reading area & horizontal Work swipes stay native.
+  // Desktop & Tablet 4-room viewport stepping: wheel (trackpad 120Hz inertia-safe + mouse wheel), tablet touch swipe, and keyboard
   useEffect(() => {
+    if (!DESKTOP_ROOMS) return;
+    let axis = null, lastWheel = 0, accY = 0;
+    let locked = false, lockDir = 0, lastAbs = 0, accOpp = 0;
+    let edgePauseUntil = 0;
+
+    const blocked = () => introRef.current
+      || document.documentElement.classList.contains("menu-open")
+      || document.documentElement.classList.contains("lb-open")
+      || document.documentElement.classList.contains("embed-open");
+
+    const onWheel = (e) => {
+      if (blocked()) return;
+      const now = performance.now();
+      const mult = e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? vpH() : 1;
+      const dx = (e.deltaX || (e.shiftKey ? e.deltaY : 0)) * mult;
+      const dy = (e.shiftKey ? 0 : e.deltaY) * mult;
+      const adx = Math.abs(dx), ady = Math.abs(dy);
+
+      if (now - lastWheel > 220) {
+        axis = null; accY = 0; locked = false; lockDir = 0; lastAbs = 0; accOpp = 0;
+      }
+      lastWheel = now;
+
+      if (axis === null && adx + ady >= 1) {
+        axis = adx > ady * 1.4 && inWorkRef.current ? "x" : "y";
+      }
+      if (axis !== "y" || ady < 0.4) return;
+
+      const dir = Math.sign(dy);
+      const curTarget = roomTargetRef.current;
+
+      // Room 2 (About): allow native internal scroll when expanded ("Read more") or viewport is shorter than content
+      const box = aboutBoxRef.current;
+      if (!locked && curTarget === 2 && Math.abs(roomPos.get() - 2) < 0.04 && box) {
+        const maxInner = box.scrollHeight - box.clientHeight;
+        if (maxInner > 4) {
+          const atTopEdge = box.scrollTop <= 1;
+          const atBotEdge = box.scrollTop >= maxInner - 1;
+          if ((dir < 0 && !atTopEdge) || (dir > 0 && !atBotEdge)) {
+            edgePauseUntil = now + 260;
+            accY = 0;
+            if (!box.contains(e.target)) { e.preventDefault(); box.scrollTop += dy; }
+            return;
+          }
+          if (now < edgePauseUntil) {
+            e.preventDefault();
+            edgePauseUntil = now + 180;
+            return;
+          }
+        }
+      }
+
+      e.preventDefault();
+
+      if (locked) {
+        if (dir !== lockDir) {
+          accOpp += ady;
+          if (accOpp >= 14) {
+            const next = Math.max(0, Math.min(3, curTarget + dir));
+            if (next !== curTarget) {
+              goToRoomRef.current(next);
+              lockDir = dir; lastAbs = ady; accOpp = 0; accY = 0;
+            }
+          }
+          return;
+        }
+        accOpp = 0;
+        const sinceStart = now - roomAnimStartRef.current;
+        // Ignore macOS 120Hz inertia bumps (e.g. 1 -> 3); only accept a clearly fresh strong push after 650ms
+        if (sinceStart > 650 && ady > Math.max(22, lastAbs * 1.85 + 10)) {
+          const next = Math.max(0, Math.min(3, curTarget + dir));
+          if (next !== curTarget) {
+            goToRoomRef.current(next);
+            lockDir = dir; lastAbs = ady; accY = 0;
+            return;
+          }
+        }
+        lastAbs = ady;
+        return;
+      }
+
+      if (accY && Math.sign(accY) !== dir) accY = 0;
+      accY += dy;
+      if (Math.abs(accY) >= 16) {
+        const next = Math.max(0, Math.min(3, curTarget + dir));
+        accY = 0;
+        if (next !== curTarget) {
+          goToRoomRef.current(next);
+          locked = true; lockDir = dir; lastAbs = ady; accOpp = 0;
+        }
+      }
+    };
+
+    // Keyboard stepping (Arrows, PageUp/PageDown, Space, Home, End)
+    const onKey = (e) => {
+      if (blocked() || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable) return;
+      let dir = 0, target = null;
+      if (e.key === "ArrowDown" || e.key === "PageDown") dir = 1;
+      else if (e.key === "ArrowUp" || e.key === "PageUp") dir = -1;
+      else if (e.key === " ") {
+        if (tag === "BUTTON" || tag === "A") return;
+        dir = e.shiftKey ? -1 : 1;
+      } else if (e.key === "Home") target = 0;
+      else if (e.key === "End") target = 3;
+      else return;
+
+      const cur = roomTargetRef.current;
+      if (dir !== 0 && cur === 2 && aboutBoxRef.current) {
+        const box = aboutBoxRef.current, maxInner = box.scrollHeight - box.clientHeight;
+        if (maxInner > 4) {
+          if (dir > 0 && box.scrollTop < maxInner - 2) return;
+          if (dir < 0 && box.scrollTop > 2) return;
+        }
+      }
+      e.preventDefault();
+      goToRoomRef.current(target != null ? target : cur + dir);
+    };
+
+    // Touch swipes on phones & tablets (respects horizontal Work carousel drags & native vertical scroll inside About)
+    let touchStart = null;
+    const onTouchStart = (e) => {
+      if (blocked() || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const box = aboutBoxRef.current;
+      const inAbout = roomTargetRef.current === 2 && Math.abs(roomPos.get() - 2) < 0.06 && box;
+      const maxInner = inAbout ? Math.max(0, box.scrollHeight - box.clientHeight) : 0;
+      touchStart = {
+        x: t.clientX, y: t.clientY, t: performance.now(), axis: null,
+        hasInner: maxInner > 6,
+        startAtTop: !inAbout || box.scrollTop <= 3,
+        startAtBot: !inAbout || box.scrollTop >= maxInner - 3,
+      };
+    };
+    const onTouchMove = (e) => {
+      if (!touchStart || e.touches.length !== 1) return;
+      const t = e.touches[0], dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+      if (!touchStart.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+        touchStart.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+      }
+      if (touchStart.axis !== "y") return;
+      const dir = dy < 0 ? 1 : -1;
+      // Inside scrollable About: let native scroll run unless the gesture started at the exact top/bottom edge pushing outward
+      if (touchStart.hasInner) {
+        if ((dir > 0 && !touchStart.startAtBot) || (dir < 0 && !touchStart.startAtTop)) return;
+      }
+      if (e.cancelable) e.preventDefault();
+    };
+    const onTouchEnd = (e) => {
+      const s = touchStart; touchStart = null;
+      if (!s || s.axis !== "y" || drag.current?.moved || performance.now() - draggedAt.current < 250) return;
+      const t = e.changedTouches[0]; if (!t) return;
+      const dy = t.clientY - s.y, dt = Math.max(1, performance.now() - s.t);
+      const dir = dy < 0 ? 1 : -1;
+      if (s.hasInner) {
+        if ((dir > 0 && !s.startAtBot) || (dir < 0 && !s.startAtTop)) return;
+      }
+      if (Math.abs(dy) > 34 || Math.abs(dy) / dt > 0.32) goToRoomRef.current(roomTargetRef.current + dir);
+    };
+
+    addEventListener("wheel", onWheel, { passive: false });
+    addEventListener("keydown", onKey);
+    addEventListener("touchstart", onTouchStart, { passive: true });
+    addEventListener("touchmove", onTouchMove, { passive: false });
+    addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      removeEventListener("wheel", onWheel);
+      removeEventListener("keydown", onKey);
+      removeEventListener("touchstart", onTouchStart);
+      removeEventListener("touchmove", onTouchMove);
+      removeEventListener("touchend", onTouchEnd);
+    };
+  }, []);
+
+  // Apple Fluid Interfaces scroll (phones only when DESKTOP_ROOMS is active):
+  useEffect(() => {
+    if (DESKTOP_ROOMS) return;
     const host = scrollHost();
     let timer = 0, touching = false, lastY = getY(), dir = 0, snapping = false;
     let lastWheel = 0, origin = null, held = false, heldDir = 0, heldFoot = false, lastAbs = 0, peak = 0, decCount = 0;
@@ -2616,13 +2938,18 @@ function App() {
       removeEventListener("wheel", wheel);
     };
   }, []);
-  const toY = (frac) => (e) => { e.preventDefault(); scrollToVh(frac ? LAND_VH : 0); };
-  const toContact = (e) => { e.preventDefault(); smoothTo(maxScrollY()); };
-  const toAbout = (e) => { e.preventDefault(); const y = aboutRest(); if (y != null) smoothTo(y); };
+  const toY = (frac) => (e) => { e.preventDefault(); if (DESKTOP_ROOMS) goToRoom(frac ? 1 : 0); else scrollToVh(frac ? LAND_VH : 0); };
+  const toContact = (e) => { e.preventDefault(); if (DESKTOP_ROOMS) goToRoom(3); else smoothTo(maxScrollY()); };
+  const toAbout = (e) => { e.preventDefault(); if (DESKTOP_ROOMS) goToRoom(2); else { const y = aboutRest(); if (y != null) smoothTo(y); } };
   const stop = (e) => e.preventDefault();
   // arriving back from a project page: jump straight to the section that was asked for
   useLayoutEffect(() => {   // before paint, so the page never shows its top first
-    const t = pendingTarget; pendingTarget = null; if (!t) return;
+    const t = pendingTarget; pendingTarget = null;
+    if (DESKTOP_ROOMS) {
+      if (returnIndex != null) returnIndex = null;
+      return;
+    }
+    if (!t) return;
     const at = () => { const el = track.current; return t === "work" ? trackY(el, LAND_VH)
       : t === "about" ? aboutRest() : maxScrollY(); };
     const land = () => { const y = at(); lenis?.resize(); stopTouchAnim(); setY(y); lenis?.scrollTo(y, { immediate: true, force: true }); return y; };   // resize: it still has the (shorter) project page's height
@@ -2643,6 +2970,134 @@ function App() {
   const bgZ = useRef({ idx, z: 1 });
   const bgLayer = (i) => { if (bgZ.current.idx !== i) bgZ.current = { idx: i, z: bgZ.current.z + 1 }; return bgZ.current.z; };
 
+  const stageContent = (
+    <div className="stage" onClick={backHome} data-home={inWork}>
+      <motion.div className="work-bg" style={{ opacity: bgOp }} aria-hidden="true">
+        <AnimatePresence initial={false}>
+          <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: [0.42, 0, 0.58, 1] }}><WorkBgImg src={w.src} /></motion.div>
+        </AnimatePresence>
+      </motion.div>
+
+      {atTop && !intro && <Trail images={TRAIL_IMAGES} />}
+
+      <HeroFrame scale={heroScale} opacity={heroOp} win={heroWin} frozen={!atTop || intro} mobile={dims.mobile} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
+      <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur, y: stripUp }}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
+        {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} centreOff={centreOff} />)}
+      </motion.div>
+
+      <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} mask={nameMask} />
+      {/* scroll cue: a small arrow bouncing at the foot of the landing; fades with the tagline, a click glides into Work */}
+      {!DESKTOP_ROOMS && (
+        <motion.button className="scroll-cue" aria-label="Scroll to Work" style={{ opacity: tagOp, pointerEvents: cuePE }}
+          onClick={(e) => { e.stopPropagation(); scrollToVh(LAND_VH); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+        </motion.button>
+      )}
+      <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision, <br />purpose, and a whole lot of heart.</motion.p>
+
+      <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
+        {/* hierarchy (RV, option A): the name, its category, then one quiet row to move: ‹ dashes › */}
+        <div className="caption" aria-live="polite">
+          <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
+          <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>
+          <div className="work-nav">
+            <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <div className="pips-wrap" onPointerLeave={pipLeave}>
+              <span className="pip-tip" data-on={pipTip.on} data-instant={pipTip.instant} style={{ "--tx": pipTip.x }} aria-hidden="true">
+                {pipTip.i != null ? WORK[pipTip.i].title : ""}
+              </span>
+              <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
+                <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
+                  onPointerEnter={(e) => pipEnter(j, e)}
+                  onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
+            </div>
+            <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+
+  const aboutSection = (
+    <section id="about" className="about" aria-labelledby="about-h" style={DESKTOP_ROOMS ? undefined : { marginTop: `-${ABOUT_PULL_VH}vh`, "--about-pull": ABOUT_PULL_VH }}>
+      <motion.div ref={aboutInner} className="about-inner" style={{ opacity: aboutOp, y: aboutY, filter: aboutBlur }}>
+        <h2 id="about-h" className="eyebrow">About</h2>
+        <div ref={split} className="about-split">
+          <div className="about-story">
+            <div ref={storyBody} className="story-body" data-cut={!!storyFit} data-open={storyOpen}
+              style={storyFit ? { maxHeight: storyOpen ? storyFit.full : storyFit.fit } : undefined}>
+            <p>I was deep into dentistry when the shift began, though in hindsight, the seeds were planted long before. I’d been carrying a camera since the 10th grade, treating photography as my way of seeing the world. Not a job, not a plan. Just something I did, casually, constantly.</p>
+            <div id="story-more" className="story-more" data-open={storyOpen}>
+              <div className="story-more-inner">
+                <p>Then came New York.</p>
+                <p>It was a fall trip after my final year in dental school, meant to be a break before stepping into clinics and consultations for real. But instead, it cracked something open. The pace, the art, the friction of cultures and ideas, it hit differently. Suddenly, I wasn’t sure I belonged in the quiet certainty of a medical life anymore.</p>
+                <p>I didn’t flip a switch. I followed a spark.</p>
+                <p>I started tracing the line between instinct and intent, connecting the way I composed a frame with how brands tell stories. What began as a subtle shift in perspective slowly rewired everything. From clinical logic to creative reasoning. From procedures to possibilities. Eventually, I found my way into communication design and advertising. And the further I pushed into this world, the more I found my people. Jumpstart WA and Award School helped me make sense of the beautiful chaos, but more than that, they introduced me to some of the sharpest, most generous minds I’ve met.</p>
+                <p>Looking back, dentistry, photography and creative communications don’t feel like separate chapters anymore. Each has taught me a different way of seeing, thinking and understanding people.</p>
+                <p>And while the nature of my work has changed, the care I bring to it hasn’t. Over time, I’ve come to believe that the difference between good work and great work often comes down to something remarkably simple: caring enough.</p>
+              </div>
+            </div>
+            </div>
+            <button ref={storyBtn} className="story-toggle" data-cut={!!storyFit} aria-expanded={storyOpen} aria-controls="story-more" onClick={() => setStoryOpen((v) => !v)}>
+              {storyOpen ? "Read less" : "Read more"}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+          </div>
+          <motion.figure ref={portraitEl} className="about-portrait">
+            <motion.span className="about-portrait-win" style={{ scale: portraitS, borderRadius: portraitR }}>
+              <motion.img src={portrait} decoding="async" alt="Vignesh Ravichandran, seated, looking off to the side" style={{ scale: portraitZoom }} />
+            </motion.span>
+          </motion.figure>
+        </div>
+        <div className="about-grid">
+          <div><h3>Agencies</h3><p>Hypnosis, Bonfire, Berlin Agency, Juicebox.</p></div>
+          <div><h3>Clients</h3><p>Double Woo, Murdoch University, Keystart, Spacetil, Skull Island Prawns.</p></div>
+          <div><h3>Training</h3><p>AWARD School: three Best in Brief commendations (OOH, Social Media, Commercial Creativity). Master of Strategic Communications, UWA.</p></div>
+        </div>
+      </motion.div>
+    </section>
+  );
+
+  if (DESKTOP_ROOMS) {
+    return (
+      <main className="page dr-shell" data-lenis-prevent>
+        <CardCursor />
+        <div className="nav-shade" data-on={shade} aria-hidden="true" />
+        <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />
+
+        <motion.div ref={track} className="dr-stage" style={{ visibility: stageVis, pointerEvents: stagePE }}>
+          {stageContent}
+        </motion.div>
+
+        <motion.div className="dr-about-clip" style={{ visibility: aboutVis, maskImage: aboutNavMask, WebkitMaskImage: aboutNavMask }}>
+          <motion.div ref={aboutBoxRef} className="dr-about" data-lenis-prevent style={{ y: aboutLayerY, pointerEvents: aboutPE }}
+            onScroll={(e) => { if (roomTargetRef.current === 2) { setShade(e.currentTarget.scrollTop > 16); syncAboutCue(); } }}>
+            {aboutSection}
+          </motion.div>
+        </motion.div>
+
+        <motion.div className="dr-foot" style={{ y: footLayerY, visibility: footVis, pointerEvents: footPE }}>
+          <Footer toTop={() => goToRoom(0)} roomActive={footActive} />
+        </motion.div>
+
+        <motion.button
+          className="dr-cue"
+          data-work={cueRoom === 1}
+          aria-label={cueRoom === 0 ? "Scroll to Work" : cueRoom === 1 ? "Scroll to About" : "Scroll to Contact"}
+          style={{ opacity: roomCueOp, pointerEvents: roomCuePE }}
+          onClick={(e) => { e.stopPropagation(); goToRoom(Math.min(3, roomTargetRef.current + 1)); }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+        </motion.button>
+      </main>
+    );
+  }
+
   return (
     <main className="page">
       <CardCursor />
@@ -2650,93 +3105,10 @@ function App() {
       <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />
 
       <section ref={track} className="track" style={{ height: `${TRACK_VH}vh`, "--track-vh": TRACK_VH }}>
-        <div className="stage" onClick={backHome} data-home={inWork}>
-          <motion.div className="work-bg" style={{ opacity: bgOp }} aria-hidden="true">
-            <AnimatePresence initial={false}>
-              <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: [0.42, 0, 0.58, 1] }}><WorkBgImg src={w.src} /></motion.div>
-            </AnimatePresence>
-          </motion.div>
-
-          {atTop && !intro && <Trail images={TILES} />}
-
-          <HeroFrame scale={heroScale} opacity={heroOp} win={heroWin} frozen={!atTop || intro} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
-          <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur, y: stripUp }}
-            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
-            {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} centreOff={centreOff} />)}
-          </motion.div>
-
-          <MorphName hand={morphOn || fromMorph} topY={topY} botY={botY} scale={nameScale} opacity={nameOp} filter={nameBlur} mask={nameMask} />
-          {/* scroll cue: a small arrow bouncing at the foot of the landing; fades with the tagline, a click glides into Work */}
-          <motion.button className="scroll-cue" aria-label="Scroll to Work" style={{ opacity: tagOp, pointerEvents: cuePE }}
-            onClick={(e) => { e.stopPropagation(); scrollToVh(LAND_VH); }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
-          </motion.button>
-          <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision, <br />purpose, and a whole lot of heart.</motion.p>
-
-          <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
-            {/* hierarchy (RV, option A): the name, its category, then one quiet row to move: ‹ dashes › */}
-            <div className="caption" aria-live="polite">
-              <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
-              <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>
-              <div className="work-nav">
-                <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-                </button>
-                <div className="pips-wrap" onPointerLeave={pipLeave}>
-                  <span className="pip-tip" data-on={pipTip.on} data-instant={pipTip.instant} style={{ "--tx": pipTip.x }} aria-hidden="true">
-                    {pipTip.i != null ? WORK[pipTip.i].title : ""}
-                  </span>
-                  <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
-                    <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
-                      onPointerEnter={(e) => pipEnter(j, e)}
-                      onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
-                </div>
-                <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        </div>
+        {stageContent}
       </section>
 
-      <section id="about" className="about" aria-labelledby="about-h" style={{ marginTop: `-${ABOUT_PULL_VH}vh`, "--about-pull": ABOUT_PULL_VH }}>
-        <motion.div ref={aboutInner} className="about-inner" style={{ opacity: aboutOp, y: aboutY, filter: aboutBlur }}>
-          <h2 id="about-h" className="eyebrow">About</h2>
-          <div ref={split} className="about-split">
-            <div className="about-story">
-              <div ref={storyBody} className="story-body" data-cut={!!storyFit} data-open={storyOpen}
-                style={storyFit ? { maxHeight: storyOpen ? storyFit.full : storyFit.fit } : undefined}>
-              <p>I was deep into dentistry when the shift began, though in hindsight, the seeds were planted long before. I’d been carrying a camera since the 10th grade, treating photography as my way of seeing the world. Not a job, not a plan. Just something I did, casually, constantly.</p>
-              <div id="story-more" className="story-more" data-open={storyOpen}>
-                <div className="story-more-inner">
-                  <p>Then came New York.</p>
-                  <p>It was a fall trip after my final year in dental school, meant to be a break before stepping into clinics and consultations for real. But instead, it cracked something open. The pace, the art, the friction of cultures and ideas, it hit differently. Suddenly, I wasn’t sure I belonged in the quiet certainty of a medical life anymore.</p>
-                  <p>I didn’t flip a switch. I followed a spark.</p>
-                  <p>I started tracing the line between instinct and intent, connecting the way I composed a frame with how brands tell stories. What began as a subtle shift in perspective slowly rewired everything. From clinical logic to creative reasoning. From procedures to possibilities. Eventually, I found my way into communication design and advertising. And the further I pushed into this world, the more I found my people. Jumpstart WA and Award School helped me make sense of the beautiful chaos, but more than that, they introduced me to some of the sharpest, most generous minds I’ve met.</p>
-                  <p>Looking back, dentistry, photography and creative communications don’t feel like separate chapters anymore. Each has taught me a different way of seeing, thinking and understanding people.</p>
-                  <p>And while the nature of my work has changed, the care I bring to it hasn’t. Over time, I’ve come to believe that the difference between good work and great work often comes down to something remarkably simple: caring enough.</p>
-                </div>
-              </div>
-              </div>
-              <button ref={storyBtn} className="story-toggle" data-cut={!!storyFit} aria-expanded={storyOpen} aria-controls="story-more" onClick={() => setStoryOpen((v) => !v)}>
-                {storyOpen ? "Read less" : "Read more"}
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-            </div>
-            <motion.figure ref={portraitEl} className="about-portrait">
-              <motion.span className="about-portrait-win" style={{ scale: portraitS, borderRadius: portraitR }}>
-                <motion.img src={portrait} decoding="async" alt="Vignesh Ravichandran, seated, looking off to the side" style={{ scale: portraitZoom }} />
-              </motion.span>
-            </motion.figure>
-          </div>
-          <div className="about-grid">
-            <div><h3>Agencies</h3><p>Hypnosis, Bonfire, Berlin Agency, Juicebox.</p></div>
-            <div><h3>Clients</h3><p>Double Woo, Murdoch University, Keystart, Spacetil, Skull Island Prawns.</p></div>
-            <div><h3>Training</h3><p>AWARD School: three Best in Brief commendations (OOH, Social Media, Commercial Creativity). Master of Strategic Communications, UWA.</p></div>
-          </div>
-        </motion.div>
-      </section>
+      {aboutSection}
 
       <Footer toTop={() => smoothTo(0)} />
     </main>
