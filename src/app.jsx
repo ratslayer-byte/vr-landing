@@ -1086,7 +1086,7 @@ function landingPhoto(path, index) {
 const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const GLIDE_EASE = "cubic-bezier(.65, 0, .35, 1)";
 let glideDone = null;   // finishes a glide that's still running when another one starts
-function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cls = "glide-page" }) {
+function glide({ from = null, to = null, update, photoMs = 650, pageMs = 450, cls = "glide-page" }) {
   glideDone?.();
   const root = document.documentElement;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { root.classList.add(cls); flushSync(update); root.classList.remove(cls); return; }
@@ -1156,7 +1156,7 @@ function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cl
   };
   glideDone = finish;
   // 4. once the new view has settled (the home page jumps to Work and lays its row out in the next frames), fly
-  setTimeout(() => requestAnimationFrame(async () => {
+  requestAnimationFrame(() => requestAnimationFrame(async () => {
     if (finished) return;
     toEl = ghost && to ? to() : null;
     // a landing photo with no size yet (still loading, and nothing sets its box): wait for it, briefly, while the frozen
@@ -1167,11 +1167,11 @@ function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cl
       await new Promise((ok) => requestAnimationFrame(ok));
       if (finished) return;
     }
-    anims.push(veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: pageMs, easing: "ease", fill: "forwards" }));
+    anims.push(veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: pageMs, easing: GLIDE_EASE, fill: "forwards" }));
     const r = toEl && toEl.getBoundingClientRect();
     if (!ghost || !r || r.width < 2 || r.bottom < 0 || r.top > innerHeight) {   // nowhere on screen to land: the photo just fades with the page
       toEl = null;
-      if (ghost) anims.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: pageMs, easing: "ease", fill: "forwards" }));
+      if (ghost) anims.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: pageMs, easing: GLIDE_EASE, fill: "forwards" }));
       setTimeout(finish, pageMs + 30); return;
     }
     toEl.style.visibility = "hidden";
@@ -1183,7 +1183,7 @@ function glide({ from = null, to = null, update, photoMs = 850, pageMs = 550, cl
     const k = (rr, rad) => ({ left: `${rr.left}px`, top: `${rr.top}px`, width: `${rr.width}px`, height: `${rr.height}px`, borderRadius: rad });
     anims.push(ghost.animate([k(fromRect, fromRadius), k(r, getComputedStyle(toEl).borderRadius)], { duration: photoMs, easing: GLIDE_EASE, fill: "forwards" }));
     setTimeout(finish, Math.max(photoMs, pageMs) + 30);
-  }), 50);
+  }));
 }
 async function transitionTo(path, { from = null, target = null, index = null, push = true } = {}) {
   // back to Work: brief pre-decode (80ms cap so clicks never stall; glide() holds the ghost until the landing image decodes)
@@ -1194,7 +1194,7 @@ async function transitionTo(path, { from = null, target = null, index = null, pu
 }
 // the photo lightbox: a tile flies into the large photo and back, the rest crossfades
 function viewMorph(name, from, update, to) {
-  glide({ from, to, update, photoMs: 700, pageMs: 500, cls: "vt-lb" });
+  glide({ from, to, update, photoMs: 600, pageMs: 420, cls: "vt-lb" });
 }
 const openProject = (p, from) => transitionTo(`/work/${p.slug}`, { from });
 const backToWork = (p, push = true) => transitionTo("/", { from: document.querySelector(".proj-hero, .pb img.is-hero, .photo-tile.is-hero"), target: "work", index: WORK.indexOf(p), push });
@@ -1253,7 +1253,7 @@ function ProjectPage({ p }) {
   const lag = viaCard ? 0.04 : 0.1;
   const rise = (n) => reduce
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3, ease: EASE_OUT } }
-    : { initial: { opacity: 0, y: viaCard ? 14 : 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: viaCard ? 0.75 : 0.9, delay: lag + n * 0.06, ease: EASE_OUT } };
+    : { initial: { opacity: 0, y: viaCard ? 14 : 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: viaCard ? 0.55 : 0.75, delay: lag + n * 0.05, ease: EASE_OUT } };
   return (
     <main className="page proj" data-slug={p.slug}>
       <div className="proj-shade" aria-hidden="true" />
@@ -1429,7 +1429,7 @@ function EmbedStory({ src, title }) {
       ref.current?.contentWindow?.postMessage({ type: "embed-full", phase: "close" }, "*");
       clearTimeout(closeTimer.current);
       // safety fallback if child never replies
-      closeTimer.current = setTimeout(() => setPhase("idle"), 620);
+      closeTimer.current = setTimeout(() => setPhase("idle"), 720);
       return "closing";
     });
   };
@@ -2295,7 +2295,7 @@ function App() {
   useEffect(() => {
     const host = scrollHost();
     let timer = 0, touching = false, lastY = getY(), dir = 0, snapping = false;
-    let lastWheel = 0, origin = null, held = false, lastAbs = 0, peak = 0;
+    let lastWheel = 0, origin = null, held = false, heldDir = 0, heldFoot = false, lastAbs = 0, peak = 0, decCount = 0;
     let tg = null;
     const stopTouchGlide = () => { stopTouchAnim(); snapping = false; };
     const geo = () => {
@@ -2378,28 +2378,34 @@ function App() {
       if (!d.event.type.includes("wheel")) return true;
       const t = performance.now(), dy = d.deltaY, ad = Math.abs(dy);
       const swallow = () => { if (d.event.cancelable) d.event.preventDefault(); return false; };
-      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; peak = 0; }
+      if (t - lastWheel > 180) { origin = lenis.targetScroll; held = false; heldDir = 0; heldFoot = false; peak = 0; decCount = 0; }
       lastWheel = t;
       if (held) {
-        if (ad > lastAbs * 1.15 + 1) { held = false; peak = ad; cancel(); origin = lenis.targetScroll; }
+        // ignore macOS 120Hz inertia quantization bumps (e.g. 2, 1 -> 3) and Footer-up same-gesture ramp-up;
+        // only an opposite-direction input or a real fresh push breaks the hold
+        const opp = heldDir && dy && Math.sign(dy) !== heldDir && ad >= 3;
+        const fresh = !heldFoot && ad > Math.max(8, lastAbs * 1.35 + 4);
+        if (opp || fresh) { held = false; heldDir = 0; heldFoot = false; peak = ad; decCount = 0; cancel(); origin = lenis.targetScroll; }
         else { lastAbs = ad; return swallow(); }
       }
       const g = geo(); if (!g || introRef.current || !dy) return true;
       const from = lenis.targetScroll, to = from + dy;
       if (dy < 0 && from >= g.f - 2 && !snapping) {
         const back = g.stops[g.stops.length - 2], wait = footerCtl.lift?.() || 0;
-        held = true; lastAbs = ad; snapping = true;
+        held = true; heldDir = -1; heldFoot = true; lastAbs = ad; snapping = true;
         setTimeout(() => { snapping = false; settle(back, 0, [back, g.f], FOOT_BACK_S, footBackEase); }, wait);
         return swallow();
       }
       for (const st of g.stops) {
         if (Math.abs(origin - st) <= 2) continue;
-        if ((from < st - 0.5 && to >= st) || (from > st + 0.5 && to <= st)) { held = true; lastAbs = ad; lenis.scrollTo(st); return swallow(); }
+        if ((from < st - 0.5 && to >= st) || (from > st + 0.5 && to <= st)) { held = true; heldDir = Math.sign(dy); heldFoot = false; lastAbs = ad; lenis.scrollTo(st); return swallow(); }
       }
       peak = Math.max(peak, ad);
-      if (!snapping && !clickGlide.on && peak > 6 && ad < peak * 0.5 && segOf(g, getY())) {
+      // require 3 consecutive decayed ticks so 120Hz trackpad beat frames (e.g. 14, 3, 14) never misfire mid-gesture
+      if (ad < peak * 0.55) decCount++; else decCount = 0;
+      if (!snapping && !clickGlide.on && peak > 6 && decCount >= 3 && segOf(g, getY())) {
         dir = Math.sign(dy); check();
-        if (snapping) { held = true; lastAbs = ad; return swallow(); }
+        if (snapping) { held = true; heldDir = Math.sign(dy); heldFoot = false; lastAbs = ad; decCount = 0; return swallow(); }
       }
       return true;
     };

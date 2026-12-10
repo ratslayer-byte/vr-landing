@@ -439,7 +439,7 @@ if (document.documentElement.classList.contains('embed')) (() => {
       phone.style.visibility = '';
       curAnim = phone.animate(
         [{ transform: flipTf(savedRect, r1), borderRadius: '52px' }, { transform: 'translate3d(0,0,0) scale(1)', borderRadius: endR }],
-        { duration: 560, easing: EASE_SITE }
+        { duration: 580, easing: EASE_SITE }
       );
       curAnim.onfinish = curAnim.oncancel = () => { curAnim = null; busy = false; };
     }));
@@ -459,7 +459,7 @@ if (document.documentElement.classList.contains('embed')) (() => {
     const startR = getComputedStyle(phone).borderRadius;
     curAnim = phone.animate(
       [{ transform: 'translate3d(0,0,0) scale(1)', borderRadius: startR }, { transform: flipTf(savedRect, r1), borderRadius: '52px' }],
-      { duration: 480, easing: EASE_SITE, fill: 'forwards' }
+      { duration: 580, easing: EASE_SITE, fill: 'forwards' }
     );
     curAnim.onfinish = finish;
   };

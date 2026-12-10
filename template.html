@@ -411,9 +411,9 @@
   .proj-embed-frame[data-phase="open"] .proj-embed-bg, .proj-embed-frame[data-phase="closing"] .proj-embed-bg {
     display: block; position: absolute; inset: 0; z-index: 0;
     background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-    animation: embed-bg-in .46s var(--ease-in-out) forwards;
+    animation: embed-bg-in .42s var(--ease-in-out) forwards;
   }
-  .proj-embed-frame[data-phase="closing"] .proj-embed-bg { animation: embed-bg-out .46s var(--ease-in-out) forwards; }
+  .proj-embed-frame[data-phase="closing"] .proj-embed-bg { animation: embed-bg-out .42s var(--ease-in-out) forwards; }
   @keyframes embed-bg-in { from { opacity: 0; } to { opacity: 1; } }
   @keyframes embed-bg-out { from { opacity: 1; } to { opacity: 0; } }
   /* close button mirrors .lb-close in the photo lightbox: clean bare × in var(--fg) */
