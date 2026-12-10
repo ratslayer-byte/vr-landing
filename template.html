@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="color-scheme" content="dark light">
 <title>Vignesh Ravichandran — Image Trail</title>
 <style>
   /*FONTS*/
@@ -58,7 +60,8 @@
   .lenis.lenis-smooth { scroll-behavior: auto !important; }
   .lenis.lenis-stopped { overflow: clip; }
   html, body { margin: 0; background: var(--bg); overscroll-behavior: none; overflow-x: clip; }
-  html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; }
+  html { scrollbar-width: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; } html::-webkit-scrollbar { display: none; }
+  button, a { touch-action: manipulation; }
   body { font-family: "Inter Tight", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
   :root { --max: 1728px; --cap: min(100vw, var(--max)); }   /* --cap: the width everything sizes from */   /* content never wider than this, centred (pentagram.com's max width) */
   .page { background: var(--bg); color: var(--fg); user-select: none; -webkit-user-select: none; }
@@ -158,23 +161,24 @@
   .work-bg-pic { will-change: opacity; }
   .work-ui { position: absolute; z-index: 4; left: 50%; --cw: min(calc(var(--cap) * .56), 90vh); width: var(--cw); margin-left: calc(var(--cw) / -2); bottom: max(3vh, calc(50% - var(--cw) / 3 - 92px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   /* progress line under the count: one hairline segment per project, the current one lit */
-  .pips-wrap { position: relative; display: flex; justify-content: center; margin: -6px 0 -4px; }
-  .pips { display: flex; gap: 0; width: clamp(136px, 16vw, 192px); }
-  /* each segment is a tall, invisible hit area (easy to tap) around a hairline */
-  .pips button { flex: 1; height: 28px; padding: 0 3px; border: 0; background: none; color: inherit; cursor: pointer; display: flex; align-items: center; -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.23,1,.32,1); }
+  .pips-wrap { position: relative; display: flex; justify-content: center; margin: -4px 0 -2px; }
+  .pips { display: flex; gap: 0; width: 96px; }
+  /* each segment keeps its exact original layout box; ::before extends the tap area invisibly */
+  .pips button { position: relative; flex: 1; height: 18px; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; display: flex; align-items: center; -webkit-tap-highlight-color: transparent; transition: transform .16s var(--ease-out); }
+  .pips button::before { content: ""; position: absolute; inset: -6px 0; }
   .pips button:active { transform: scale(.94); }
-  .pips i { display: block; width: 100%; height: 1.5px; border-radius: 1px; background: currentColor; opacity: .25; transition: opacity .25s cubic-bezier(.23,1,.32,1), transform .2s cubic-bezier(.23,1,.32,1); }
+  .pips i { display: block; width: 100%; height: 1.5px; border-radius: 1px; background: currentColor; opacity: .25; transition: opacity .25s var(--ease-out), transform .2s var(--ease-out); }
   .pips button.on i { opacity: 1; }
   @media (hover: hover) and (pointer: fine) { .pips button:not(.on):hover i { opacity: .65; transform: scaleY(1.6); } }
   .pips button:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; border-radius: 2px; }
   /* pip hover tooltip: origin-aware, skips delay + transition on subsequent pips */
   .pip-tip { display: none; }
   @media (hover: hover) and (pointer: fine) {
-    .pip-tip { display: block; position: absolute; bottom: calc(100% + 2px); left: var(--tx, 50%); transform: translateX(-50%) scale(.96); transform-origin: 50% 100%;
+    .pip-tip { display: block; position: absolute; bottom: calc(100% + 4px); left: var(--tx, 50%); transform: translateX(-50%) scale(.96); transform-origin: 50% 100%;
       padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid var(--line-strong);
       -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--fg); font-size: var(--fs-label); font-weight: 500; letter-spacing: .04em;
       white-space: nowrap; pointer-events: none; opacity: 0; text-shadow: none;
-      transition: opacity .15s cubic-bezier(.23,1,.32,1), transform .15s cubic-bezier(.23,1,.32,1); }
+      transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
     .pip-tip[data-on="true"] { opacity: 1; transform: translateX(-50%) scale(1); }
     .pip-tip[data-instant="true"] { transition-duration: 0ms; }
   }
@@ -290,11 +294,12 @@
   .foot-bottom p { margin: 0; }
   .foot-meta { font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; }
   .foot-year { text-align: right; letter-spacing: .08em; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
-  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  .foot-mail:hover { text-decoration-thickness: 2px; }
+  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; }
+  .foot-mail .cm-addr { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  @media (hover: hover) and (pointer: fine) { .foot-mail:hover .cm-addr { text-decoration-thickness: 2px; } }
   .foot-mail:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 2px; }
   /* click-to-copy email: swaps in place without layout shift */
-  .copy-mail { display: inline-grid; place-items: center; transition: transform .16s cubic-bezier(.23,1,.32,1); }
+  .copy-mail { display: inline-grid; place-items: center; text-decoration: none; transition: transform .16s var(--ease-out); }
   .copy-mail:active { transform: scale(.97); }
   .copy-mail > span { grid-area: 1 / 1; transition: opacity .2s ease, filter .2s ease, transform .2s cubic-bezier(.23,1,.32,1); }
   .copy-mail .cm-done { opacity: 0; filter: blur(2px); transform: scale(.96); pointer-events: none; }
@@ -363,8 +368,9 @@
   .mini-foot h2 { margin: 0 0 10px; font-weight: 400; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-70); }
   .mini-foot ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body); line-height: 1.5; color: var(--fg); }
   .mini-foot p { margin: 6px 0 0; font-size: var(--fs-ui); color: var(--fg-80); }
-  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; overflow-wrap: anywhere; }
-  .mini-mail:hover { text-decoration-thickness: 2px; }
+  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+  .mini-mail .cm-addr { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  @media (hover: hover) and (pointer: fine) { .mini-mail:hover .cm-addr { text-decoration-thickness: 2px; } }
   /* project pages: content fades away under the menu (eased, so there's no visible line) */
   .proj-shade { position: fixed; inset: 0 0 auto 0; height: 150px; z-index: 4; pointer-events: none;
     background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 34%, color-mix(in srgb, var(--bg) 86%, transparent) 48%, color-mix(in srgb, var(--bg) 62%, transparent) 62%, color-mix(in srgb, var(--bg) 34%, transparent) 77%, color-mix(in srgb, var(--bg) 12%, transparent) 90%, transparent 100%); }
@@ -476,14 +482,15 @@
     :root[data-theme="light"] .mmenu-paper { --paper: var(--paper-light); }
     .mmenu-foot { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-ui); color: var(--fg-70); opacity: 0; transition: opacity .4s ease; }
     .mmenu[data-open="true"] .mmenu-foot { opacity: 1; transition-delay: .35s; }
-    .mmenu-foot a { color: var(--fg); text-underline-offset: 4px; }
+    .mmenu-foot a { color: var(--fg); text-decoration: none; }
+    .mmenu-foot a .cm-addr { text-decoration: underline; text-underline-offset: 4px; }
     html.menu-open .nav-shade { opacity: 0; }
     .about-split { grid-template-columns: 1fr; }
     .about-portrait { order: -1; width: 100%; max-width: 420px; height: auto; min-height: 0; max-height: none; aspect-ratio: 3 / 4; }
     /* footer on phones: one centred column — tagline, word, a stacked list of disciplines, then email over "Perth · 2026" */
     .foot-tag {  left: 24px; right: 24px; }
     .foot-links { left: 16px !important; right: 16px; width: auto !important; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 7px;  letter-spacing: .08em; }
-    .foot-bottom { left: 16px; right: 16px; bottom: max(4vh, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 12px 10px; text-align: center; }
+    .foot-bottom { left: 16px; right: 16px; bottom: calc(max(24px, 4vh) + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 12px 10px; text-align: center; }
     .foot-mail { flex-basis: 100%; order: -1;  overflow-wrap: anywhere; }
     .foot-meta, .foot-year {  letter-spacing: .08em; }
     .foot-year::before { content: "·"; margin-right: 10px; }
@@ -551,6 +558,8 @@
      size the moment Safari's toolbar shrank on the first scroll, re-centring the whole landing mid-swipe: the jolt when
      starting on a phone. The Work backdrop reaches down under the space the toolbar frees, so no band shows there */
   @media (pointer: coarse) {
+    .track { height: calc(var(--track-vh, 300) * 1svh) !important; }
+    .about { margin-top: calc(var(--about-pull, 85) * -1svh) !important; }
     .stage { height: 100svh; overflow: clip visible; }
     .foot-stage { height: 100svh; }
     .nav { mix-blend-mode: normal; }   /* the difference blend made Safari re-blend the nav against everything moving underneath */   /* same for the footer: 100dvh resized it when Safari re-showed its toolbar at the page foot, jolting the final state */
@@ -579,7 +588,7 @@
 </style>
 </head>
 <body>
-<script>try{var s=localStorage.getItem("rv-theme");if(s==="light"||s==="dark")document.documentElement.dataset.theme=s;}catch(e){}</script>
+<script>try{var s=localStorage.getItem("rv-theme");if(s==="light"||s==="dark"){document.documentElement.dataset.theme=s;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=s==="light"?"#f5f5f7":"#0b0b0b";}}catch(e){}</script>
 <div id="root"></div>
 <script>/*BUNDLE*/</script>
 </body>
