@@ -533,7 +533,9 @@ function softOf(src) {
   // Sanity's CDN only lets listed origins read pixels, so for its photos it does the blur itself: a 64px blurred copy
   if (/cdn\.sanity\.io/.test(src)) {
     // PNG, not JPEG/WebP: stretched ~20× across a phone, a lossy file's 8px compression blocks become visible squares
-    const url = src.replace(/([?&])w=\d+/, "$1w=64").replace(/([?&])auto=format/, "$1fm=png").replace(/&q=\d+/, "") + "&blur=14";
+    // 16px wide and pre-blurred: only the photo's colour fields survive, never its shapes (RV picked "A · deep blur":
+    // a dark figure on white tiles, or a sky meeting a red band, used to show through as a hard-edged blob)
+    const url = src.replace(/([?&])w=\d+/, "$1w=16").replace(/([?&])auto=format/, "$1fm=png").replace(/&q=\d+/, "") + "&blur=40";
     return decodeImg(url).then(() => { softBg.set(src, url); return url; });
   }
   return new Promise((done) => {
@@ -541,11 +543,12 @@ function softOf(src) {
     im.onload = () => {
       try {
         const ar = im.naturalHeight / im.naturalWidth, a = document.createElement("canvas"), b = document.createElement("canvas");
-        a.width = 20; a.height = Math.max(1, Math.round(20 * ar)); b.width = 96; b.height = Math.max(1, Math.round(96 * ar));
+        a.width = 16; a.height = Math.max(1, Math.round(16 * ar)); b.width = 64; b.height = Math.max(1, Math.round(64 * ar));
         const ca = a.getContext("2d"), cb = b.getContext("2d");
         ca.imageSmoothingQuality = cb.imageSmoothingQuality = "high";
         ca.drawImage(im, 0, 0, a.width, a.height); cb.drawImage(a, 0, 0, b.width, b.height);
-        const url = b.toDataURL("image/png");   // lossless: no compression blocks when stretched softBg.set(src, url); done(url);
+        const url = b.toDataURL("image/png");   // lossless: no compression blocks when stretched
+        softBg.set(src, url); done(url);   // (these two used to sit inside the comment above, so same-site covers never got one)
       } catch { softBg.set(src, null); done(null); }
     };
     im.onerror = () => { softBg.set(src, null); done(null); };
