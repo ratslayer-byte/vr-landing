@@ -570,7 +570,7 @@ WORK.push({
   meta: "Pointer — Product design", body: [], embed: "/cursair/index.html?embed",
 });
 // Match the Mood: a campaign concept; its page embeds the live prototype (match-the-mood/, copied to dist by build.js)
-WORK.push({
+WORK.unshift({   // first in the row (RV: "don't start with Tara")
   src: moodCover, mobileRatio: "16 / 9", title: "Match the Mood",   // phones keep the cover landscape (whole), not the 4:5 crop
   slug: "match-the-mood", layout: "case", client: "Mood Tea (AWARD School brief)", heroName: "Match the Mood.",
   headline: "", year: "2025",
