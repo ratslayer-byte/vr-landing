@@ -2456,7 +2456,7 @@ function App() {
         }
       }
       if (!touching && !snapping) { clearTimeout(timer); timer = setTimeout(check, TOUCH ? 75 : 180); }
-      if (!TOUCH && !snapping && !touching && lenis && now - lastWheel > 40 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
+      if (!TOUCH && !snapping && !touching && lenis && now - lastWheel > 140 && now - lastWheel < 1500 && Math.abs(lenis.targetScroll - lenis.animatedScroll) < innerHeight * 0.03) check();
     };
     const onScrollEnd = () => { if (TOUCH && !touching && !snapping && !tg) { coastCheck = false; clearTimeout(timer); check(); } };
     const cancel = () => {
@@ -2553,7 +2553,7 @@ function App() {
       runTouchSpring(to, vPxPerSec, isSnapBack);
     };
     let wTimer = 0;
-    const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 90); };
+    const wheel = () => { clickGlide.on = false; if (!held) cancel(); clearTimeout(wTimer); wTimer = setTimeout(check, 140); };
     host.addEventListener("scroll", onScroll, { passive: true });
     host.addEventListener("scrollend", onScrollEnd, { passive: true });
     addEventListener("touchstart", tStart, { passive: true });
