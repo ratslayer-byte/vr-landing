@@ -17,7 +17,7 @@
     --bg: #f5f5f7; --fg: #111; --fg-55: rgba(17,17,17,.55); --line: rgba(17,17,17,.14);
     /* the phone is a monochrome mock and keeps its own colours in both themes */
     --paper: #f6f6f5; --ink: #161616; --mute: #8a8a8a; --soft: #e6e6e4; --frame: #3c3c3c;
-    --ease: cubic-bezier(.22, 1, .36, 1);
+    --ease: cubic-bezier(.23, 1, .32, 1);
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0b0b0b; --fg: #f2f2f2; --fg-55: rgba(242,242,242,.55); --line: rgba(242,242,242,.16); --frame: #2a2a2a; } }
   :root[data-theme="dark"] { --bg: #0b0b0b; --fg: #f2f2f2; --fg-55: rgba(242,242,242,.55); --line: rgba(242,242,242,.16); --frame: #2a2a2a; }
@@ -52,12 +52,12 @@
   .step:hover, .step.on { color: var(--fg); }
   /* quiet label-tier prompt right underneath the phone, matching the site's 12px/.08em uppercase labels */
   .try-live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 2px; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--fg-55); transition: color .2s ease, transform .16s cubic-bezier(.23,1,.32,1); }
+    color: var(--fg-55); transition: color .2s ease, transform .16s var(--ease); }
   .try-live i { width: 6px; height: 6px; border-radius: 50%; background: #2bbf98; flex: none; }
   @media (hover: hover) and (pointer: fine) { .try-live:hover { color: var(--fg); } }
   .try-live:active { transform: scale(.97); }
   html:not(.embed) .try-live { display: none; }
-  html.embed:not(.embed-full) .phone { cursor: pointer; transition: transform .24s cubic-bezier(.23,1,.32,1); }
+  html.embed:not(.embed-full) .phone { cursor: pointer; transition: transform .24s var(--ease); }
   @media (hover: hover) and (pointer: fine) { html.embed:not(.embed-full) .phone:hover { transform: scale(1.015); } }
   html.embed:not(.embed-full) .phone:active { transform: scale(.985); }
   html.embed-full, html.embed-full body { height: 100%; height: 100dvh; overflow: hidden; background: transparent; }

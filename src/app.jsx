@@ -67,14 +67,18 @@ const bezier = (x1, y1, x2, y2) => {
     return c(y1, y2, t);
   };
 };
-const pageS = bezier(0.65, 0, 0.35, 1);
-const LEAD = 0.18;   // share of steady motion mixed in: starts at ~0.2x the average speed, no dead pause
-const GLIDE_S = 1.8, OPEN_S = GLIDE_S;
-const openEase = (t) => (1 - LEAD) * pageS(t) + LEAD * t, glideEase = openEase;
-// touch: the glide starts at the finger's speed (s0: start speed as a multiple of the average) and settles softly.
-// A cubic from 0 to 1 that leaves at s0 and arrives at rest: a gentle swipe gets an S like the rest, a fast flick
-// carries straight on and slows into place. Never overshoots (s0 is kept to 3 or less).
-const openEaseFrom = (s0) => { const m = Math.min(3, s0); return (t) => (3 - 2 * t) * t * t + m * t * (1 - t) * (1 - t); };
+// Two shared curves across the entire site (Emil Kowalski's motion rule):
+// EASE_OUT for entries, UI responses, and immediate-response scroll settles;
+// EASE_IO for on-screen movement, morphs, crossfades, and page/fullscreen glides.
+const EASE_OUT = [0.23, 1, 0.32, 1];
+const EASE_IO = [0.65, 0, 0.35, 1];
+// ONE unified desktop rhythm across the entire home page (downwards and backwards, clicked or scrolled):
+// every 1-stop transition runs ~1.35s on EASE_OUT (openS), scaling gently up to 1.65s for multi-section nav jumps.
+const openS = bezier(...EASE_OUT), glideS = bezier(...EASE_IO);
+const STEP_S = 1.35, OPEN_CLICK_S = STEP_S, OPEN_S = STEP_S, GLIDE_S = 1.65;
+const openEase = openS, glideEase = openS;
+// touch / wheel hand-off: leaves at the current speed (s0 = start speed / average) and settles softly with zero overshoot
+const openEaseFrom = (s0) => { const m = Math.min(3, Math.max(0, s0)); return (t) => (3 - 2 * t) * t * t + m * t * (1 - t) * (1 - t); };
 // a clicked trip is never second-guessed by the scroll settle: `clickGlide.on` holds it off until the glide lands
 // (or the visitor scrolls / touches, which takes over)
 const clickGlide = { on: false };
@@ -90,7 +94,7 @@ const touchScrollTo = (y, dur, ease) => {
   clickGlide.on = true;
   touchAnim.ctl = animate(from, target, {
     duration: reduced ? 0.2 : dur,
-    ease: reduced ? [0.23, 1, 0.32, 1] : ease,
+    ease: reduced ? EASE_OUT : ease,
     onUpdate: (v) => setY(v),
     onComplete: () => { setY(target); touchAnim.ctl = null; clickGlide.on = false; },
   });
@@ -123,21 +127,23 @@ function aboutRest() {
   // clear of the nav's shade)
   return Math.round(Math.max(a - vpH() * 0.1, Math.min(endA, y)));
 }
-// the photo opening into Work from a click, and the click back up to the landing (the same trip both ways): it answers on the first frame and spends its time slowing into place
-// (RV: the 1.8s S felt too slow from a click — its gentle start read as a pause). 1.3s, no slow start.
-const openS = bezier(0.22, 0.12, 0.12, 1), OPEN_CLICK_S = 1.3;
 const openWorkTo = (y) => {
   if (TOUCH) return touchScrollTo(y, OPEN_CLICK_S, openS);
   if (!lenis) return scrollTo({ top: y, behavior: "smooth" });
   clickGlide.on = true; snapOff();
   lenis.scrollTo(y, { duration: OPEN_CLICK_S, easing: openS, onComplete: () => { clickGlide.on = false; } });
 };
-// the nav links (WORK / ABOUT / CONTACT) and the footer's back-to-top ride the same 1.8s glide as the clicks
+// nav links (WORK / ABOUT / CONTACT) and back-to-top: 1-stop trips share the exact STEP_S (1.35s) rhythm; multi-stop trips scale smoothly to 1.65s
 const smoothTo = (target) => {
-  if (TOUCH) return touchScrollTo(target, GLIDE_S, glideEase);
-  if (!lenis) return scrollTo({ top: typeof target === "number" ? target : 0, behavior: "smooth" });
+  const dest = typeof target === "number" ? target : 0;
+  const stops = Math.abs(dest - getY()) / Math.max(1, vpH());
+  const multi = stops > 1.35;
+  const dur = multi ? Math.min(GLIDE_S, STEP_S + (stops - 1.35) * 0.16) : STEP_S;
+  const curve = multi ? glideS : glideEase;
+  if (TOUCH) return touchScrollTo(dest, dur, curve);
+  if (!lenis) return scrollTo({ top: dest, behavior: "smooth" });
   clickGlide.on = true; snapOff();
-  lenis.scrollTo(target, { duration: GLIDE_S, easing: glideEase, onComplete: () => { clickGlide.on = false; } });
+  lenis.scrollTo(dest, { duration: dur, easing: curve, onComplete: () => { clickGlide.on = false; } });
 };
 
 /* ---------- shared pointer bus (no re-renders) ---------- */
@@ -147,9 +153,7 @@ function useBus(fn, deps) {
   useEffect(() => { listeners.add(fn); return () => listeners.delete(fn); }, deps);
 }
 
-/* ---------- shared easings & UI helpers ---------- */
-const EASE_OUT = [0.23, 1, 0.32, 1];
-const EASE_IO = [0.65, 0, 0.35, 1];
+/* ---------- UI helpers ---------- */
 // pause background intervals when the tab is hidden so timers never queue up
 function useVisibleInterval(fn, ms) {
   const cb = useRef(fn); cb.current = fn;
@@ -245,7 +249,7 @@ const HERO_ZOOM = 1.15;  // photo starts at 115% inside the frame
 // in together: the lines part and grow, the window opens between them, the corners and tagline fade up
 const INTRO_S = 0.62;              // the name's size while loading, as a share of its resting size
 const INTRO_REVEAL_S = 2;
-const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
+const INTRO_EASE = EASE_OUT;   // leaves immediately and slows smoothly into place
 let introPlayed = false;
 function HeroFrame({ scale, opacity, win, frozen, onShow }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. Pauses when the tab is hidden.
@@ -322,7 +326,7 @@ function Trail({ images }) {
             style={{ left: it.x, top: it.y, width: it.w, height: it.h, marginLeft: -it.w / 2, marginTop: -it.h / 2 }}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, x: it.fx, y: it.fy }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] } }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, transition: { duration: 0.4, ease: EASE_OUT } }}
             transition={{ type: "spring", stiffness: 260, damping: 24, mass: 0.6 }}
           />
         ))}
@@ -1624,8 +1628,9 @@ const FOOT_SETTLED = 0.16 + FOOT_FALL + FOOT_SQUASH;   // everything (letters + 
 // are half up on a 1.1s glide: ~1.6s in all, like every other trip. (It was 2.2s per run + a 1.8s glide: ~2.5s.)
 // the page's way back up runs at the same even pace as the way down (a scroll that eases out): mostly steady, softened
 // at both ends. The S alone peaked at nearly twice the downward speed (RV: "going up is not the same speed").
-const footBackEase = openEaseFrom(1.5);   // the same shape as a scroll coming in: sets off at scrolling speed, holds it, eases out (RV: "footer going back needs to be the same as the entry")
-const FOOT_RUN = 1.6, FOOT_BACK_S = 1.5;   // going up mirrors coming down in time: down = page 1.5s, letters land ~0.25s after it; up = letters lead by ~0.25s, page 1.5s
+// Footer matches the exact unified desktop rhythm (STEP_S = 1.35s both ways; letters fall/lift cleanly in ~0.95s)
+const footBackEase = openS;
+const FOOT_RUN = 1.45, FOOT_BACK_S = STEP_S;
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);   // decelerates into place and stops exactly there: no overshoot
 const segF = (v, a, b) => clamp01((v - a) / (b - a));
 // the word, laid out from the baked Libre Baskerville outlines (its hover state) (units: 1000 = font size): each letter's centre and the width
@@ -1655,25 +1660,23 @@ function footMorphs() {
 const LBOX = { w: 1.2, h: 1.4, bl: 1.1 };
 function FallLetter({ l, i, f, x, base, fs, vh, m, reduce }) {
   const el = useRef(null), path = useRef(null);
-  const leg = useRef({ up: false, t0: 0, e0: 0, e: 0 });
+  const leg = useRef({ up: false, t0: 0, e0: 0, e: 0, tf: "", op: "" });
   // scroll-linked fall: drops from above the frame, swinging in and settling upright in its place in the word
   useEffect(() => {
     const blPx = LBOX.bl * fs, mid = fs * 0.36, half = (LBOX.w * fs) / 2;
-    const g = leg.current;
+    const g = leg.current; g.tf = ""; g.op = "";
     const set = () => {
       const v = f.get();
       if (reduce) {
         if (el.current) {
-          el.current.setAttribute("transform", `translate(${x.toFixed(2)} ${base.toFixed(2)}) translate(${-half} ${-blPx})`);
-          el.current.setAttribute("opacity", clamp01(v / FOOT_SETTLED).toFixed(3));
+          const tf = `translate(${x.toFixed(2)} ${base.toFixed(2)}) translate(${-half} ${-blPx})`;
+          const op = clamp01(v / FOOT_SETTLED).toFixed(3);
+          if (tf !== g.tf) { g.tf = tf; el.current.setAttribute("transform", tf); }
+          if (op !== g.op) { g.op = op; el.current.setAttribute("opacity", op); }
         }
         return;
       }
       const t = segF(v, l.d, l.d + FOOT_FALL);
-      // the same speed both ways (RV: "the footer words are not going back up at the same speed they dropped"): falling,
-      // a letter arrives fast and eases into its spot; lifting, it leaves its spot just as fast and eases out of view.
-      // (Playing the fall backwards made it crawl off its spot while the page was already pulling it down.) Each leg
-      // starts from wherever the letter is, so turning round mid-way never jumps.
       const up = footerCtl.up;
       if (up !== g.up) { g.up = up; g.t0 = t; g.e0 = g.e; }
       let e;
@@ -1682,17 +1685,19 @@ function FallLetter({ l, i, f, x, base, fs, vh, m, reduce }) {
       g.e = e;
       let y = lerp(-fs * 0.3 - vh * 0.1, base, e);
       if (base - y < 0.5) y = base;
-      const r = up || g.e0 > 0 ? lerp(l.r, 0, e) : lerp(l.r, 0, easeOut(clamp01(t / 0.85)));   // upright as it lands
-      // plastic: a gentle squeeze that builds over the last stretch of the fall and releases after
+      const r = up || g.e0 > 0 ? lerp(l.r, 0, e) : lerp(l.r, 0, easeOut(clamp01(t / 0.85)));
       const p = segF(v, l.d + FOOT_FALL * 0.8, l.d + FOOT_FALL + FOOT_SQUASH);
-      const k = !up && p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;   // the squeeze is the landing only
-      // the same placement the old span had (its box's top-left at the origin, turning about (half, baseline)),
-      // written as an SVG transform: the letter is now a hole in the wash's mask (see Footer)
+      const k = !up && p > 0 && p < 1 ? Math.pow(Math.sin(Math.PI * p), 2) : 0;
       let tf = `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
       if (Math.abs(r) > 0.02) tf += ` translate(0 ${-mid}) rotate(${r.toFixed(3)}) translate(0 ${mid})`;
       if (k > 0.002) tf += ` scale(${(1 + 0.045 * k).toFixed(4)} ${(1 - 0.07 * k).toFixed(4)})`;
       tf += ` translate(${-half} ${-blPx})`;
-      if (el.current) { el.current.removeAttribute("opacity"); el.current.setAttribute("transform", tf); }
+      // skip redundant DOM writes once a letter has landed or hasn't started: avoids dirtying the full-screen SVG mask every frame
+      if (el.current && tf !== g.tf) {
+        g.tf = tf;
+        if (g.op) { g.op = ""; el.current.removeAttribute("opacity"); }
+        el.current.setAttribute("transform", tf);
+      }
     };
     set();
     return f.on("change", set);
@@ -1731,11 +1736,13 @@ function Footer({ toTop }) {
     const host = scrollHost();
     let run = null, to = 0, lastY = getY(), dir = 1, raf = 0;
     const go = (target, full) => {
-      if (to === target) return;
-      to = target; run?.stop(); footerCtl.up = target === 0;
-      if (target === 0 && f.get() > FOOT_SETTLED) f.set(FOOT_SETTLED);   // past this everything is at rest: skip the dead stretch
-      const d = Math.abs(target - f.get()) * full;
-      run = d > 0.01 ? animate(f, target, { duration: d, ease: "linear" }) : (f.set(target), null);
+      // animate only across [0, FOOT_SETTLED] — past FOOT_SETTLED all letters & text are already at rest, so stopping
+      // there avoids 0.5s of redundant frames and SVG mask invalidations
+      const dest = target ? FOOT_SETTLED : 0;
+      if (to === dest) return;
+      to = dest; run?.stop(); footerCtl.up = dest === 0;
+      const d = Math.abs(dest - f.get()) * full;
+      run = d > 0.01 ? animate(f, dest, { duration: d, ease: "linear" }) : (f.set(dest), null);
     };
     const tick = () => {
       raf = 0;
@@ -1980,7 +1987,7 @@ function App() {
     // scrolling back up after opening from the morph: let the morph go, easing the window onto the normal landing path,
     // so it closes straight to the landing state. It used to shrink to the morph's slit and then reopen at the top.
     if (fm.get() === 1 && !top && v < lastP.current - 0.001) {
-      animate(fm, 0, { duration: 0.6, ease: [0.4, 0, 0.2, 1] }); animate(k, 1, { duration: 0.6, ease: [0.4, 0, 0.2, 1] });
+      animate(fm, 0, { duration: 0.6, ease: EASE_IO }); animate(k, 1, { duration: 0.6, ease: EASE_IO });
       setFromMorph(false);
     }
     lastP.current = v;
@@ -1995,7 +2002,7 @@ function App() {
   const morphOn = (active || holding) && atTop;
   useEffect(() => {
     if (fromMorph) return;   // the name stays as it was while it scrolls away; the window opens on its own (below)
-    const c = animate(k, morphOn ? 0 : 1, { duration: morphOn ? 0.5 : 0.38, ease: [0.65, 0, 0.35, 1] }); return () => c.stop();
+    const c = animate(k, morphOn ? 0 : 1, { duration: morphOn ? 0.5 : 0.38, ease: EASE_IO }); return () => c.stop();
   }, [morphOn, fromMorph]);
   // press and hold anywhere on the landing: morph; keep pressing and move to draw the trail (mouse / pen only: on
   // phones and tablets the name stays as it is, no paper morph)
@@ -2164,7 +2171,7 @@ function App() {
 
   // clicks that open the photo into Work (and back up): a slow, even glide that eases in and out, so the photo is seen
   // opening rather than snapping open. Longer trips take longer: ~2.6s from the landing, less from part-way down.
-  const scrollToVh = (vh) => { const el = track.current; if (el) (getY() <= trackY(el, LAND_VH) + 2 ? openWorkTo : glideTo)(trackY(el, vh)); };
+  const scrollToVh = (vh) => { const el = track.current; if (el) smoothTo(trackY(el, vh)); };
   const settle = () => posTarget.set(Math.round(posTarget.get()));
   const go = (d) => posTarget.set(Math.round(posTarget.get()) + d);
   // pressing PREV / NEXT again and again in the same spot: the row is still sliding under the pointer, so a quick
@@ -2365,13 +2372,30 @@ function App() {
     const settle = (to, v0, seg, fixed, ease) => {
       if (TOUCH) return runTouchSpring(to, (v0 || 0) * 1000, false);
       const y = getY(), dist = to - y; if (Math.abs(dist) < 2) return;
-      const moving = v0 && Math.sign(v0) === Math.sign(dist) && Math.abs(v0) > 0.08;
-      const dur = fixed || moving ? fixed || Math.min(1.4, Math.max(0.6, (3 * Math.abs(dist)) / Math.abs(v0) / 1000))
-        : Math.max(0.7, GLIDE_S * Math.sqrt(Math.min(1, Math.abs(dist) / (seg[1] - seg[0]))));
-      const s0 = moving ? (v0 * dur * 1000) / dist : 0;
+      const absD = Math.abs(dist);
+      const segLen = seg ? Math.max(1, seg[1] - seg[0]) : vpH();
+      const moving = !fixed && v0 && Math.sign(v0) === Math.sign(dist) && Math.abs(v0) > 0.06;
+      // Unified desktop rhythm (STEP_S = 1.35s per full section both ways):
+      // - When carrying wheel/trackpad momentum, keep the exact current speed (zero kick, zero brake) and land in the
+      //   same ~1.1–1.2s remaining so total trip time matches clicked transitions (~1.35s) across every section.
+      // - When starting from rest or fixed (Footer up), use STEP_S scaled smoothly by remaining share on openS.
+      let dur, curve;
+      if (fixed) {
+        dur = fixed; curve = ease || openS;
+      } else if (moving) {
+        const share = Math.min(1, absD / segLen);
+        const baseDur = Math.max(0.5, (STEP_S - 0.18) * Math.sqrt(share));
+        const maxDurForV = (2.85 * absD) / (Math.abs(v0) * 1000);
+        dur = Math.max(0.5, Math.min(baseDur, maxDurForV));
+        const s0 = Math.min(2.9, (Math.abs(v0) * dur * 1000) / absD);
+        curve = openEaseFrom(s0);
+      } else {
+        dur = Math.max(0.55, STEP_S * Math.sqrt(Math.min(1, absD / segLen)));
+        curve = ease || openS;
+      }
       snapping = true; snapOff();
       const done = () => { snapping = false; lastY = getY(); };
-      if (lenis) lenis.scrollTo(to, { duration: dur, easing: moving ? openEaseFrom(s0) : ease || openEase, force: true, onComplete: done });
+      if (lenis) lenis.scrollTo(to, { duration: dur, easing: curve, force: true, onComplete: done });
       else { scrollTo({ top: to, behavior: "smooth" }); setTimeout(done, dur * 1000); }
     };
     wheelGate.fn = (d) => {
@@ -2387,14 +2411,18 @@ function App() {
       const g = geo(); if (!g || introRef.current || !dy) return true;
       const from = lenis.targetScroll, to = from + dy;
       if (dy < 0 && from >= g.f - 2 && !snapping) {
-        const back = g.stops[g.stops.length - 2], wait = footerCtl.lift?.() || 0;
-        held = true; lastAbs = ad; snapping = true;
-        setTimeout(() => { snapping = false; settle(back, 0, [back, g.f], FOOT_BACK_S, footBackEase); }, wait);
-        return swallow();
+        // start lifting VIGNESH letters immediately and let the wheel momentum flow through the same settle() path as every other section
+        footerCtl.lift?.();
       }
       for (const st of g.stops) {
         if (Math.abs(origin - st) <= 2) continue;
-        if ((from < st - 0.5 && to >= st) || (from > st + 0.5 && to <= st)) { held = true; lastAbs = ad; lenis.scrollTo(st); return swallow(); }
+        if ((from < st - 0.5 && to >= st) || (from > st + 0.5 && to <= st)) {
+          held = true; lastAbs = ad;
+          const y = getY(), t0 = trail[0], now = performance.now();
+          const v = t0 && now - t0[0] > 8 ? (y - t0[1]) / (now - t0[0]) : 0;
+          settle(st, v, [Math.min(origin, st), Math.max(origin, st)]);
+          return swallow();
+        }
       }
       peak = Math.max(peak, ad);
       if (!snapping && !clickGlide.on && peak > 6 && ad < peak * 0.5 && segOf(g, getY())) {
@@ -2606,7 +2634,7 @@ function App() {
         <div className="stage" onClick={backHome} data-home={inWork}>
           <motion.div className="work-bg" style={{ opacity: bgOp }} aria-hidden="true">
             <AnimatePresence initial={false}>
-              <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: [0.42, 0, 0.58, 1] }}><WorkBgImg src={w.src} /></motion.div>
+              <motion.div key={idx} className="work-bg-pic" style={{ zIndex: bgLayer(idx) }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0.999, transition: { duration: 1.65, ease: "linear" } }} transition={{ duration: 1.6, ease: EASE_IO }}><WorkBgImg src={w.src} /></motion.div>
             </AnimatePresence>
           </motion.div>
 

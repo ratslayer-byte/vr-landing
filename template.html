@@ -190,7 +190,7 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .caption { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: var(--fs-body); }
   .about { position: relative; z-index: 1; min-height: 100vh; background: transparent; color: var(--fg); display: flex; align-items: center; padding: 14vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2) 6vh max(clamp(20px, 6vw, 96px), (100% - var(--max)) / 2); box-sizing: border-box; }
-  .about-inner { max-width: 1100px; margin: 0 auto; }
+  .about-inner { max-width: 1100px; margin: 0 auto; will-change: opacity; }
   .eyebrow { margin: 0 0 20px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-55); }
   .about h2.eyebrow { font-weight: 400; }
   .about-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: stretch; margin-bottom: 72px; }
@@ -262,7 +262,7 @@
   .hand { position: absolute; left: 50%; top: 0; width: 2em; margin-left: -1em; text-align: center; font-family: "Permanent Marker", cursive; font-weight: 400; letter-spacing: 0; font-size: 0.92em; line-height: 1.15; }
   .scroll-cue { position: absolute; z-index: 3; left: 50%; bottom: 2.6vh; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 0; background: none; color: var(--fg-70); cursor: pointer; display: grid; place-items: center; transition: transform .16s var(--ease-out), color .2s ease; }
   .scroll-cue:active { transform: scale(.97); }
-  .scroll-cue svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: cue-bounce 2s cubic-bezier(.45,0,.55,1) infinite; }
+  .scroll-cue svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: cue-bounce 2s var(--ease-in-out) infinite; }
   .scroll-cue:hover { color: var(--fg); }
   @keyframes cue-bounce { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 5px; } }
   @media (prefers-reduced-motion: reduce) { .scroll-cue svg { animation: none; } }
@@ -279,7 +279,7 @@
   .foot-bg img.under { opacity: 1; z-index: 1; transition: none; }
   .foot-bg img.on { opacity: 1; z-index: 2; transition: opacity 1.6s ease-in-out; }
   /* wash = multiply (dark) / screen (light) of a grey gradient: grey g at a point reproduces the old --bg wash at alpha 1-g (dark) or g (light) */
-  .foot-knock { position: absolute; inset: 0; display: block; overflow: hidden; }   /* the wash, letters cut out (app.jsx Footer) */
+  .foot-knock { position: absolute; inset: 0; display: block; overflow: hidden; shape-rendering: optimizeSpeed; will-change: transform; }   /* the wash, letters cut out (app.jsx Footer) */
   .foot-knock stop { stop-color: var(--bg); }
   .foot-letter { position: absolute; left: 0; top: 0; display: block; color: var(--ink); will-change: transform; backface-visibility: hidden; }
   .foot-letter svg { display: block; overflow: visible; }
@@ -300,7 +300,7 @@
   /* click-to-copy email: swaps in place without layout shift */
   .copy-mail { display: inline-grid; place-items: center; text-decoration: none; transition: transform .16s var(--ease-out); }
   .copy-mail:active { transform: scale(.97); }
-  .copy-mail > span { grid-area: 1 / 1; transition: opacity .2s ease, filter .2s ease, transform .2s cubic-bezier(.23,1,.32,1); }
+  .copy-mail > span { grid-area: 1 / 1; transition: opacity .2s ease, filter .2s ease, transform .2s var(--ease-out); }
   .copy-mail .cm-done { opacity: 0; filter: blur(2px); transform: scale(.96); pointer-events: none; }
   .copy-mail[data-copied="true"] .cm-addr { opacity: 0; filter: blur(2px); transform: scale(.96); }
   .copy-mail[data-copied="true"] .cm-done { opacity: 1; filter: blur(0); transform: scale(1); }
@@ -381,11 +381,11 @@
   .photo-tile:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
   .lightbox { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-user-select: none; user-select: none; touch-action: none; }
   .lightbox img { display: block; max-width: min(88vw, 1600px); max-height: 84vh; width: auto; height: auto; }
-  .lb-close { position: absolute; top: 18px; right: clamp(14px, 2.6vw, 32px); width: 40px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer; transition: transform .16s cubic-bezier(.23,1,.32,1), opacity .2s ease; }
+  .lb-close { position: absolute; top: 18px; right: clamp(14px, 2.6vw, 32px); width: 40px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer; transition: transform .16s var(--ease-out), opacity .2s ease; }
   .lb-close:active { transform: scale(.95); }
   .lb-close span { position: absolute; left: 10px; right: 10px; top: 19px; height: 1.6px; background: var(--fg); }
   .lb-close span:first-child { transform: rotate(45deg); } .lb-close span:last-child { transform: rotate(-45deg); }
-  .lb-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 22px; cursor: pointer; opacity: .7; transition: opacity .2s ease, transform .16s cubic-bezier(.23,1,.32,1); }
+  .lb-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 22px; cursor: pointer; opacity: .7; transition: opacity .2s ease, transform .16s var(--ease-out); }
   .lb-arrow:active { transform: scale(.94); }
   .lb-arrow:hover { opacity: 1; } .lb-prev { left: clamp(8px, 2vw, 28px); } .lb-next { right: clamp(8px, 2vw, 28px); }
   .lightbox .lb-photo { touch-action: none; will-change: transform; cursor: grab; }
@@ -580,8 +580,8 @@
   html[data-intro] { overflow: hidden; }
   html[data-intro] body { overflow: hidden; touch-action: none; }
   html[data-intro="load"] :is(.nav, .menu-ink, .tt-echo) { opacity: 0; }   /* the ink copies of RV and the theme icon live outside the nav */
-  html[data-intro="reveal"] .nav { opacity: 1; transition: opacity 1.4s cubic-bezier(.25, .9, .3, 1); }
-  html[data-intro="reveal"] :is(.menu-ink, .tt-echo) { opacity: var(--nav-echo); transition: opacity 1.4s cubic-bezier(.25, .9, .3, 1); }
+  html[data-intro="reveal"] .nav { opacity: 1; transition: opacity 1.4s var(--ease-out); }
+  html[data-intro="reveal"] :is(.menu-ink, .tt-echo) { opacity: var(--nav-echo); transition: opacity 1.4s var(--ease-out); }
   /* ── type scale (RV, fine-tuning: "the fonts need hierarchy and uniform sizes everywhere") ──────────────────────
      display: the name and the footer word · lead: the footer statement (--fs-lead) · body 16–18px: every sentence,
      title and the email (--fs-body, .012em) · UI 14px: menus and lists (--fs-ui) · label 12px: every small uppercase
