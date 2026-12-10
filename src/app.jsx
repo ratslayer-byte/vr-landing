@@ -1239,7 +1239,7 @@ function ProjectPage({ p }) {
   const back = (e) => { e?.preventDefault(); backToWork(p); };
   // arriving from a Work card: the photo flies into place, so skip the hero's own reveal and let the text follow it
   const [viaCard] = useState(() => document.documentElement.classList.contains("vt-page"));
-  useEffect(() => { document.title = `${p.layout === "photography" ? p.title : p.client} — Vignesh Ravichandran`; return () => { document.title = "Vignesh Ravichandran — Image Trail"; }; }, [p]);
+  useEffect(() => { document.title = `${p.layout === "photography" ? p.title : p.client} — Vignesh Ravichandran`; return () => { document.title = "Vignesh Ravichandran — Multidisciplinary Creative"; }; }, [p]);
   useEffect(() => { const k = (e) => { if (e.key === "Escape" && !document.documentElement.classList.contains("lb-open")) back(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [p]);
   const photoPage = p.layout === "photography";
   const [lightbox, setLightbox] = useState(-1);

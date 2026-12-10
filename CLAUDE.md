@@ -272,3 +272,4 @@ Phones / tablets (the blocks at the end of template.html):
 - Desktop Work shows the ‹ › arrows too (the mouse-only hide rule is gone; RV wanted them).
 - `.nav-shade` is visibility: hidden when off (not just opacity 0): its backdrop blur was still drawn under the landing trail every frame (RV: "trail is laggy").
 - Work row opens on Match the Mood (`WORK.unshift` in app.jsx, RV: "don't start with Tara"); Sanity's order follows, Pointer last.
+- SEO (head of template.html): title "Vignesh Ravichandran — Multidisciplinary Creative", description, canonical https://www.ravichandhran.in/, Open Graph + Twitter card (seo/og.jpg, 1200×630 shot of the landing), Person JSON-LD, favicon.svg + apple-touch-icon. build.js copies seo/* to dist and writes sitemap.xml (home + every /work/<slug>). robots.txt points at the sitemap.
