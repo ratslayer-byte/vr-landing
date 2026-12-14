@@ -366,12 +366,16 @@
   .foot-bottom p { margin: 0; }
   .foot-meta { font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; }
   .foot-year { text-align: right; letter-spacing: .08em; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
-  .foot-in { display: inline-flex; vertical-align: middle; color: inherit; opacity: .8; transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
-  .foot-in:active { transform: scale(.97); }
-  @media (hover: hover) and (pointer: fine) { .foot-in:hover { opacity: 1; } }
-  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; }
-  .foot-mail .cm-addr { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  @media (hover: hover) and (pointer: fine) { .foot-mail:hover .cm-addr { text-decoration-thickness: 2px; } }
+  .social-row { display: inline-flex; align-items: center; gap: 18px; pointer-events: auto; }
+  .mini-socials { margin-top: 14px; }
+  .mmenu-socials { margin-top: 10px; }
+  .foot-in { display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; color: inherit; opacity: .72; transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
+  .foot-in:active { transform: scale(.95); }
+  .foot-in:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 3px; }
+  @media (hover: hover) and (pointer: fine) { .foot-in:hover { opacity: 1; transform: translateY(-1px); } }
+  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; opacity: .88; transition: opacity .2s var(--ease-out); }
+  .foot-mail .cm-addr { text-decoration: none; }
+  @media (hover: hover) and (pointer: fine) { .foot-mail:hover { opacity: 1; } }
   .foot-mail:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 2px; }
   /* click-to-copy email: swaps in place without layout shift */
   .copy-mail { display: inline-grid; place-items: center; text-decoration: none; transition: transform .16s var(--ease-out); }
@@ -443,9 +447,9 @@
   .mini-foot h2 { margin: 0 0 10px; font-weight: 400; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-70); }
   .mini-foot ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body); line-height: 1.5; color: var(--fg); }
   .mini-foot p { margin: 6px 0 0; font-size: var(--fs-ui); color: var(--fg-80); }
-  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
-  .mini-mail .cm-addr { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  @media (hover: hover) and (pointer: fine) { .mini-mail:hover .cm-addr { text-decoration-thickness: 2px; } }
+  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: none; overflow-wrap: anywhere; opacity: .88; transition: opacity .2s var(--ease-out); }
+  .mini-mail .cm-addr { text-decoration: none; }
+  @media (hover: hover) and (pointer: fine) { .mini-mail:hover { opacity: 1; } }
   /* project pages: content fades away under the menu (eased, so there's no visible line) */
   .proj-shade { position: fixed; inset: 0 0 auto 0; height: 100px; z-index: 4; pointer-events: none;   /* same band as the home page's (RV: "detailed work" header) */
     background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 52px, color-mix(in srgb, var(--bg) 85%, transparent) 64px, color-mix(in srgb, var(--bg) 55%, transparent) 78px, color-mix(in srgb, var(--bg) 22%, transparent) 90px, transparent 100px);
@@ -571,17 +575,17 @@
     .mmenu-foot { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-ui); color: var(--fg-70); opacity: 0; transform: translateY(8px); transition: opacity .18s var(--ease-out), transform .18s var(--ease-out); transition-delay: 0ms; }
     .mmenu[data-open="true"] .mmenu-foot { opacity: 1; transform: none; transition: opacity .32s var(--ease-out), transform .36s var(--ease-out); transition-delay: 160ms; }
     .mmenu-foot a { color: var(--fg); text-decoration: none; }
-    .mmenu-foot a .cm-addr { text-decoration: underline; text-underline-offset: 4px; }
+    .mmenu-foot a .cm-addr { text-decoration: none; }
     /* the header band is left exactly as it is while the menu opens and closes: the menu (same colour, above it) simply fades over it. Fading the band out on its own timing showed as a strip over the menu (RV: "that band is ugly") */
     .about-split { grid-template-columns: 1fr; }
     .about-portrait { order: -1; width: 100%; max-width: 420px; height: auto; min-height: 0; max-height: none; aspect-ratio: 3 / 4; }
     /* footer on phones: one centred column — tagline, word, a stacked list of disciplines, then email over "Perth · 2026" */
     .foot-tag {  left: 24px; right: 24px; }
     .foot-links { left: 16px !important; right: 16px; width: auto !important; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 7px;  letter-spacing: .08em; }
-    .foot-bottom { left: 16px; right: 16px; bottom: calc(max(24px, 4vh) + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 12px 10px; text-align: center; }
+    .foot-bottom { left: 16px; right: 16px; bottom: calc(max(24px, 4vh) + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; text-align: center; }
     .foot-mail { flex-basis: 100%; order: -1;  overflow-wrap: anywhere; }
     .foot-meta, .foot-year {  letter-spacing: .08em; }
-    .foot-year::before { content: "·"; margin-right: 10px; }
+    .foot-year { flex-basis: 100%; text-align: center; padding-top: 4px; }
   }
   /* ── phones + tablets (≤1100px): one tidy column ─────────────────────────────────────────────────────────── */
   @media (max-width: 1100px) {
@@ -613,9 +617,9 @@
     .about-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; }
     /* footer: everything on the centre line, like phones — disciplines centred, then the email over "Perth · 2026" */
     .foot-links { justify-content: center; gap: 10px 32px; text-align: center; }
-    .foot-bottom { left: var(--edge); right: var(--edge); bottom: max(4.5vh, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 12px 10px; text-align: center; }
+    .foot-bottom { left: var(--edge); right: var(--edge); bottom: max(4.5vh, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; text-align: center; }
     .foot-mail { flex-basis: 100%; order: -1; }
-    .foot-year::before { content: "·"; margin-right: 10px; }
+    .foot-year { flex-basis: 100%; text-align: center; padding-top: 4px; }
     .proj-body { gap: clamp(32px, 5vh, 64px); }
   }
   /* ── phones (≤700px) ──────────────────────────────────────────────────────────────────────────────────────── */
