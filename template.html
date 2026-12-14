@@ -227,9 +227,9 @@
   .story-toggle svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease-out); }
   .story-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
   .story-toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
-  /* desktop: the story stops level with the portrait's bottom edge, Read more sits right where the photo ends (JS sets
+  /* desktop & tablet: the story stops level with the portrait's bottom edge, Read more sits right where the photo ends (JS sets
      the max-height); opening runs the text on and pushes the page below down. The last lines fade out while cut */
-  @media (min-width: 1101px) {
+  @media (min-width: 701px) {
     .about-portrait { height: auto; min-height: 0; max-height: none; aspect-ratio: 2 / 3; }
     .story-body { overflow: hidden; transition: max-height .4s var(--ease-out); }
     .story-body[data-cut="true"][data-open="false"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 4.5em), transparent); }
@@ -240,14 +240,13 @@
   .about-split { container-type: inline-size; }
   /* fills the story's height, but never longer than a 2:3 portrait (a long story beside a narrow column made it a strip): top-aligned */
   /* the portrait (and the story cut level with it) gives way to the screen's height, so the whole of About — label,
-     portrait + story, the Agencies / Clients / Training row — fits on one screen below the nav (RV: "About is still not
-     fit into the section"). 440px = the nav's shade, the label, the gap, the credits row and a little air below. */
+     portrait + story, the Agencies & Clients + Background ledger — fits on one screen below the nav. */
   .about-portrait { position: relative; margin: 0; align-self: start; height: 100%; min-height: clamp(260px, calc(100svh - 440px), 420px); max-height: min(calc((100cqw - clamp(32px, 6vw, 96px)) / 2.25 * 1.5), max(260px, calc(100svh - 440px))); border-radius: 10px; overflow: hidden; background: transparent; }
   @supports not (height: 1cqw) { .about-portrait { height: auto; aspect-ratio: 2 / 3; } }
-  /* tablets: the columns get too narrow side by side, so the portrait sits above the story (like phones), 4:5 */
+  /* tablets (701–1100px): balanced 2-column side-by-side layout aligned cleanly with the ledger below */
   @media (min-width: 701px) and (max-width: 1100px) {
-    .about-split { grid-template-columns: 1fr; }
-    .about-portrait { order: -1; width: min(440px, 100%); height: auto; min-height: 0; max-height: none; aspect-ratio: 4 / 5; }
+    .about-split { grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.88fr); gap: clamp(28px, 4.5vw, 56px); align-items: start; margin-bottom: clamp(24px, 4vh, 44px); }
+    .about-portrait { width: 100%; max-width: 300px; justify-self: end; height: auto; min-height: 0; max-height: clamp(230px, calc(100svh - 455px), 390px); aspect-ratio: 2 / 3; }
   }
   .about-portrait { contain: layout paint; }
   .about-portrait-win { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 10px; will-change: transform; }   /* the opening window (app.jsx portraitS): scaled, photo counter-scaled inside */
@@ -286,7 +285,7 @@
   .brand-spacetil-word { font-size: 14.5px; font-weight: 700; letter-spacing: -.025em; line-height: 1; color: var(--fg); }
   .about-bg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: clamp(14.5px, 1vw, 15.5px); line-height: 1.5; letter-spacing: .012em; color: var(--fg-70); }
   .about-bg-list strong { font-weight: 500; color: var(--fg); }
-  @media (max-width: 760px) {
+  @media (max-width: 700px) {
     .about-ledger-row { display: flex; flex-direction: column; gap: 14px; padding: 20px 0; }
     .about-ledger-row > h3 { padding-top: 0; }
     .logo-marquee { margin-left: calc(var(--edge) * -1); margin-right: calc(var(--edge) * -1); -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%); }
@@ -587,19 +586,21 @@
     .foot-meta, .foot-year {  letter-spacing: .08em; }
     .foot-year { flex-basis: 100%; text-align: center; padding-top: 4px; }
   }
-  /* ── phones + tablets (≤1100px): one tidy column ─────────────────────────────────────────────────────────── */
+  /* ── phones + tablets (≤1100px): consistent gutter alignment ─────────────────────────────────────────────── */
   @media (max-width: 1100px) {
-    /* story: the portrait, the first paragraph, then the rest drops down on Read more (no wall of text) */
+    /* every edge on one gutter: About lines up with RV and the menu, not further in */
+    .about { padding-left: var(--edge); padding-right: var(--edge); }
+    .about-inner { width: 100%; }
+  }
+  @media (max-width: 700px) {
+    /* phones: portrait above story, first paragraph shown, rest drops down on Read more */
     .about-story > p:first-child { margin-bottom: 0; }
     .story-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .4s var(--ease-out), opacity .3s ease; }
     .story-more[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
     .story-more-inner { min-height: 0; overflow: hidden; }
     .story-more-inner > p:first-child { margin-top: 1.15em; }
     .story-toggle { display: inline-flex; }
-    .about-split { margin-bottom: 48px; }
-    /* every edge on one gutter: About lines up with RV and the menu, not further in */
-    .about { padding-left: var(--edge); padding-right: var(--edge); }
-    .about-inner { width: 100%; }
+    .about-split { margin-bottom: 40px; }
   }
   :root { --edge: clamp(20px, 3vw, 38px); }
   /* neat wrapping everywhere: no lone last words, balanced short headings */
@@ -614,8 +615,8 @@
   }
   /* ── tablets (701–1100px) ─────────────────────────────────────────────────────────────────────────────────── */
   @media (min-width: 701px) and (max-width: 1100px) {
-    .about-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; }
-    /* footer: everything on the centre line, like phones — disciplines centred, then the email over "Perth · 2026" */
+    .about-ledger-row { grid-template-columns: 164px minmax(0, 1fr); gap: 20px; }
+    /* footer: everything on the centre line, like phones — disciplines centred, then the email over "Perth · Time" + icons */
     .foot-links { justify-content: center; gap: 10px 32px; text-align: center; }
     .foot-bottom { left: var(--edge); right: var(--edge); bottom: max(4.5vh, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; text-align: center; }
     .foot-mail { flex-basis: 100%; order: -1; }

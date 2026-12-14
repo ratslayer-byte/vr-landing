@@ -2250,7 +2250,7 @@ function App() {
   const storyBody = useRef(null), portraitEl = useRef(null), storyBtn = useRef(null);
   const [storyFit, setStoryFit] = useState(null);
   useLayoutEffect(() => {
-    const mq = matchMedia("(min-width: 1101px)");
+    const mq = matchMedia("(min-width: 701px)");
     const measure = () => {
       const b = storyBody.current, f = portraitEl.current, t = storyBtn.current;
       if (!mq.matches || !b || !f || !t) return setStoryFit(null);
@@ -2259,8 +2259,9 @@ function App() {
     };
     measure();
     const ro = new ResizeObserver(measure); [portraitEl.current, storyBody.current?.parentElement].forEach((el) => el && ro.observe(el));
+    addEventListener("resize", measure);
     mq.addEventListener("change", measure); document.fonts?.ready.then(measure);
-    return () => { ro.disconnect(); mq.removeEventListener("change", measure); };
+    return () => { ro.disconnect(); removeEventListener("resize", measure); mq.removeEventListener("change", measure); };
   }, []);
   // scroll-linked animations measure the page on resize; when content changes height (e.g. Read more), re-measure
   useEffect(() => {
