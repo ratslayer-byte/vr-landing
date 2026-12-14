@@ -13,14 +13,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Vignesh Ravichandran">
 <meta property="og:title" content="Vignesh Ravichandran — Multidisciplinary Creative">
-<meta property="og:description" content="Shaping stories with precision, purpose, and a whole lot of heart.">
+<meta property="og:description" content="Multidisciplinary Creative — Shaping stories and experiences with purpose, precision, and a whole lot of heart.">
 <meta property="og:url" content="https://www.ravichandhran.in/">
 <meta property="og:image" content="https://www.ravichandhran.in/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Vignesh Ravichandran — Multidisciplinary Creative">
-<meta name="twitter:description" content="Shaping stories with precision, purpose, and a whole lot of heart.">
+<meta name="twitter:description" content="Multidisciplinary Creative — Shaping stories and experiences with purpose, precision, and a whole lot of heart.">
 <meta name="twitter:image" content="https://www.ravichandhran.in/og.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Vignesh Ravichandran","url":"https://www.ravichandhran.in/","jobTitle":"Multidisciplinary Creative","address":{"@type":"PostalAddress","addressLocality":"Perth","addressCountry":"AU"}}</script>
 <style>
@@ -537,11 +537,7 @@
     :root { --T: 15vw; --rx: 41vw; --ry: 40vh; }
     .name-wrap { width: 96vw; margin-left: -48vw; }
     .card, .work-ui, .hero-frame { --cw: 72vw; }   /* matches calcDims(): room around the centre card on phones */
-    .tagline {  bottom: 10vh; }
-    .tagline br { display: none; }   /* let it wrap naturally on phones */
-    .tagline { padding: 0 24px; text-wrap: balance; }
-    /* phones (the user's reference): a quiet two-line caption in small caps-style uppercase near the bottom, no arrow */
-    .tagline { bottom: max(28px, env(safe-area-inset-bottom)); max-width: none; width: 100%; box-sizing: border-box; padding: 0 18px; font-size: 12px; line-height: 1.4; font-weight: 500; letter-spacing: .01em; text-transform: uppercase; color: var(--fg-90); text-wrap: pretty; }
+    .tagline { bottom: max(28px, env(safe-area-inset-bottom)); max-width: none; width: 100%; box-sizing: border-box; padding: 0 12px; font-size: clamp(10.5px, 2.95vw, 13.5px); line-height: 1.45; font-weight: 500; letter-spacing: .005em; text-transform: none; color: var(--fg-80); white-space: nowrap; }
     .scroll-cue { display: none; }
     .nav { grid-template-columns: auto 1fr; }
     .nav nav { justify-self: end; }
@@ -675,7 +671,7 @@
   .about-story p, .about-grid p, .caption .title, .foot-mail, .proj-desc, .pb-text, .proj-meta dd, .pb-credits dd,
   .mini-foot ul, .mini-mail, .mmenu-foot { letter-spacing: .012em; }
   .nav, .foot-links { letter-spacing: .08em; }
-  @media (max-width: 700px) { .tagline { font-size: var(--fs-label); letter-spacing: .08em; text-wrap: balance; } }
+  @media (max-width: 700px) { .tagline { font-size: clamp(10.5px, 2.95vw, 13.5px); letter-spacing: .005em; } }
   @media (prefers-reduced-motion: reduce) {
     .hero-frame, .card img, .photo-tile img, .proj-next-media img, .mmenu-item, .story-body, .story-more, .story-toggle svg { transition-duration: 0.01ms !important; }
     .mmenu-item { transform: none !important; }
@@ -694,40 +690,45 @@
   .dr-foot .foot-stage { position: relative; top: auto; height: 100%; background: var(--bg); }
   .dr-foot .foot-bg { top: 12vh; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%); mask-image: linear-gradient(to bottom, transparent 0%, #000 22%); }
   .dr-foot .foot-seam { top: -4px; height: 28%; background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 20%, transparent 100%); }
-  /* Whisper-minimal bottom semi-circle cue: smoothly morphs between SCROLL word and an animated scrolling capsule button */
+  /* Whisper-minimal bottom semi-circle cue: lowercase "scroll" seamlessly morphs into an animated scrolling capsule shape and back */
   .dr-cue {
     position: fixed; z-index: 9; left: 50%; bottom: 0; transform: translateX(-50%);
-    width: 78px; height: 28px; padding: 0 0 5px; margin: 0;
-    border-radius: 78px 78px 0 0; border: 1px solid rgba(255,255,255,.14); border-bottom: 0;
+    width: 76px; height: 28px; padding: 0 0 5px; margin: 0;
+    border-radius: 76px 76px 0 0; border: 1px solid rgba(255,255,255,.14); border-bottom: 0;
     background: rgba(255,255,255,.04); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    color: rgba(255,255,255,.62); font: inherit; font-size: 9px; font-weight: 500;
-    letter-spacing: .16em; text-transform: uppercase; line-height: 1;
+    color: rgba(255,255,255,.62); font: inherit; font-size: 10.5px; font-weight: 500;
+    letter-spacing: .05em; text-transform: lowercase; line-height: 1;
     cursor: pointer; display: flex; align-items: flex-end; justify-content: center;
     transition: height .3s cubic-bezier(.22, 1, .36, 1), background-color .24s ease, border-color .24s ease, color .24s ease;
     -webkit-tap-highlight-color: transparent;
   }
   .dr-cue-stage { position: relative; display: grid; place-items: center; width: 54px; height: 17px; }
-  .dr-cue-word, .dr-cue-icon { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; will-change: transform, opacity, filter; }
-  .dr-cue-word { line-height: 1; animation: cue-morph-word 5.6s cubic-bezier(.45, 0, .55, 1) infinite; }
-  .dr-cue-icon { opacity: 0; animation: cue-morph-icon 5.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .dr-cue-word, .dr-cue-icon { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; transform-origin: 50% 55%; will-change: transform, opacity, filter; }
+  .dr-cue-word { line-height: 1; animation: cue-morph-word 5.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .dr-cue-icon { opacity: 0; animation: cue-morph-icon 5.4s cubic-bezier(.45, 0, .55, 1) infinite; }
   .dr-cue-icon svg { display: block; width: 11px; height: 16px; }
-  .dr-cue-dot { animation: cue-dot-scroll 5.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .dr-cue-dot { animation: cue-dot-scroll 5.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+  /* Continuous shape-matched morph: wide lowercase "scroll" condenses horizontally into the tall capsule, then unfolds back out */
   @keyframes cue-morph-word {
-    0%, 36% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }
-    46%, 84% { opacity: 0; transform: scale(.78) translateY(1px); filter: blur(2.5px); }
-    94%, 100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }
+    0%, 36% { opacity: 1; transform: scale(1, 1); filter: blur(0px); }
+    43% { opacity: .35; transform: scale(.55, 1.12); filter: blur(1.8px); }
+    48%, 82% { opacity: 0; transform: scale(.32, 1.25); filter: blur(2.6px); }
+    88% { opacity: .45; transform: scale(.62, 1.08); filter: blur(1.4px); }
+    94%, 100% { opacity: 1; transform: scale(1, 1); filter: blur(0px); }
   }
   @keyframes cue-morph-icon {
-    0%, 38% { opacity: 0; transform: scale(.74) translateY(-1px); filter: blur(2.5px); }
-    48%, 82% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }
-    92%, 100% { opacity: 0; transform: scale(.74) translateY(1px); filter: blur(2.5px); }
+    0%, 37% { opacity: 0; transform: scale(2.1, .62); filter: blur(2.6px); }
+    43% { opacity: .5; transform: scale(1.32, .86); filter: blur(1.4px); }
+    48%, 82% { opacity: 1; transform: scale(1, 1); filter: blur(0px); }
+    88% { opacity: .45; transform: scale(1.4, .82); filter: blur(1.6px); }
+    93%, 100% { opacity: 0; transform: scale(2.1, .62); filter: blur(2.6px); }
   }
   @keyframes cue-dot-scroll {
-    0%, 48% { transform: translateY(0); opacity: 0.95; }
-    61% { transform: translateY(5px); opacity: 0.95; }
-    65% { transform: translateY(6px); opacity: 0; }
-    66% { transform: translateY(0); opacity: 0; }
-    70% { transform: translateY(0); opacity: 0.95; }
+    0%, 49% { transform: translateY(0); opacity: 0.95; }
+    62% { transform: translateY(5px); opacity: 0.95; }
+    66% { transform: translateY(6px); opacity: 0; }
+    67% { transform: translateY(0); opacity: 0; }
+    71% { transform: translateY(0); opacity: 0.95; }
     81% { transform: translateY(5px); opacity: 0.95; }
     86%, 100% { transform: translateY(6px); opacity: 0; }
   }
@@ -771,11 +772,11 @@
     }
     .dr-stage .caption-row .arrow svg { width: 21px; height: 21px; }
     .dr-cue {
-      width: 72px;
+      width: 70px;
       height: calc(26px + env(safe-area-inset-bottom) * .5);
-      border-radius: 72px 72px 0 0;
+      border-radius: 70px 70px 0 0;
       padding-bottom: calc(5px + env(safe-area-inset-bottom) * .5);
-      font-size: 8.5px;
+      font-size: 10px;
     }
     .dr-cue-icon svg { width: 10px; height: 15px; }
     .dr-stage .tagline {

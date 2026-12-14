@@ -3075,7 +3075,7 @@ function App() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
         </motion.button>
       )}
-      <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision, <br />purpose, and a whole lot of heart.</motion.p>
+      <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative — Shaping stories and experiences<br />with purpose, precision, and a whole lot of heart.</motion.p>
 
       <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
         <div className="caption" aria-live="polite">
