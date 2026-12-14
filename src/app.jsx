@@ -17,6 +17,7 @@ import { interpolate as flubberInterp } from "flubber";
 import G3 from "./glyphs3.json";
 import SIZES from "./photo-sizes.json";   // [width, height] of img/00–10.jpg, so photo tiles reserve their exact shape before loading
 import Lenis from "lenis";
+import { LogoMarquee } from "./logos.jsx";
 
 // touch screens: scroll lives inside #root (height: 100dvh, overflow-y: auto) while html/body stay locked, so
 // Chrome/Safari toolbars never collapse or expand mid-scroll. Desktop keeps window + Lenis untouched.
@@ -833,8 +834,7 @@ function CardCursor() {
       // never over (or within a disc's reach of) the Work caption: the arrow would sit on the project's name
       const cap = document.querySelector(".work-ui .caption"), cr = cap && cap.getBoundingClientRect(), PAD = 44;
       const nearCap = cr && cr.width && x > cr.left - PAD && x < cr.right + PAD && y > cr.top - PAD && y < cr.bottom + PAD && +getComputedStyle(cap.parentElement).opacity > 0.05;
-      const empty = !card && !nearCap && target?.closest?.('.stage[data-home="true"]') && !target.closest("button, a, .work-ui");
-      setA(empty ? (y < innerHeight / 2 ? "up" : "down") : null);
+      setA(null);
       if (!card) return set(null);
       if (card.dataset.centre === "true") return set("VIEW");
       const r = card.getBoundingClientRect();
@@ -2507,7 +2507,7 @@ function App() {
       lastWheel = now;
 
       if (axis === null && adx + ady >= 1) {
-        axis = adx > ady * 1.4 && inWorkRef.current ? "x" : "y";
+        axis = adx > ady * 1.4 && (inWorkRef.current || !!e.target?.closest?.(".logo-marquee")) ? "x" : "y";
       }
       if (axis !== "y" || ady < 0.4) return;
 
@@ -3041,27 +3041,17 @@ function App() {
       <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative. Shaping stories with precision, <br />purpose, and a whole lot of heart.</motion.p>
 
       <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
-        {/* hierarchy (RV, option A): the name, its category, then one quiet row to move: ‹ dashes › */}
         <div className="caption" aria-live="polite">
-          <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
-          <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>
-          <div className="work-nav">
+          <div className="caption-row">
             <button className="arrow" aria-label="Previous project" onClick={() => go(-1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
             </button>
-            <div className="pips-wrap" onPointerLeave={pipLeave}>
-              <span className="pip-tip" data-on={pipTip.on} data-instant={pipTip.instant} style={{ "--tx": pipTip.x }} aria-hidden="true">
-                {pipTip.i != null ? WORK[pipTip.i].title : ""}
-              </span>
-              <span className="pips">{WORK.map((wk, j) => (   // tap a segment to jump straight to that project (the short way round)
-                <button key={j} type="button" className={j === idx ? "on" : undefined} aria-label={`Show ${wk.title}`} aria-current={j === idx ? "true" : undefined}
-                  onPointerEnter={(e) => pipEnter(j, e)}
-                  onClick={() => { const d = ((j - idx) % N + N) % N; go(d > N / 2 ? d - N : d); }}><i /></button>))}</span>
-            </div>
+            <span className="titles">{WORK.map((wk, j) => <WorkTitle key={j} i={j} title={wk.title} category={wk.category} pos={pos} />)}</span>
             <button className="arrow" aria-label="Next project" onClick={() => go(1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
             </button>
           </div>
+          <span className="sr-only">{w.title}{w.category ? `, ${w.category}` : ""}</span>
         </div>
       </motion.div>
     </div>
@@ -3098,10 +3088,19 @@ function App() {
             </motion.span>
           </motion.figure>
         </div>
-        <div className="about-grid">
-          <div><h3>Agencies</h3><p>Hypnosis, Bonfire, Berlin Agency, Juicebox.</p></div>
-          <div><h3>Clients</h3><p>Double Woo, Murdoch University, Keystart, Spacetil, Skull Island Prawns.</p></div>
-          <div><h3>Training</h3><p>AWARD School: three Best in Brief commendations (OOH, Social Media, Commercial Creativity). Master of Strategic Communications, UWA.</p></div>
+        <div className="about-ledger">
+          <div className="about-ledger-row">
+            <h3>Agencies &amp; Clients</h3>
+            <LogoMarquee />
+          </div>
+          <div className="about-ledger-row">
+            <h3>Background</h3>
+            <ul className="about-bg-list">
+              <li><strong>AWARD School</strong> — 3× Best in Brief (OOH, Social Media, Commercial Creativity)</li>
+              <li><strong>JumpStart WA</strong> — Final Pitch Winner</li>
+              <li><strong>Master of Strategic Communications</strong>, UWA</li>
+            </ul>
+          </div>
         </div>
       </motion.div>
     </section>
@@ -3136,7 +3135,15 @@ function App() {
           style={{ opacity: roomCueOp, pointerEvents: roomCuePE }}
           onClick={(e) => { e.stopPropagation(); goToRoom(Math.min(3, roomTargetRef.current + 1)); }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+          <span className="dr-cue-stage" aria-hidden="true">
+            <span className="dr-cue-word">Scroll</span>
+            <span className="dr-cue-icon">
+              <svg viewBox="0 0 14 20" fill="none">
+                <rect x="1.2" y="1.2" width="11.6" height="17.6" rx="5.8" stroke="currentColor" strokeWidth="1.45" />
+                <rect className="dr-cue-dot" x="6.1" y="4.6" width="1.8" height="4.2" rx="0.9" fill="currentColor" />
+              </svg>
+            </span>
+          </span>
         </motion.button>
       </main>
     );
