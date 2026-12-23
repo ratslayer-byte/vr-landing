@@ -632,8 +632,8 @@ const WORK = SANITY.projects ? SANITY.projects.map(fromSanity) : PROJECTS.map(({
 // dist/cursair by build.js). On the public site the phone parts play as demos; on a Mac running PhoneDraw they pair for real.
 WORK.push({
   src: cursairCover, title: "Pointer", slug: "cursair", layout: "case", client: "Pointer", heroName: "Pointer", sep: ".",   // heroName: how the title spells it; sep: what joins it to the headline
-  headline: "Point without touching.", year: "2026",
-  roles: ["Product design", "UI/UX design", "Motion", "Engineering"], services: ["UI/UX design", "Motion", "Digital experiences"],
+  headline: "", year: "2026",
+  roles: ["Product design", "UI/UX design", "Motion", "Prototyping"], services: ["UI/UX design", "Motion", "Digital experiences"],
   description: "I wanted to play Duck Hunt with my iPhone as the light gun. So I built Pointer, one of my first vibe coding projects. Aim your iPhone at your Mac and the cursor follows. Tap to click. Draw on the big screen. Lay it flat and it’s a trackpad.",
   meta: "Pointer — Product design", body: [], embed: "/cursair/index.html?embed",
 });
@@ -650,7 +650,7 @@ WORK.unshift({   // first in the row (RV: "don't start with Tara")
 // the category line under each name in the Work caption (Work row only), by slug
 const CATEGORY = {
   "tara": "Creative Direction", "nyc-and-back": "Shot by Vignesh", "award-school": "Art Direction",
-  "algorithm-and-blues": "Creative Technology", "project-09": "Art Direction", "photography": "Shot by Vignesh",
+  "algorithm-and-blues": "Visual Exploration", "project-09": "Art Direction", "photography": "Shot by Vignesh",
   "cursair": "Creative Technology", "match-the-mood": "Creative Direction",
 };
 WORK.forEach((w) => { w.category = CATEGORY[w.slug] || (w.layout === "photography" ? "Shot by Vignesh" : ""); });
