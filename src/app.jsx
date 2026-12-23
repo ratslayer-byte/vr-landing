@@ -190,13 +190,30 @@ const SOCIALS = [
   },
 ];
 function SocialIcons({ className = "" }) {
+  const [tip, setTip] = useState({ name: "", on: false, instant: false, x: "50%" });
+  const tipTimer = useRef(0);
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
+  const enter = (name, e) => {
+    if (e.pointerType !== "mouse") return;
+    const btn = e.currentTarget, row = btn.closest(".social-row");
+    const br = btn.getBoundingClientRect(), rr = row?.getBoundingClientRect();
+    const x = rr ? `${(br.left + br.width / 2 - rr.left).toFixed(1)}px` : "50%";
+    clearTimeout(tipTimer.current);
+    setTip((cur) => {
+      if (cur.on) return { name, on: true, instant: true, x };
+      tipTimer.current = setTimeout(() => setTip({ name, on: true, instant: false, x }), 120);
+      return { ...cur, name, x, instant: false };
+    });
+  };
+  const leave = () => { clearTimeout(tipTimer.current); setTip((cur) => ({ ...cur, on: false, instant: false })); };
   return (
-    <span className={`social-row ${className}`.trim()}>
+    <span className={`social-row ${className}`.trim()} onPointerLeave={leave}>
       {SOCIALS.map((s) => (
-        <a key={s.name} className="foot-in" href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.name}>
+        <a key={s.name} className="foot-in" href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} onPointerEnter={(e) => enter(s.name, e)}>
           {s.svg}
         </a>
       ))}
+      <span className="hover-tip social-tip" data-on={tip.on} data-instant={tip.instant} style={{ "--tx": tip.x }} aria-hidden="true">{tip.name}</span>
     </span>
   );
 }
@@ -245,9 +262,10 @@ function CopyEmail({ className = "", addr = "drvigneshravichandhran@gmail.com" }
     }
   };
   return (
-    <a className={`copy-mail ${className}`.trim()} href={`mailto:${addr}`} onClick={copy} data-copied={copied} title="Click to copy email">
+    <a className={`copy-mail ${className}`.trim()} href={`mailto:${addr}`} onClick={copy} data-copied={copied}>
       <span className="cm-addr">{addr}</span>
       <span className="cm-done" aria-hidden="true">Copied</span>
+      <span className="hover-tip cm-tip" aria-hidden="true">Copy email</span>
       <span className="sr-only" aria-live="polite">{copied ? "Email copied to clipboard" : ""}</span>
     </a>
   );
@@ -313,11 +331,16 @@ const INTRO_S = 0.62;              // the name's size while loading, as a share 
 const INTRO_REVEAL_S = 2;
 const INTRO_EASE = [0.25, 0.9, 0.3, 1];   // leaves at the sweep's own speed, then slows into place
 let introPlayed = false;
-function HeroFrame({ scale, opacity, y, win, frozen, onShow, mobile }) {
+function HeroFrame({ scale, opacity, y, win, open, frozen, onShow, mobile }) {
   // cycle the Work covers (same order as the work row) until the visitor starts scrolling. Pauses when the tab is hidden.
   const [[n, prev], setPair] = useState([0, null]);
   const reduce = useReducedMotion();
   const srcOf = (k) => (mobile && WORK[k].mobileCardSrc) || WORK[k].src;
+  const awIdx = useMemo(() => WORK.findIndex((w) => w.slug === "award-school"), []);
+  const awT = (o) => { const t = clamp01((o - 0.08) / 0.82); return t * t * (3 - 2 * t); };
+  const awScale = useTransform(open, (o) => (reduce ? (o < 0.5 ? 1.9 : 1) : lerp(1.9, 1, awT(o))));
+  const awY = useTransform(open, (o) => (reduce ? (o < 0.5 ? "-5.6%" : "0%") : `${lerp(-5.6, 0, awT(o)).toFixed(3)}%`));
+  const awStyle = { scale: awScale, y: awY };
   useEffect(() => {
     if (frozen) return;
     let stop = false, t = 0;
@@ -325,7 +348,7 @@ function HeroFrame({ scale, opacity, y, win, frozen, onShow, mobile }) {
       clearTimeout(t);
       if (stop || document.hidden) return;
       const next = (n + 1) % WORK.length;
-      const wait = new Promise((r) => (t = setTimeout(r, 2200)));
+      const wait = new Promise((r) => (t = setTimeout(r, 1500)));
       Promise.all([wait, decodeImg(srcOf(next))]).then(() => { if (!stop && !document.hidden) setPair([next, n]); });
     };
     arm();
@@ -340,11 +363,17 @@ function HeroFrame({ scale, opacity, y, win, frozen, onShow, mobile }) {
           whole photo every frame for an animated clip-path: the lag opening and closing Work) */}
       <motion.div className="hero-clip" style={{ scaleX: win.sx, scaleY: win.sy, borderRadius: win.r }}>
       <motion.div className="hero-inner" style={{ scaleX: win.ix, scaleY: win.iy }}>
-        {prev != null && <img key={`p${prev}`} src={srcOf(prev)} alt="" draggable="false" />}
-        <motion.img key={n} src={srcOf(n)} alt="" draggable="false"
-          initial={prev == null ? false : reduce ? { opacity: 0 } : { opacity: 0, scale: 1.06 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: reduce ? 0.45 : 1.1, ease: EASE_OUT }} />
+        {prev != null && (
+          <motion.div key={`p${prev}`} className="hero-slide" style={prev === awIdx ? awStyle : undefined}>
+            <img src={srcOf(prev)} alt="" draggable="false" />
+          </motion.div>
+        )}
+        <motion.div key={`s${n}`} className="hero-slide" style={n === awIdx ? awStyle : undefined}>
+          <motion.img key={n} src={srcOf(n)} alt="" draggable="false"
+            initial={prev == null ? false : reduce ? { opacity: 0 } : { opacity: 0, scale: 1.06 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: reduce ? 0.35 : 0.75, ease: EASE_OUT }} />
+        </motion.div>
       </motion.div>
       </motion.div>
     </motion.div>
@@ -3061,7 +3090,7 @@ function App() {
 
       {atTop && !intro && <Trail images={TRAIL_IMAGES} />}
 
-      <HeroFrame scale={heroScale} opacity={heroOp} y={DESKTOP_ROOMS ? workShiftY : undefined} win={heroWin} frozen={!atTop || intro} mobile={dims.mobile} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
+      <HeroFrame scale={heroScale} opacity={heroOp} y={DESKTOP_ROOMS ? workShiftY : undefined} win={heroWin} open={open} frozen={!atTop || intro} mobile={dims.mobile} onShow={(n) => { if (topRef.current) { posTarget.set(n); pos.jump(n); } }} />
       <motion.div className="strip" style={{ opacity: stripOp, filter: stripBlur, y: stripUp }}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
         {WORK.map((wk, i) => <WorkCard key={i} i={i} w={wk} base={cardScale} spread={spread} pos={pos} radius={cardRadius} dims={dims} onPick={pick} clipW={exitW} clipR={exitR} inner={exitInner} fade={exitFade} centreOff={centreOff} />)}

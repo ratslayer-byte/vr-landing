@@ -276,3 +276,6 @@ Phones / tablets (the blocks at the end of template.html):
 - Contact lines show Perth's live local time ("Perth, Australia · 11:50 PM", `PerthTime`, Intl en-AU Australia/Perth, ticks on the minute) instead of "(GMT+8)": footer, mini footer, phone menu. Footer "2026" is now a LinkedIn icon (`.foot-in`, 18px, links to `LINKEDIN` in app.jsx).
 - Pointer's `headline` is cleared (`""`, heading shows `Pointer` only), its `"Engineering"` role is now `"Prototyping"`, and `algorithm-and-blues` Work caption category is `"Visual Exploration"` (was `"Creative Technology"`).
 - Match the Mood's Work caption category is `"Art Direction / Social Campaign"` (was `"Creative Direction"`).
+- `CopyEmail` and `SocialIcons` share a fine-pointer hover system (soft pill halo `::before` + frosted `.hover-tip` micro-tooltip matching `.pip-tip` tokens, with sibling spotlight dimming and instant sibling tooltip switching on `.social-row`; native `title` removed to avoid double tooltips).
+- `award-school` zooms into the clean blue ocean center inside `HeroFrame` at rest (`scale 1.9`, `y -5.6%`) so no cropped `"AWARD School"` text or surfer head shows in the small landing window, then eases smoothly back to `1 / 0%` as Work opens (`open` `0.08 → 0.90`).
+- `HeroFrame` cycles covers every `1.5s` with a `0.75s` crossfade (`0.35s` under reduced motion; was `2.2s` / `1.1s`).

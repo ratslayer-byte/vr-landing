@@ -143,6 +143,7 @@
   html[data-hero-press] .hero-frame { scale: 0.985; }
   .hero-clip { position: absolute; inset: 0; overflow: hidden; will-change: transform; }   /* the window: scaled, with the photo counter-scaled inside (app.jsx heroGeo) */
   .hero-inner { position: absolute; inset: 0; will-change: transform; }
+  .hero-slide { position: absolute; inset: 0; will-change: transform; }
   .card-clip { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--tile); will-change: transform; }   /* each card's window, closed the same way on exit. Own layer: without it iPhone Safari leaked the photo's bottom pixel row past the shrinking window as a hairline (RV) */
   .card-shade { position: absolute; inset: 0; display: block; background: #000; pointer-events: none; }   /* side cards' darkening (was a brightness filter) */
   .hero-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -365,24 +366,53 @@
   .foot-bottom p { margin: 0; }
   .foot-meta { font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; }
   .foot-year { text-align: right; letter-spacing: .08em; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
-  .social-row { display: inline-flex; align-items: center; gap: 18px; pointer-events: auto; }
+  .social-row { position: relative; display: inline-flex; align-items: center; gap: 18px; pointer-events: auto; }
   .mini-socials { margin-top: 14px; }
   .mmenu-socials { margin-top: 10px; }
-  .foot-in { display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; color: inherit; opacity: .72; transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
-  .foot-in:active { transform: scale(.95); }
+  .foot-in { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; color: inherit; opacity: .72; transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
   .foot-in:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 3px; }
-  @media (hover: hover) and (pointer: fine) { .foot-in:hover { opacity: 1; transform: translateY(-1px); } }
-  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; opacity: .88; transition: opacity .2s var(--ease-out); }
+  .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; opacity: .88; transition: opacity .2s var(--ease-out), transform .18s var(--ease-out); }
   .foot-mail .cm-addr { text-decoration: none; }
-  @media (hover: hover) and (pointer: fine) { .foot-mail:hover { opacity: 1; } }
   .foot-mail:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 2px; }
   /* click-to-copy email: swaps in place without layout shift */
-  .copy-mail { display: inline-grid; place-items: center; text-decoration: none; transition: transform .16s var(--ease-out); }
-  .copy-mail:active { transform: scale(.97); }
-  .copy-mail > span { grid-area: 1 / 1; transition: opacity .2s ease, filter .2s ease, transform .2s cubic-bezier(.23,1,.32,1); }
+  .copy-mail { position: relative; isolation: isolate; display: inline-grid; place-items: center; text-decoration: none; transition: opacity .2s var(--ease-out), transform .18s var(--ease-out); }
+  .copy-mail > .cm-addr, .copy-mail > .cm-done { grid-area: 1 / 1; transition: opacity .2s ease, filter .2s ease, transform .2s cubic-bezier(.23,1,.32,1); }
   .copy-mail .cm-done { opacity: 0; filter: blur(2px); transform: scale(.96); pointer-events: none; }
   .copy-mail[data-copied="true"] .cm-addr { opacity: 0; filter: blur(2px); transform: scale(.96); }
   .copy-mail[data-copied="true"] .cm-done { opacity: 1; filter: blur(0); transform: scale(1); }
+  .hover-tip { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .hover-tip {
+      display: block; position: absolute; bottom: calc(100% + 10px); left: var(--tx, 50%);
+      transform: translate(-50%, 3px) scale(.96); transform-origin: 50% 100%;
+      padding: 4px 8px; border-radius: 6px;
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border: 1px solid var(--line-strong);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      color: var(--fg); font-size: var(--fs-label); font-weight: 500;
+      letter-spacing: .04em; line-height: 1.2; text-transform: none;
+      white-space: nowrap; pointer-events: none; z-index: 5; opacity: 0;
+      transition: opacity .16s var(--ease-out), transform .16s var(--ease-out);
+    }
+    .social-tip[data-on="true"] { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .social-tip[data-instant="true"] { transition-duration: 0ms; }
+    .copy-mail:hover:not([data-copied="true"]) .cm-tip { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .copy-mail::before, .foot-in::before {
+      content: ""; position: absolute; z-index: -1; pointer-events: none; border-radius: 999px;
+      background: color-mix(in srgb, var(--fg) 9%, transparent);
+      border: 1px solid color-mix(in srgb, var(--fg) 11%, transparent);
+      opacity: 0; transition: opacity .2s var(--ease-out), transform .22s var(--ease-out);
+    }
+    .copy-mail::before { inset: -6px -12px; transform: scale(.94); }
+    .foot-in::before { inset: 50% auto auto 50%; width: 34px; height: 34px; transform: translate(-50%, -50%) scale(.82); }
+    .copy-mail:hover { opacity: 1; transform: translateY(-1px); }
+    .copy-mail:hover::before { opacity: 1; transform: scale(1); }
+    .social-row:hover .foot-in { opacity: .42; }
+    .social-row .foot-in:hover { opacity: 1; transform: translateY(-1px); }
+    .social-row .foot-in:hover::before { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  .copy-mail:active { transform: scale(.97); }
+  .social-row .foot-in:active { transform: scale(.94); }
   .mmenu-foot .copy-mail { justify-items: start; }
   .mini-body .copy-mail { justify-items: start; }
 
@@ -446,9 +476,8 @@
   .mini-foot h2 { margin: 0 0 10px; font-weight: 400; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-70); }
   .mini-foot ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body); line-height: 1.5; color: var(--fg); }
   .mini-foot p { margin: 6px 0 0; font-size: var(--fs-ui); color: var(--fg-80); }
-  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: none; overflow-wrap: anywhere; opacity: .88; transition: opacity .2s var(--ease-out); }
+  .mini-mail { font-size: var(--fs-body); color: var(--fg); text-decoration: none; overflow-wrap: anywhere; opacity: .88; transition: opacity .2s var(--ease-out), transform .18s var(--ease-out); }
   .mini-mail .cm-addr { text-decoration: none; }
-  @media (hover: hover) and (pointer: fine) { .mini-mail:hover { opacity: 1; } }
   /* project pages: content fades away under the menu (eased, so there's no visible line) */
   .proj-shade { position: fixed; inset: 0 0 auto 0; height: 100px; z-index: 4; pointer-events: none;   /* same band as the home page's (RV: "detailed work" header) */
     background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 52px, color-mix(in srgb, var(--bg) 85%, transparent) 64px, color-mix(in srgb, var(--bg) 55%, transparent) 78px, color-mix(in srgb, var(--bg) 22%, transparent) 90px, transparent 100px);
@@ -673,7 +702,8 @@
   .nav, .foot-links { letter-spacing: .08em; }
   @media (max-width: 700px) { .tagline { font-size: clamp(10.5px, 2.95vw, 13.5px); letter-spacing: .005em; } }
   @media (prefers-reduced-motion: reduce) {
-    .hero-frame, .card img, .photo-tile img, .proj-next-media img, .mmenu-item, .story-body, .story-more, .story-toggle svg { transition-duration: 0.01ms !important; }
+    .hero-frame, .card img, .photo-tile img, .proj-next-media img, .mmenu-item, .story-body, .story-more, .story-toggle svg,
+    .hover-tip, .copy-mail, .foot-in, .copy-mail::before, .foot-in::before { transition-duration: 0.01ms !important; }
     .mmenu-item { transform: none !important; }
   }
   /* ── 4-room viewport-stepping homepage (desktop, tablet & mobile) ───────────────────────────────────────── */
