@@ -651,7 +651,7 @@ WORK.unshift({   // first in the row (RV: "don't start with Tara")
 const CATEGORY = {
   "tara": "Creative Direction", "nyc-and-back": "Shot by Vignesh", "award-school": "Art Direction",
   "algorithm-and-blues": "Visual Exploration", "project-09": "Art Direction", "photography": "Shot by Vignesh",
-  "cursair": "Creative Technology", "match-the-mood": "Creative Direction",
+  "cursair": "Creative Technology", "match-the-mood": "Art Direction / Social Campaign",
 };
 WORK.forEach((w) => { w.category = CATEGORY[w.slug] || (w.layout === "photography" ? "Shot by Vignesh" : ""); });
 const N = WORK.length;
