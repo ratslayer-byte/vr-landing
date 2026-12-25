@@ -208,6 +208,8 @@
     .pip-tip[data-instant="true"] { transition-duration: 0ms; }
   }
   .caption .titles { display: grid; justify-items: center; width: 100%; overflow: hidden; padding: 4px 0; margin: -4px 0; }   /* every name stacked in one cell (height = the tallest); each slides on the row's spring (app.jsx WorkTitle) */
+  button.titles { border: 0; background: none; color: inherit; font: inherit; text-align: center; text-shadow: inherit; cursor: pointer; transition: transform .16s var(--ease-out); }
+  button.titles:active { transform: scale(.97); }   /* the name opens the project, like its picture */
   .caption .titles .title { grid-area: 1 / 1; will-change: transform, opacity; }
   /* Work caption hierarchy: count (label) → name (body, the one thing to read) → category (label, quieter) */
   /* name leads (larger, tight), category sits under it small and quiet in sentence case (RV: "not hierarchical") */
@@ -738,6 +740,47 @@
   .dr-cue-icon { opacity: 0; animation: cue-morph-icon 5.4s cubic-bezier(.45, 0, .55, 1) infinite; }
   .dr-cue-icon svg { display: block; width: 11px; height: 16px; }
   .dr-cue-dot { animation: cue-dot-scroll 5.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+  /* phones and tablets (RV: letters into a circle that "moves up and falls back with weight, neatly"; "symmetrical";
+     "morphing shouldn't be visible"): the letters keep their shape and slide in evenly from both sides behind a ball growing
+     at the exact centre; their push squeezes it tall and throws it up with no stop in between (RV: "the ball forming force should
+     translate without stopping"), it arcs over, drops, and the landing's squash sends them back out the same way. No fades: the
+     letters only switch off and on while the ball fully covers them. One solid ink with the see-through on the whole group,
+     so letters passing behind the ball never show through. --x: a letter's place from the centre (em) */
+  .dr-cue-roll { display: none; grid-area: 1 / 1; position: relative; width: 54px; height: 17px; line-height: 1; color: #fff; opacity: .62; transition: opacity .24s ease; }
+  .dr-cue[data-work="true"] .dr-cue-roll { opacity: .78; }
+  :root[data-theme="light"] .dr-cue-roll { color: #1d1d1f; }
+  .dr-cue-letters { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: nowrap; animation: cue-lift 4.32s linear infinite; }   /* rides with the ball: it is already rising as the last letters arrive */
+  .dr-cue-l { display: inline-block; transform-origin: 50% calc(50% + .1em); animation: cue-letter 4.32s linear infinite; }
+  .dr-cue-lift { position: absolute; left: calc(50% - .31em); top: calc(50% + .1em - .31em); width: .62em; height: .62em; animation: cue-lift 4.32s linear infinite; }
+  .dr-cue-lift i { display: block; width: 100%; height: 100%; border-radius: 50%; background: currentColor; transform: scale(0); transform-origin: 50% 100%; animation: cue-ball 4.32s linear infinite; }
+  @media (max-width: 700px), (pointer: coarse) {
+    .dr-cue-roll { display: block; }
+    .dr-cue-word, .dr-cue-icon { display: none; }
+  }
+  @keyframes cue-letter {
+    0%, 42% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .7, .45); }
+    51% { transform: translateX(calc(var(--x) * -1)) scale(.45); opacity: 1; animation-timing-function: step-end; }
+    52% { transform: translateX(calc(var(--x) * -1)) scale(.45); opacity: 0; animation-timing-function: step-end; }
+    75.6% { transform: translate(calc(var(--x) * -1), .1em) scale(.28); opacity: 1; animation-timing-function: cubic-bezier(.18, .85, .3, 1); }
+    87%, 100% { transform: none; opacity: 1; }
+  }
+  /* a throw: speed builds as the letters land (48-51%), is highest as the ball closes, then gravity slows it, turns it at the
+     top and pulls it down harder than it went up. The curves are true parabolas and their speeds match where they meet */
+  @keyframes cue-lift {
+    0%, 48% { transform: none; animation-timing-function: cubic-bezier(.333, 0, .667, .333); }
+    51% { transform: translateY(-1.2px); animation-timing-function: cubic-bezier(.333, .667, .667, 1); }
+    65.5% { transform: translateY(-7px); animation-timing-function: cubic-bezier(.333, 0, .667, .333); }
+    75%, 100% { transform: none; }
+  }
+  @keyframes cue-ball {
+    0%, 43.5% { transform: translateY(-50%) scale(0); animation-timing-function: cubic-bezier(.5, 0, .75, .6); }
+    50.5% { transform: translateY(0) scale(1.02, 1.04); animation-timing-function: cubic-bezier(.3, .5, .5, 1); }
+    53% { transform: scale(.87, 1.18); animation-timing-function: cubic-bezier(.35, 0, .5, 1); }
+    64% { transform: scale(1); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+    74.6% { transform: scale(.87, 1.17); }
+    75.8% { transform: translateY(0) scale(1.36, .68); animation-timing-function: cubic-bezier(.3, .3, .4, 1); }
+    80%, 100% { transform: translateY(-50%) scale(0); }
+  }
   /* Continuous shape-matched morph: wide lowercase "scroll" condenses horizontally into the tall capsule, then unfolds back out */
   @keyframes cue-morph-word {
     0%, 36% { opacity: 1; transform: scale(1, 1); filter: blur(0px); }
@@ -801,6 +844,14 @@
       gap: 4px;
     }
     .dr-stage .caption-row .arrow svg { width: 21px; height: 21px; }
+    /* phones: Work is the whole screen (tall covers); the caption keeps its place and reads over a soft scrim */
+    .dr-stage[data-full] .card, .dr-stage[data-full] .hero-frame { width: 100%; height: 100%; aspect-ratio: auto; margin: 0; left: 0; top: 0; }
+    .dr-stage[data-full] .work-ui, .dr-stage[data-full] .work-ui .title, .dr-stage[data-full] .work-ui .title-name, .dr-stage[data-full] .work-ui .title-cat, .dr-stage[data-full] .work-ui .arrow { color: #fff; }   /* white in both themes: it sits on the photo */
+    .dr-stage[data-full] .work-ui { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }   /* the title sits low, just above the scroll tab */
+    .dr-stage[data-full] .work-ui .title-cat { opacity: .85; }
+    :root .dr-stage[data-full] .work-ui .caption { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    .work-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; z-index: 3; pointer-events: none; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.18) 35%, rgba(0,0,0,.55)); }
+    .dr-stage[data-full] { z-index: 3; }   /* above About while the cover shrinks onto the portrait (hidden once About is in) */
     .dr-cue {
       width: 70px;
       height: calc(26px + env(safe-area-inset-bottom) * .5);
@@ -808,7 +859,7 @@
       padding-bottom: calc(5px + env(safe-area-inset-bottom) * .5);
       font-size: 10px;
     }
-    .dr-cue-icon svg { width: 10px; height: 15px; }
+    .dr-cue-icon .dr-cue-mouse { width: 10px; height: 15px; }
     .dr-stage .tagline {
       bottom: calc(max(58px, 7vh) + env(safe-area-inset-bottom));
     }
@@ -818,7 +869,7 @@
       padding-bottom: calc(76px + env(safe-area-inset-bottom));
     }
   }
-  @media (prefers-reduced-motion: reduce) { .dr-cue-word, .dr-cue-icon, .dr-cue-dot { animation: none; } .dr-cue-word { opacity: 1; } .dr-cue-icon { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .dr-cue-word, .dr-cue-icon, .dr-cue-dot, .dr-cue-letters, .dr-cue-l, .dr-cue-lift, .dr-cue-lift i { animation: none; } .dr-cue-word { opacity: 1; } .dr-cue-icon { opacity: 0; } }
 </style>
 </head>
 <body>
