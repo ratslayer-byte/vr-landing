@@ -666,7 +666,14 @@ const PROJECTS = [
 const BIG_W = typeof innerWidth === "number" ? (innerWidth <= 700 ? 1200 : innerWidth <= 1100 ? 1800 : 2400) : 2400;
 const TILE_W = typeof innerWidth === "number" && innerWidth <= 700 ? 600 : 900;   // phones: 600px tiles (the grid is 4 across), still sharp at 3x
 const sImg = (m, w) => `${m.asset.url}?w=${w === 2400 ? BIG_W : w}&fit=max&auto=format&q=82`;
-const fromSanity = (q) => {
+// these pages start with their own cover (RV), so the picture tapped in Work is the one that carries on into the page. Their
+// Sanity pages don't include it; if it's added there later, it moves to the front instead of showing twice
+const COVER_FIRST = new Set(["photography", "project-09", "algorithm-and-blues"]);
+const sameImg = (a, b) => a?.asset?.url && a.asset.url === b?.asset?.url;
+const fromSanity = (q0) => {
+  const q = COVER_FIRST.has(q0.slug) && q0.cover?.asset ? { ...q0,
+    photos: q0.photos && [q0.cover, ...q0.photos.filter((m) => !sameImg(m, q0.cover))],
+    body: [{ _key: "cover", _type: "imageBlock", size: "full", image: q0.cover }, ...(q0.body || []).filter((b) => !(b && b._type === "imageBlock" && sameImg(b.image, q0.cover)))] } : q0;
   const photo = q.layout === "photography";
   const name = photo ? q.title : q.client || q.title, roles = (q.disciplines || []).filter(Boolean);
   return {
@@ -675,7 +682,7 @@ const fromSanity = (q) => {
     description: q.summary || "",
     meta: photo ? "Personal work — Photography" : [q.client, roles[0]].filter(Boolean).join(" — "),
     ...(photo ? { photos: (q.photos || []).filter((m) => m && m.asset).map((m) => ({ src: sImg(m, 2400), tile: sImg(m, TILE_W), w: m.asset.w, h: m.asset.h })) } : {}),
-    // a case study's page shows only what was put in its Page section (the cover is the Work card, not repeated here)
+    // a case study's page shows only what was put in its Page section (the cover is the Work card, not repeated here, except COVER_FIRST)
     body: photo ? [] : (q.body || []).filter(Boolean),
   };
 };
@@ -1041,7 +1048,7 @@ const MENU_VB = (w) => `${-w / 2} -880 ${w} 1000`;   // 1000 units = 1em, baseli
 // than relying on overflow: visible, which some browsers drop on a faded / filtered layer and then crop the letters
 const INK_PAD_X = 700, INK_PAD_Y = 360;
 const INK_VB = (w) => `${-w / 2 - INK_PAD_X} ${-880 - INK_PAD_Y} ${w + INK_PAD_X * 2} ${1000 + INK_PAD_Y * 2}`;
-function MenuLink({ word, label, className = "", href, onClick, on }) {
+function MenuLink({ word, label, className = "", href, onClick, on, show }) {   // show: hold the hover shape without a pointer
   const M = MENU[word];
   const a = useRef(null), ink = useRef(null), paths = useRef([]);
   const [rect, setRect] = useState(null);
@@ -1056,7 +1063,7 @@ function MenuLink({ word, label, className = "", href, onClick, on }) {
     m(); addEventListener("resize", m); document.fonts?.ready.then(m);
     return () => removeEventListener("resize", m);
   }, []);
-  const lit = hover || on;
+  const lit = hover || on || show;
   useEffect(() => { const c = animate(t, lit ? 1 : 0, { duration: lit ? 0.34 : 0.26, ease: "linear" }); return () => c.stop(); }, [lit]);
   useLayoutEffect(() => {
     const draw = (v) => {
@@ -1128,7 +1135,33 @@ function MenuBig({ word, i, href, onClick, on }) {
 }
 
 /* ---------- site nav (shared by the home page and project pages) ---------- */
-function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
+// phones, landing: RV turns to cut paper each time the scroll tab's letters become the ball, and back as they land. It
+// reads the tab's own animation clock at each change, so the two can't drift; two timers a cycle, nothing per frame
+const CUE_ON = 0.44, CUE_OFF = 0.757;   // the ball starts to grow / hits the floor (cue-ball in template.html)
+function useCueBeat(active) {
+  const [lit, setLit] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    let id = 0;
+    const tick = () => {
+      clearTimeout(id);
+      const an = document.querySelector(".dr-cue-lift i")?.getAnimations?.()[0], d = an && an.effect.getComputedTiming().duration;
+      if (!d || an.currentTime == null) { setLit(false); return; }   // desktop keeps the mouse; reduced motion keeps still
+      const t = (an.currentTime % d) / d, on = t >= CUE_ON && t < CUE_OFF;
+      setLit(on);
+      id = setTimeout(tick, Math.max(16, ((on ? CUE_OFF : t < CUE_ON ? CUE_ON : 1 + CUE_ON) - t) * d + 4));
+    };
+    tick();
+    addEventListener("resize", tick); document.addEventListener("visibilitychange", tick);
+    return () => { clearTimeout(id); removeEventListener("resize", tick); document.removeEventListener("visibilitychange", tick); setLit(false); };
+  }, [active]);
+  return lit;
+}
+function RvMark({ menuOpen, beat, onClick }) {
+  const lit = useCueBeat(beat && !menuOpen);
+  return <MenuLink word="RV" label="RV, back to the top" className="mark" href="/" onClick={onClick} on={false} show={menuOpen || lit} />;
+}
+function SiteNav({ section, onTop, onWork, onAbout, onContact, beat = false }) {
   // phones: full-screen menu, page scroll paused while open; a tap closes it and goes to the section
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -1145,7 +1178,7 @@ function SiteNav({ section, onTop, onWork, onAbout, onContact }) {
   return (
     <>
       <header className="nav">
-        <MenuLink word="RV" label="RV, back to the top" className="mark" href="/" onClick={menuOpen ? go2(onTop) : onTop} on={false} />
+        <RvMark menuOpen={menuOpen} beat={beat} onClick={menuOpen ? go2(onTop) : onTop} />
         <nav aria-label="Primary">
           <MenuLink word="WORK" href="/#work" onClick={onWork} on={section === "work"} />
           <MenuLink word="ABOUT" href="/#about" onClick={onAbout} on={section === "about"} />
@@ -1222,6 +1255,15 @@ function landingPhoto(path, index) {
   if (q) return q.layout === "photography" ? q.photos[0].tile : (q.body && q.body.length && leadOf(q.body[0])) || q.src;
   return index != null && WORK[index] ? WORK[index].src : null;
 }
+// phones: a Work card shows the tall cover, its project page the original. When a photo flies between those two, this finds
+// where the original sits inside the tall one, so both are drawn lined up and it reads as one picture, never two
+const baseOf = (u) => new URL(u, location.href).href.split("?")[0];
+function tallPair(a, b) {
+  const w = WORK.find((x) => x.tallSrc && TALL_MAP[x.slug] && [a, b].some((u) => baseOf(u) === baseOf(x.tallSrc)));
+  if (!w || ![a, b].some((u) => baseOf(u) === baseOf(w.src))) return null;
+  return { tallFirst: baseOf(a) === baseOf(w.tallSrc), r: TALL_MAP[w.slug].r };
+}
+const coverFit = (bw, bh, w, h) => { const s = Math.max(bw / w, bh / h); return { x: (bw - w * s) / 2, y: (bh - h * s) / 2, s }; };
 const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const GLIDE_EASE = "cubic-bezier(.65, 0, .35, 1)";
 let glideDone = null;   // finishes a glide that's still running when another one starts
@@ -1316,8 +1358,27 @@ function glide({ from = null, to = null, update, photoMs = 650, pageMs = 450, cl
     toEl.style.visibility = "hidden";
     const toImg = imgOf(toEl), toSrc = toImg && (toImg.currentSrc || toImg.src);
     if (toSrc && toSrc !== ghost.firstChild.src) {   // a different picture lands (the cover → the page's first image): they blend on the way
-      const b = document.createElement("img"); b.src = toSrc; b.alt = ""; ghost.appendChild(b);
-      anims.push(b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: photoMs, easing: GLIDE_EASE, fill: "forwards" }));
+      const a = ghost.firstChild, b = document.createElement("img"); b.src = toSrc; b.alt = "";
+      const pair = tallPair(a.src, toSrc);
+      if (!pair) {
+        ghost.appendChild(b);
+        anims.push(b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: photoMs, easing: GLIDE_EASE, fill: "forwards" }));
+      } else {
+        // the same artwork: the original's place, seen from the tall end and from the page end; both pictures ride one path
+        // between the two. The tall one stays underneath, the original comes in (or goes) while they match exactly
+        const [rx, ry, rw, rh] = pair.r, tallImg = pair.tallFirst ? a : b, orig = pair.tallFirst ? b : a;
+        const seen = (box, tall) => {
+          const f = tall ? coverFit(box.width, box.height, 1080, 2340) : coverFit(box.width, box.height, rw, rh);
+          return tall ? { x: f.x + rx * f.s, y: f.y + ry * f.s, s: f.s } : f;
+        };
+        const at = [seen(fromRect, pair.tallFirst), seen(r, !pair.tallFirst)];
+        const px = (x, y, w, h) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+        const back = tallImg.cloneNode(); ghost.replaceChildren(back, tallImg, orig);   // back: fills the corners neither reaches on the way
+        const ride = { duration: photoMs, easing: GLIDE_EASE, fill: "both" };
+        anims.push(tallImg.animate(at.map((p) => px(p.x - rx * p.s, p.y - ry * p.s, 1080 * p.s, 2340 * p.s)), ride));
+        anims.push(orig.animate(at.map((p) => px(p.x, p.y, rw * p.s, rh * p.s)), ride));
+        anims.push(orig.animate(pair.tallFirst ? [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.65 }, { opacity: 0 }], { duration: photoMs, easing: "linear", fill: "both" }));
+      }
     }
     const k = (rr, rad) => ({ left: `${rr.left}px`, top: `${rr.top}px`, width: `${rr.width}px`, height: `${rr.height}px`, borderRadius: rad });
     anims.push(ghost.animate([k(fromRect, fromRadius), k(r, getComputedStyle(toEl).borderRadius)], { duration: photoMs, easing: GLIDE_EASE, fill: "forwards" }));
@@ -1333,7 +1394,7 @@ async function transitionTo(path, { from = null, target = null, index = null, pu
 }
 // the photo lightbox: a tile flies into the large photo and back, the rest crossfades
 function viewMorph(name, from, update, to) {
-  glide({ from, to, update, photoMs: 600, pageMs: 420, cls: "vt-lb" });
+  glide({ from, to, update, cls: "vt-lb" });   // the same timing and curve as going into and out of a project
 }
 const openProject = (p, from) => transitionTo(`/work/${p.slug}`, { from });
 const backToWork = (p, push = true) => transitionTo("/", { from: document.querySelector(".proj-hero, .pb img.is-hero, .photo-tile.is-hero"), target: "work", index: WORK.indexOf(p), push });
@@ -1385,12 +1446,34 @@ function ProjectPage({ p }) {
   useEffect(() => { const k = (e) => { if (e.key === "Escape" && !document.documentElement.classList.contains("lb-open")) back(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [p]);
   const photoPage = p.layout === "photography";
   const [lightbox, setLightbox] = useState(-1);
-  // start the lightbox glide immediately using the already-loaded tile; full-res loads in parallel and sharpens on arrival
-  const openPhoto = (i, tile) => {
-    lbLoad(p.photos[i].src);
-    viewMorph("lb-photo", tile, () => setLightbox(i), () => document.querySelector(".lightbox img.lb-photo"));
+  // every picture on the page, in order: a photography page's photos, a case study's image blocks, or the cover standing in
+  const hero = useRef(null);
+  const shots = useMemo(() => (photoPage ? p.photos : p.body && p.body.length ? shotsOf(p.body) : null), [p]);
+  const shotList = shots || (hero.current ? [hero.current] : []);
+  const shotEl = (i) => document.querySelector(`.proj [data-shot="${i}"]`);
+  const [still, setStill] = useState(false);   // while the viewer is open, pictures scrolled in underneath skip their reveal
+  const openPhoto = (i, el) => {
+    if (!shots) { const im = el.querySelector("img"); hero.current = { src: p.src, tile: p.src, w: im.naturalWidth || 16, h: im.naturalHeight || 9 }; }
+    const ph = shots ? shots[i] : hero.current;
+    lbLoad(ph.src);
+    setStill(true);
+    viewMorph("lb-photo", el, () => setLightbox(i), () => document.querySelector(".lightbox .lb-cur"));
   };
-  const closePhoto = (i) => viewMorph("lb-photo", document.querySelector(".lightbox img.lb-photo"), () => setLightbox(-1), () => document.querySelectorAll(".photo-tile")[i]);
+  // the page shows faintly behind the viewer: when the picture on screen sits off the page's visible part, the page glides to
+  // it, so closing always flies back into its own place
+  const under = useRef(null);
+  const bringUnder = (i, now = false) => {
+    under.current?.stop(); under.current = null;
+    const el = shotEl(i), b = el && el.getBoundingClientRect(); if (!b) return;
+    if (b.top >= 90 && b.bottom <= innerHeight - 40) return;
+    const y0 = getY(), y1 = Math.max(0, Math.min(maxScrollY(), y0 + b.top - Math.max(90, (innerHeight - b.height) / 2)));
+    if (now || reduce) setY(y1); else under.current = animate(y0, y1, { duration: 0.7, ease: EASE_IO, onUpdate: setY });
+  };
+  const closePhoto = (i) => {
+    // any catching up left to do happens under the frozen copy of the old view, never as a visible jump
+    viewMorph("lb-photo", document.querySelector(".lightbox .lb-cur"), () => { setLightbox(-1); bringUnder(i, true); }, () => shotEl(i));
+    setTimeout(() => setStill(false), 900);
+  };
   // arriving by a page transition the text starts rising at once, while the old page is still fading out
   const lag = viaCard ? 0.04 : 0.1;
   const rise = (n) => reduce
@@ -1414,18 +1497,20 @@ function ProjectPage({ p }) {
         {p.roles.length > 0 && <div><dt>Role</dt><dd><ul>{p.roles.map((r) => <li key={r}>{r}</li>)}</ul></dd></div>}
       </motion.dl>
       {photoPage ? (
-        <PhotoGrid photos={p.photos} viaCard={viaCard} onOpen={openPhoto} />
+        <PhotoGrid photos={p.photos} viaCard={viaCard} onOpen={openPhoto} still={still} />
       ) : (
-        p.body && p.body.length > 0 ? <ProjectBody blocks={p.body} viaCard={viaCard} /> : <>
+        p.body && p.body.length > 0 ? <ProjectBody blocks={p.body} viaCard={viaCard} onOpen={openPhoto} still={still} /> : <>
           {/* no Page blocks yet: the cover stands in. The hero: either the Work card that flew here, or (direct visit) the site's mask reveal — window grows to full, photo 115% → 100% */}
           <motion.figure className={`proj-hero${p.mobileRatio ? " has-mobile" : ""}`} style={p.mobileRatio ? { "--m-ratio": p.mobileRatio } : undefined} initial={viaCard || reduce ? false : { clipPath: "inset(14% 18% 14% 18% round 10px)" }} animate={{ clipPath: "inset(0% 0% 0% 0% round 10px)" }}
             transition={{ duration: 1.3, delay: 0.35, ease: EASE_IO }}>
-            <motion.img src={p.src} alt="" initial={viaCard || reduce ? false : { scale: HERO_ZOOM }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.35, ease: EASE_OUT }} />
+            <button type="button" className="pb-zoom" data-shot={0} aria-label="View image full screen" onClick={(e) => openPhoto(0, e.currentTarget)}>
+              <motion.img src={p.src} alt="" initial={viaCard || reduce ? false : { scale: HERO_ZOOM }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.35, ease: EASE_OUT }} />
+            </button>
           </motion.figure>
         </>
       )}
       {p.embed && <EmbedStory src={p.embed} title={`${p.client}, the interactive story`} />}
-      {lightbox >= 0 && <Lightbox photos={p.photos} start={lightbox} onClose={closePhoto} />}
+      {lightbox >= 0 && <Lightbox photos={shotList} start={lightbox} onClose={closePhoto} onRest={bringUnder} />}
       {/* previous / next: the chosen photo flies up into that project's hero, so people can browse without going back */}
       <nav className="proj-pager" aria-label="More projects">
         {[[prev, "proj-prev", <><span aria-hidden="true">←</span> Previous</>], [next, "proj-fwd", <>Next <span aria-hidden="true">→</span></>]].map(([q, cls, label]) => (
@@ -1489,32 +1574,36 @@ function MiniFooter() {
 /* ---------- photography: tiles in an even grid, each photo its own shape, centred in its row; tap to view large ---------- */
 /* ---------- a case study's page, stacked from its Sanity "Page" blocks in the editor's order ---------- */
 const bImg = (m) => (m && m.asset ? { src: sImg(m, 2400), w: m.asset.w, h: m.asset.h, alt: m.alt || "" } : null);
-function BodyImg({ m, hero }) {
+// a case study's pictures in page order, for the full-screen viewer (blocks draw them in this same order)
+const blockImgs = (b) => (b._type === "imageBlock" ? [b.image] : b._type === "imagePair" || b._type === "imageGrid" ? b.images || [] : []).filter((m) => m && m.asset);
+const shotsOf = (blocks) => blocks.flatMap(blockImgs).map((m) => { const im = bImg(m); return { src: im.src, tile: im.src, w: im.w, h: im.h, alt: im.alt }; });
+function BodyImg({ m, hero, n, onOpen }) {
   const im = bImg(m);
-  return im ? <img className={hero ? "is-hero" : undefined} src={im.src} alt={im.alt} width={im.w} height={im.h} loading={hero ? "eager" : "lazy"} decoding="async" style={{ aspectRatio: `${im.w} / ${im.h}` }} /> : null;
+  return im ? <button type="button" className="pb-zoom" data-shot={n} aria-label={im.alt ? `View full screen: ${im.alt}` : `View image ${n + 1} full screen`} onClick={(e) => onOpen(n, e.currentTarget)}><img className={hero ? "is-hero" : undefined} src={im.src} alt={im.alt} width={im.w} height={im.h} loading={hero ? "eager" : "lazy"} decoding="async" style={{ aspectRatio: `${im.w} / ${im.h}` }} /></button> : null;
 }
 const embedUrl = (u) => {
   const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/), vm = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   return yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}` : vm ? `https://player.vimeo.com/video/${vm[1]}` : null;
 };
-function ProjectBody({ blocks, viaCard }) {
+function ProjectBody({ blocks, viaCard, onOpen, still }) {
   const reduce = useReducedMotion();
+  const firstOf = blocks.map((_, i) => blocks.slice(0, i).reduce((n, b) => n + blockImgs(b).length, 0));   // each block's first picture number
   // each block eases up as it scrolls in, once; the sizes match the studio's Full bleed / Wide / Inset choice.
   // The first block's picture is where a Work card lands, so arriving from a card it's simply there.
   const showAll = reduce
     ? { initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true }, transition: { duration: 0.3, ease: EASE_OUT } }
-    : { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -8% 0px" }, transition: { duration: 0.9, ease: EASE_OUT } };
+    : { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "0px 0px -8% 0px" }, transition: { duration: still ? 0 : 0.9, ease: EASE_OUT } };
   const cap = (b) => (b.caption ? <figcaption>{b.caption}</figcaption> : null);
-  const one = (b, first) => {
+  const one = (b, first, n) => {
     const show = first && viaCard ? {} : showAll;
     const size = `pb-${b.size || "full"}`;
     switch (b._type) {
-      case "imageBlock": return b.image && b.image.asset ? <motion.figure className={`pb pb-media ${size}`} {...show}><BodyImg m={b.image} hero={first} />{cap(b)}</motion.figure> : null;
+      case "imageBlock": return b.image && b.image.asset ? <motion.figure className={`pb pb-media ${size}`} {...show}><BodyImg m={b.image} hero={first} n={n} onOpen={onOpen} />{cap(b)}</motion.figure> : null;
       case "imagePair": case "imageGrid": {
         const ims = (b.images || []).filter((m) => m && m.asset);
         if (!ims.length) return null;
         const cols = b._type === "imagePair" ? 2 : b.columns || 3;
-        return <motion.figure className="pb pb-grid" style={{ "--cols": cols }} {...show}><div>{ims.map((m, i) => <BodyImg key={i} m={m} hero={first && i === 0} />)}</div>{cap(b)}</motion.figure>;
+        return <motion.figure className="pb pb-grid" style={{ "--cols": cols }} {...show}><div>{ims.map((m, i) => <BodyImg key={i} m={m} hero={first && i === 0} n={n + i} onOpen={onOpen} />)}</div>{cap(b)}</motion.figure>;
       }
       case "videoBlock": {
         const poster = bImg(b.poster), emb = b.url && embedUrl(b.url), loop = b.loop !== false;
@@ -1540,7 +1629,7 @@ function ProjectBody({ blocks, viaCard }) {
       default: return null;   // Lottie isn't drawn yet
     }
   };
-  return <section className="proj-body">{blocks.map((b, i) => <React.Fragment key={b._key || i}>{one(b, i === 0)}</React.Fragment>)}</section>;
+  return <section className="proj-body">{blocks.map((b, i) => <React.Fragment key={b._key || i}>{one(b, i === 0, firstOf[i])}</React.Fragment>)}</section>;
 }
 
 // a project's own interactive page (same origin), as tall as its content so the site's scroll carries straight through it
@@ -1631,7 +1720,7 @@ function EmbedStory({ src, title }) {
   );
 }
 
-function PhotoGrid({ photos, viaCard, onOpen }) {
+function PhotoGrid({ photos, viaCard, onOpen, still }) {
   const reduce = useReducedMotion();
   const cols = () => (innerWidth <= 700 ? 4 : innerWidth <= 1100 ? 3 : 5);
   const [n, setN] = useState(cols);
@@ -1639,91 +1728,130 @@ function PhotoGrid({ photos, viaCard, onOpen }) {
   return (
     <section className="photo-grid" aria-label="Photographs">
       {photos.map((ph, i) => (
-        <motion.button key={i} type="button" className={`photo-tile${i === 0 ? " is-hero" : ""}`} onClick={(e) => onOpen(i, e.currentTarget)} aria-label={`View photo ${i + 1} of ${photos.length}`}
+        <motion.button key={i} type="button" className={`photo-tile${i === 0 ? " is-hero" : ""}`} data-shot={i} onPointerDown={() => lbLoad(ph.src)} onClick={(e) => onOpen(i, e.currentTarget)} aria-label={`View photo ${i + 1} of ${photos.length}`}
           style={{ aspectRatio: `${ph.w} / ${ph.h}` }}
           initial={i === 0 && viaCard ? false : reduce ? { opacity: 0 } : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: reduce ? 0.3 : 0.9, delay: reduce ? 0 : (i % n) * 0.06, ease: EASE_OUT }}>
+          viewport={{ once: true, margin: "0px 0px -8% 0px" }} transition={{ duration: still ? 0 : reduce ? 0.3 : 0.9, delay: reduce || still ? 0 : (i % n) * 0.06, ease: EASE_OUT }}>
           <img src={ph.tile} alt="" loading={i < n ? "eager" : "lazy"} decoding="async" width={ph.w} height={ph.h} />
         </motion.button>
       ))}
     </section>
   );
 }
-const lbSize = (ph) => ({ aspectRatio: `${ph.w} / ${ph.h}`, width: ph.w && ph.h ? `min(88vw, 1600px, calc(84vh * ${(ph.w / ph.h).toFixed(4)}))` : undefined });
-// full-size photos already decoded (shared by every lightbox): those show at once, the rest start as their tile
+// each photo's box in WHOLE pixels, centred: on a fraction, the flying copy and the landed photo rounded differently and the
+// photo jolted 1–2px at touchdown. Phones: the full width; larger screens keep room for the arrows
+const lbBox = (ph) => {
+  const W = innerWidth, H = innerHeight, k = ph.w / ph.h, w0 = Math.min(W <= 700 ? W : Math.min(W * 0.88, 1600), H * 0.84 * k);
+  const even = (v, full) => full - 2 * Math.round((full - v) / 2);   // same parity as the screen, so the margins are whole too
+  const width = even(w0, W), height = even(w0 / k, H);
+  return { width, height, left: (W - width) / 2, top: (H - height) / 2 };
+};
+// full-size photos already decoded (shared by every viewer): those show at once, the rest start as their tile
 const lbReady = new Set();
 const lbLoad = (src) => (lbReady.has(src) ? Promise.resolve() : decodeImg(src).then(() => { lbReady.add(src); }));
-function Lightbox({ photos, start, onClose }) {
-  const [i, setI] = useState(start);
-  const [, bump] = useState(0);
+const LB_GAP = 28;   // px between two photos while swiping
+// resolves once no photo is flying: the sharp copy then eases in on the landed photo, instead of popping in at touchdown
+const glideLanded = () => new Promise((ok) => { const t = () => (document.querySelector(".glide-photo") ? setTimeout(t, 40) : ok()); t(); });
+function LbSlide({ ph, k, cur, pos, y, scale }) {
+  const x = useTransform(pos, (v) => (k - v) * (innerWidth + LB_GAP));   // a slide is the screen plus the gap
+  const [ready, setReady] = useState(() => ph.src === ph.tile || lbReady.has(ph.src));
+  const [had] = useState(ready);
+  useEffect(() => { let live = true; if (!ready) lbLoad(ph.src).then(glideLanded).then(() => live && setReady(true)); return () => { live = false; }; }, []);
+  return (
+    <motion.div className="lb-slide" style={{ x }} aria-hidden={!cur}>
+      <motion.div className={`lb-photo${cur ? " lb-cur" : ""}`} style={{ ...lbBox(ph), y: cur ? y : 0, scale: cur ? scale : 1 }}>
+        {/* the sharp photo fades in over its tile, which stays: swapping one picture's file blinked in Safari */}
+        {ready && ph.src !== ph.tile && <motion.img className="lb-full" src={ph.src} alt={ph.alt || ""} draggable="false" initial={had ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, ease: "linear" }} />}
+        <img src={ph.tile} alt={ph.src === ph.tile ? ph.alt || "" : ""} draggable="false" />
+      </motion.div>
+    </motion.div>
+  );
+}
+function Lightbox({ photos, start, onClose, onRest }) {
+  const n = photos.length, at = (k) => ((k % n) + n) % n;
+  const reduce = useReducedMotion();
   const lbRef = useRef(null);
   useFocusTrap(true, lbRef);
-  const go = (d) => setI((v) => (v + d + photos.length) % photos.length);
-  // switching is instant: the neighbours' full photos are decoded ahead, and a photo not ready yet shows its (already
-  // loaded) tile and sharpens into the full one the moment it has decoded
-  useEffect(() => {
-    let live = true;
-    lbLoad(photos[i].src).then(() => live && bump((n) => n + 1));
-    [1, -1, 2].forEach((d) => lbLoad(photos[(i + d + photos.length) % photos.length].src));
-    return () => { live = false; };
-  }, [i]);
-  const iRef = useRef(start); iRef.current = i;
-  const close = () => onClose(iRef.current);   // flies back into the tile of the photo currently shown
-  // 1:1 drag tracking (horizontal swipe between photos with velocity check; vertical swipe-down to dismiss)
-  const dragX = useMotionValue(0), dragY = useMotionValue(0);
-  const dragScale = useTransform(dragY, [0, 260], [1, 0.88]);
-  const dragOp = useTransform(dragY, [0, 260], [1, 0.35]);
+  // one number moves everything: which photo is in the middle, with fractions while swiping. It runs past the ends, so the
+  // last photo carries on into the first
+  const pos = useMotionValue(start), to = useRef(start), run = useRef(null);
+  const [mid, setMid] = useState(start);
+  useMotionValueEvent(pos, "change", (v) => setMid(Math.round(v)));
+  const settle = (k, velocity) => {
+    to.current = k; run.current?.stop();
+    const done = () => { onRest(at(k)); };
+    if (reduce) { pos.jump(k); done(); return; }
+    // leaves at the finger's speed and eases onto the photo without swinging past it
+    run.current = animate(pos, k, { type: "spring", stiffness: 210, damping: 30, velocity: velocity ?? pos.getVelocity(), restDelta: 0.0005, restSpeed: 0.005, onComplete: done });
+  };
+  const go = (d) => { if (n > 1) settle(to.current + d); };
+  useEffect(() => { if (n > 1) [1, -1, 2].forEach((d) => lbLoad(photos[at(mid + d)].src)); }, [mid]);
+  const close = () => { if (closing.current) return; closing.current = true; run.current?.stop(); pos.jump(Math.round(pos.get())); onClose(at(Math.round(pos.get()))); };   // flies back into the picture currently shown
+  const closing = useRef(false);
+  // drag down to put it back: the photo stays solid and follows the finger, only what's around it clears
+  const dragY = useMotionValue(0);
+  const scale = useTransform(dragY, [0, 260], [1, 0.88]);
+  const around = useTransform(dragY, [0, 260], [1, 0.35]);
   const ptr = useRef(null), swiped = useRef(false);
   const onDown = (e) => {
-    if (ptr.current || e.target.closest("button")) return;
-    ptr.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), axis: null };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (ptr.current || closing.current || e.target.closest("button")) return;
+    run.current?.stop();   // catches a photo that's still moving
+    ptr.current = { id: e.pointerId, x: e.clientX, y: e.clientY, p0: pos.get(), moving: Math.abs(pos.get() - to.current) > 0.01, axis: null, trail: [] };
   };
   const onMove = (e) => {
     const p = ptr.current; if (!p || e.pointerId !== p.id) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    if (!p.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) p.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
-    if (p.axis === "x") dragX.set(dx);
-    else if (p.axis === "y") dragY.set(dy > 0 ? dy : dy * 0.25);   // upward drag gets soft friction
+    if (!p.axis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      p.axis = p.moving || Math.abs(dx) >= Math.abs(dy) ? "x" : "y"; p.x0 = e.clientX; p.y0 = e.clientY;   // from here on, so it doesn't hop by the first few pixels
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    if (!p.axis) return;
+    const now = performance.now(); p.trail.push([now, e.clientX, e.clientY]); while (p.trail.length > 2 && now - p.trail[0][0] > 90) p.trail.shift();
+    if (p.axis === "x") pos.set(p.p0 - ((e.clientX - p.x0) * (n > 1 ? 1 : 0.2)) / (innerWidth + LB_GAP));
+    else { const d = e.clientY - p.y0; dragY.set(d > 0 ? d : d * 0.25); }   // upward drag gets soft friction
   };
   const onUp = (e) => {
     const p = ptr.current; if (!p || e.pointerId !== p.id) return;
     ptr.current = null;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(1, performance.now() - p.t);
+    if (!p.axis) { if (p.moving) { swiped.current = true; setTimeout(() => { swiped.current = false; }, 60); settle(to.current, 0); } return; }
+    swiped.current = true; setTimeout(() => { swiped.current = false; }, 60);
+    const a = p.trail[0], b = p.trail[p.trail.length - 1], dt = b && a ? b[0] - a[0] : 0, idle = b ? performance.now() - b[0] > 80 : true;
+    const vel = (k) => (dt > 0 && !idle ? (b[k] - a[k]) / dt : 0);   // px per ms over the last moments, not the whole drag
     if (p.axis === "x") {
-      swiped.current = true; setTimeout(() => { swiped.current = false; }, 60);
-      const vel = Math.abs(dx) / dt;
-      if (Math.abs(dx) > 50 || vel > 0.11) { dragX.set(0); go(dx < 0 ? 1 : -1); }
-      else animate(dragX, 0, { type: "spring", stiffness: 380, damping: 32 });
-    } else if (p.axis === "y") {
-      swiped.current = true; setTimeout(() => { swiped.current = false; }, 60);
-      const vel = dy / dt;
-      if (dy > 90 || (dy > 24 && vel > 0.11)) { close(); return; }
-      animate(dragY, 0, { type: "spring", stiffness: 380, damping: 32 });
+      const W = innerWidth + LB_GAP, vx = e.type === "pointercancel" ? 0 : vel(1), home = to.current, d = pos.get() - home;   // counted from where it was heading, so quick swipes in a row each count
+      let k = home;
+      if (n > 1) { if (Math.abs(vx) > 0.25) k = home - Math.sign(vx); else if (Math.abs(d) > 0.3) k = home + Math.sign(d); }
+      settle(k, (-vx * 1000) / W);
+    } else {
+      const dy = dragY.get(), vy = vel(2);
+      if (e.type !== "pointercancel" && (dy > 90 || (dy > 24 && vy > 0.3))) { close(); return; }
+      animate(dragY, 0, { type: "spring", stiffness: 380, damping: 36 });
     }
   };
   useEffect(() => {
     lenis?.stop(); document.documentElement.classList.add("lb-open");
     const k = (e) => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
     addEventListener("keydown", k);
-    return () => { lenis?.start(); document.documentElement.classList.remove("lb-open"); removeEventListener("keydown", k); };
+    return () => { run.current?.stop(); lenis?.start(); document.documentElement.classList.remove("lb-open"); removeEventListener("keydown", k); };
   }, []);
-  const ph = photos[i];
+  const [, fit] = useState(0);
+  useEffect(() => { const r = () => fit((v) => v + 1); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);   // turning the phone re-fits the photos
+  const ks = n > 1 ? [mid - 1, mid, mid + 1] : [mid];
   return createPortal(
-    <motion.div ref={lbRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`Photo ${i + 1} of ${photos.length}`} tabIndex={-1}
-      style={{ opacity: dragOp }}
-      onClick={(e) => { if (!swiped.current && e.target === e.currentTarget) close(); }}
+    <div ref={lbRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`Image ${at(mid) + 1} of ${n}`} tabIndex={-1}
+      onClick={(e) => { if (!swiped.current && !e.target.closest("button")) close(); }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      {/* stepping between photos: a quick crossfade with a slight settle, the site's ease-out */}
-      <motion.img key={i} className="lb-photo" src={lbReady.has(ph.src) ? ph.src : ph.tile} alt=""
-        style={{ ...lbSize(ph), x: dragX, y: dragY, scale: dragScale }}
-        initial={i === start ? false : { opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE_OUT }}
-        draggable="false" />
-      <button className="lb-close" type="button" onClick={close} aria-label="Close"><span /><span /></button>
-      <button className="lb-arrow lb-prev" type="button" onClick={() => go(-1)} aria-label="Previous photo">←</button>
-      <button className="lb-arrow lb-next" type="button" onClick={() => go(1)} aria-label="Next photo">→</button>
-      <span className="lb-count">{String(i + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")}</span>
-    </motion.div>, document.body);
+      <motion.div className="lb-back" style={{ opacity: around }} aria-hidden="true" />
+      {ks.map((k) => <LbSlide key={k} k={k} cur={k === mid} ph={photos[at(k)]} pos={pos} y={dragY} scale={scale} />)}
+      <motion.div className="lb-ui" style={{ opacity: around }}>
+        <button className="lb-close" type="button" onClick={close} aria-label="Close"><span /><span /></button>
+        {n > 1 && <>
+          <button className="lb-arrow lb-prev" type="button" onClick={() => go(-1)} aria-label="Previous image">←</button>
+          <button className="lb-arrow lb-next" type="button" onClick={() => go(1)} aria-label="Next image">→</button>
+          <span className="lb-count">{String(at(mid) + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span>
+        </>}
+      </motion.div>
+    </div>, document.body);
 }
 
 /* ---------- light / dark ---------- */
@@ -3247,7 +3375,7 @@ function App() {
       <main className="page dr-shell" data-lenis-prevent>
         <CardCursor />
         <div className="nav-shade" data-on={shade} aria-hidden="true" />
-        <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />
+        <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} beat={DESKTOP_ROOMS && cueRoom === 0 && !intro} />
 
         <motion.div ref={track} className="dr-stage" data-full={dims.full || undefined} style={{ visibility: stageVis, pointerEvents: stagePE }}>
           {stageContent}
@@ -3297,7 +3425,7 @@ function App() {
     <main className="page">
       <CardCursor />
       <div className="nav-shade" data-on={shade} aria-hidden="true" />
-      <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} />
+      <SiteNav section={section} onTop={toY(0)} onWork={toY(1)} onAbout={toAbout} onContact={toContact} beat={DESKTOP_ROOMS && cueRoom === 0 && !intro} />
 
       <section ref={track} className="track" style={{ height: `${TRACK_VH}vh`, "--track-vh": TRACK_VH }}>
         {stageContent}

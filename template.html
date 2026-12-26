@@ -319,8 +319,8 @@
   .work-ui { justify-content: center; bottom: auto; top: min(calc(50% + var(--cw) / 3 + 36px), calc(100% - 3vh - 88px)); }
   .caption-row { display: grid; grid-template-columns: 44px minmax(220px, 340px) 44px; align-items: center; justify-content: center; gap: 12px; }
   .caption-row .titles { min-width: 0; }
-  .caption-row .arrow { width: 44px; height: 44px; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: inherit; opacity: .72; transition: transform .16s var(--ease-out), opacity .2s ease; }
-  @media (hover: hover) and (pointer: fine) { .caption-row .arrow:hover { background: none; opacity: 1; } }
+  .caption-row .arrow { width: 44px; height: 44px; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: inherit; transition: transform .16s var(--ease-out), opacity .2s ease; }
+  @media (hover: hover) and (pointer: fine) { .caption-row .arrow:hover { background: none; opacity: .6; } }
   .caption-row .arrow svg { width: 22px; height: 22px; stroke-width: 1.7; }
 
   /* trail */
@@ -371,7 +371,7 @@
   .social-row { position: relative; display: inline-flex; align-items: center; gap: 18px; pointer-events: auto; }
   .mini-socials { margin-top: 14px; }
   .mmenu-socials { margin-top: 10px; }
-  .foot-in { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; color: inherit; opacity: .72; transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
+  .foot-in { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; color: var(--fg); transition: opacity .2s var(--ease-out), transform 160ms var(--ease-out); }
   .foot-in:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 3px; }
   .foot-mail { pointer-events: auto; color: inherit; font-size: var(--fs-body); text-decoration: none; opacity: .88; transition: opacity .2s var(--ease-out), transform .18s var(--ease-out); }
   .foot-mail .cm-addr { text-decoration: none; }
@@ -486,30 +486,37 @@
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
   /* photography pages: an even grid of tiles; every photo keeps its own shape and sits centred in its row */
-  .photo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(48px, 8vh, 110px) clamp(24px, 3.8vw, 74px); align-items: center; margin: clamp(24px, 4vh, 48px) 0 14vh; }
+  .photo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(64px, 11vh, 150px) clamp(36px, 5.8vw, 112px); align-items: center; margin: clamp(24px, 4vh, 48px) 0 14vh; }
   .photo-tile { display: block; width: 100%; padding: 0; border: 0; background: var(--tile); cursor: zoom-in; overflow: hidden; }
   .photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s var(--ease-out), opacity .3s ease; }
   @media (hover: hover) and (pointer: fine) { .photo-tile:hover img { transform: scale(1.025); } }
   .photo-tile:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
-  .lightbox { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-user-select: none; user-select: none; touch-action: none; }
-  .lightbox img { display: block; max-width: min(88vw, 1600px); max-height: 84vh; width: auto; height: auto; }
+  .lightbox { position: fixed; inset: 0; z-index: 20; overflow: hidden; outline: 0; -webkit-user-select: none; user-select: none; touch-action: none; cursor: grab; }
+  .lightbox:active { cursor: grabbing; }
+  /* frosted glass over the project page: soft shapes of the page show through, so it's clear where you are */
+  .lb-back { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .lb-slide { position: absolute; inset: 0; will-change: transform; }
+  .lb-photo { position: absolute; will-change: transform; }
+  .lb-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .lb-photo .lb-full { position: absolute; inset: 0; z-index: 1; }
+  .lb-ui { position: absolute; inset: 0; pointer-events: none; }
+  .lb-ui button { pointer-events: auto; }
   .lb-close { position: absolute; top: 18px; right: clamp(14px, 2.6vw, 32px); width: 40px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer; transition: transform .16s cubic-bezier(.23,1,.32,1), opacity .2s ease; }
   .lb-close:active { transform: scale(.95); }
   .lb-close span { position: absolute; left: 10px; right: 10px; top: 19px; height: 1.6px; background: var(--fg); }
   .lb-close span:first-child { transform: rotate(45deg); } .lb-close span:last-child { transform: rotate(-45deg); }
-  .lb-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 22px; cursor: pointer; opacity: .7; transition: opacity .2s ease, transform .16s cubic-bezier(.23,1,.32,1); }
+  .lb-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 22px; cursor: pointer; transition: opacity .2s ease, transform .16s cubic-bezier(.23,1,.32,1); }
   .lb-arrow:active { transform: scale(.94); }
-  .lb-arrow:hover { opacity: 1; } .lb-prev { left: clamp(8px, 2vw, 28px); } .lb-next { right: clamp(8px, 2vw, 28px); }
-  .lightbox .lb-photo { touch-action: none; will-change: transform; cursor: grab; }
-  .lightbox .lb-photo:active { cursor: grabbing; }
-  .lb-count { position: absolute; bottom: 22px; left: 50%; translate: -50% 0; font-size: var(--fs-label); letter-spacing: .08em; color: var(--fg-55); font-variant-numeric: tabular-nums; }
+  @media (hover: hover) and (pointer: fine) { .lb-arrow:hover, .lb-close:hover { opacity: .6; } }
+  .lb-prev { left: clamp(8px, 2vw, 28px); } .lb-next { right: clamp(8px, 2vw, 28px); }
+  .lb-count { position: absolute; bottom: 22px; left: 50%; translate: -50% 0; font-size: var(--fs-label); letter-spacing: .08em; color: var(--fg); font-variant-numeric: tabular-nums; }
   @media (min-width: 701px) and (max-width: 1100px) { .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 700px) { .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 12px; } .lb-arrow { display: none; } }
+  @media (max-width: 700px) { .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 22px; } .lb-back { background: color-mix(in srgb, var(--bg) 54%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); } .lb-arrow { display: none; } }
   /* page transitions (see transitionTo): the old and new page crossfade; the named photo flies between them */
   /* the glide (see glide() in app.jsx): the frozen old view, and the photo flying above it */
   .glide-veil { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: none; }
   .glide-photo { position: fixed; z-index: 91; overflow: hidden; pointer-events: none; will-change: left, top, width, height; }
-  .glide-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .glide-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; }
   .proj-hero { margin: 0 0 14vh; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--tile); }
   .proj-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* a project's own interactive page (PhoneDraw): sized to its content by EmbedStory, so it scrolls with the site */
@@ -547,6 +554,9 @@
   .pb { margin: 0; }
   .pb-media { align-self: center; width: 100%; }
   .pb-wide { width: 84%; } .pb-inset { width: min(62%, 760px); }
+  .pb-zoom { display: block; width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; cursor: zoom-in; }   /* any project picture opens full screen */
+  .proj-hero .pb-zoom { height: 100%; }
+  .pb-zoom:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
   .pb-media img, .pb-media video, .pb-grid img { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--tile); }
   .pb-embed iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: var(--tile); }
   .pb-grid > div { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); align-items: start; }
