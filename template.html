@@ -860,7 +860,16 @@
     .dr-stage[data-full] .work-ui { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }   /* the title sits low, just above the scroll tab */
     .dr-stage[data-full] .work-ui .title-cat { opacity: .85; }
     :root .dr-stage[data-full] .work-ui .caption { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    /* the header and scroll tab over a full-screen cover: white in both themes, the tab a step greyer than the title (RV) */
+    :root[data-on-photo]:not([data-photo-cut]) :is(.nav, .menu-ink, .tt-echo) { transition: --fg .3s ease, filter .3s ease; }
+    :root[data-on-photo="true"]:not(.menu-open) :is(.nav, .menu-ink, .tt-echo) { --fg: #fff; }
+    :root[data-on-photo="true"]:not(.menu-open) .nav { filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+    :root[data-theme="light"][data-on-photo="true"]:not(.menu-open) .menu-ink { filter: none; }
+    :root .dr-stage[data-full] ~ .dr-cue[data-work="true"] { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.2); color: rgba(255,255,255,.78); }
+    :root .dr-stage[data-full] ~ .dr-cue[data-work="true"] .dr-cue-roll { color: #fff; opacity: .78; }
     .work-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; z-index: 3; pointer-events: none; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.18) 35%, rgba(0,0,0,.55)); }
+    .work-scrim-top { position: absolute; left: 0; right: 0; top: 0; height: calc(150px + env(safe-area-inset-top)); z-index: 3; pointer-events: none; }
+    .work-scrim-top i { position: absolute; inset: 0; transition: opacity .45s ease; background: linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.42) 28%, rgba(0,0,0,.2) 58%, rgba(0,0,0,.06) 82%, rgba(0,0,0,0)); }
     .dr-stage[data-full] { z-index: 3; }   /* above About while the cover shrinks onto the portrait (hidden once About is in) */
     .dr-cue {
       width: 70px;

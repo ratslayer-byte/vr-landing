@@ -2350,6 +2350,38 @@ function App() {
     if (roomTargetRef.current === 3 && r >= 2.35) setFootActive(true);
     else if (roomTargetRef.current < 3 || r < 2.22) setFootActive(false);
   });
+  // phones: the header is white in both themes while a full-screen cover is behind it (html[data-on-photo], template.html). It turns
+  // as the cover's top edge passes the header, on the way in and on the way out to About
+  const photoOff = useRef(0);
+  const syncOnPhoto = (r) => {
+    const D = dimsRef.current, root = document.documentElement;
+    let on = false;
+    if (D.full && r > 0 && r < 2) {
+      const g = r > 1 ? fullGeo(r - 1) : null;
+      on = (g ? g.y + (D.ch * (1 - g.sy)) / 2 : (D.ch * (1 - lerp(D.heroH, 1, fullS(r / W_END_FULL)))) / 2) < 44;
+    }
+    if (on === (root.dataset.onPhoto === "true")) return;
+    clearTimeout(photoOff.current);
+    root.dataset.onPhoto = on;
+    if (!on) photoOff.current = setTimeout(() => delete root.dataset.onPhoto, 400);   // the fade back is done
+  };
+  useMotionValueEvent(roomPos, "change", syncOnPhoto);
+  useLayoutEffect(() => {
+    let id = 0;
+    // back from a project: it turns white at once, unseen, while the flying photo covers the header; never over the page itself
+    const root = document.documentElement;
+    const go = () => {
+      const ph = document.querySelector(".glide-photo"), busy = ph || document.querySelector(".glide-veil");
+      const c = ph && ph.getBoundingClientRect();
+      if (busy && !(c && c.top < 12 && c.bottom > 80 && c.width > innerWidth * 0.94)) { id = setTimeout(go, 16); return; }
+      root.toggleAttribute("data-photo-cut", !!ph);
+      syncOnPhoto(roomPos.get());
+      if (ph) id = setTimeout(() => root.removeAttribute("data-photo-cut"), 120);
+    };
+    go();
+    return () => { clearTimeout(id); root.removeAttribute("data-photo-cut"); };
+  }, [dims.full]);
+  useLayoutEffect(() => () => { clearTimeout(photoOff.current); delete document.documentElement.dataset.onPhoto; }, []);
   const lastP = useRef(0);
   useMotionValueEvent(p, "change", (v) => {
     const top = v < 0.015;
@@ -3304,6 +3336,8 @@ function App() {
       <motion.p className="tagline" style={{ opacity: tagOp }}>Multidisciplinary Creative — Shaping stories and experiences<br />with purpose, precision, and a whole lot of heart.</motion.p>
 
       {dims.full && <motion.div className="work-scrim" style={{ opacity: uiOp }} aria-hidden="true" />}
+      {/* the same for the white header, only as strong as the cover needs: NYC's floor is nearly white */}
+      {dims.full && <motion.div className="work-scrim-top" style={{ opacity: uiOp }} aria-hidden="true"><i style={{ opacity: w.slug === "nyc-and-back" ? 1 : 0.5 }} /></motion.div>}
       <motion.div className="work-ui" style={{ opacity: uiOp, y: uiY, filter: uiBlur, pointerEvents: inWork ? "auto" : "none" }}>
         <div className="caption" aria-live="polite">
           <div className="caption-row">
